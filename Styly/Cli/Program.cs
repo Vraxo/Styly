@@ -27,8 +27,6 @@ public static class Program
             config.UseAssemblyInformationalVersion();
             config.AddCommand<FormatCommand>("format")
                 .WithDescription("Formats a single file without project context.");
-            config.AddCommand<InstallPathCommand>("install-path")
-                .WithDescription("Adds the tool to the user's PATH.");
         });
 
         return app.RunAsync(args);
@@ -272,14 +270,3 @@ public sealed class FormatSettings : CommandSettings
     }
 }
 
-/// <summary>
-/// Adds the tool to the user's PATH.
-/// </summary>
-public sealed class InstallPathCommand : Command
-{
-    /// <inheritdoc />
-    public override int Execute(CommandContext context, CancellationToken cancellationToken)
-    {
-        return CliInstaller.InstallPath();
-    }
-}
