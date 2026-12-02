@@ -1,4 +1,6 @@
-﻿using Styly.Configuration;
+﻿using Styly.Core;
+using Styly.Tests.Core;
+using Styly.Initializer;
 
 namespace Styly.Tests.Initializer;
 
