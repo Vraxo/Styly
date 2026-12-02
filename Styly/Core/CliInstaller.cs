@@ -1,8 +1,14 @@
+using Spectre.Console;
+
 namespace Styly.Core;
 
 public static class CliInstaller
 {
-    public static void InstallPath()
+    /// <summary>
+    /// Adds the tool's directory to the user's PATH.
+    /// </summary>
+    /// <returns>0 on success, 1 on failure.</returns>
+    public static int InstallPath()
     {
         try
         {
@@ -10,14 +16,14 @@ public static class CliInstaller
 
             if (string.IsNullOrEmpty(exeDir))
             {
-                WriteError("Error: Could not determine the application's directory.");
-                return;
+                CliOutput.Error("Error: Could not determine the application's directory.");
+                return 1;
             }
 
             // Normalize the directory path by removing any trailing slashes.
             exeDir = exeDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
-            Console.WriteLine($"Application directory: {exeDir}");
+            AnsiConsole.MarkupLine($"Application directory: [blue]{Markup.Escape(exeDir)}[/]");
 
             const EnvironmentVariableTarget scope = EnvironmentVariableTarget.User;
 
@@ -29,14 +35,16 @@ public static class CliInstaller
             if (paths.Contains(exeDir, StringComparer.OrdinalIgnoreCase))
             {
                 PrintAlreadyInstalled();
-                return;
+                return 0;
             }
 
             Install(exeDir, scope, pathVar);
+            return 0;
         }
         catch (Exception ex)
         {
-            WriteError($"An unexpected error occurred: {ex.Message}");
+            CliOutput.Error($"An unexpected error occurred: {ex.Message}");
+            return 1;
         }
     }
 
@@ -46,12 +54,8 @@ public static class CliInstaller
 
         Environment.SetEnvironmentVariable("PATH", newPath, scope);
 
-        WriteSuccess("""
-
-                        Successfully added the application directory to your user PATH.
-            """);
-
-        WriteSuccess("Please restart your terminal session for the changes to take effect.");
+        CliOutput.Success("Successfully added the application directory to your user PATH.");
+        CliOutput.Success("Please restart your terminal session for the changes to take effect.");
     }
 
     private static string GetNewPath(string exeDir, string pathVar)
@@ -63,29 +67,6 @@ public static class CliInstaller
 
     private static void PrintAlreadyInstalled()
     {
-        ConsoleColor originalColor = Console.ForegroundColor;
-        Console.ForegroundColor = ConsoleColor.Yellow;
-
-        Console.WriteLine("The application directory is already in your PATH.");
-
-        Console.ForegroundColor = originalColor;
-    }
-
-    private static void WriteError(string message)
-    {
-        ConsoleColor originalColor = Console.ForegroundColor;
-        Console.ForegroundColor = ConsoleColor.Red;
-
-        Console.Error.WriteLine(message);
-        Console.ForegroundColor = originalColor;
-    }
-
-    private static void WriteSuccess(string message)
-    {
-        ConsoleColor originalColor = Console.ForegroundColor;
-        Console.ForegroundColor = ConsoleColor.Green;
-
-        Console.WriteLine(message);
-        Console.ForegroundColor = originalColor;
+        CliOutput.Warning("The application directory is already in your PATH.");
     }
 }
