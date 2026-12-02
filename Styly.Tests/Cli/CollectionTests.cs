@@ -25,8 +25,6 @@ public static class Program
                 .WithDescription("Formats a single file without project context.");
             config.AddCommand<InitCommand>("init")
                 .WithDescription("Initializes a default .styly.toml configuration file.");
-            config.AddCommand<InstallPathCommand>("install-path")
-                .WithDescription("Adds the tool to the user's PATH.");
         });
 
         return app.RunAsync(args);
