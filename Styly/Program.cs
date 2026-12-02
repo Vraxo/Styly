@@ -1,80 +1,72 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 using Microsoft.Extensions.FileSystemGlobbing;
+using Spectre.Console;
+using Spectre.Console.Cli;
 using Styly.Configuration;
 using Styly.Core;
-using System.CommandLine;
+using System.ComponentModel;
 using System.Text.Json;
 using Tomlyn;
 
 namespace Styly;
 
-public class Program
+/// <summary>
+/// A .NET code formatter. Automatically finds .styly.toml and processes C# files.
+/// </summary>
+public static class Program
 {
-    public static async Task<int> Main(string[] args)
+    public static Task<int> Main(string[] args)
     {
-        RootCommand rootCommand = new("A .NET code formatter. Automatically finds .styly.toml and processes C# files.");
+        CommandApp<ProjectFormatCommand> app = new();
+        app.WithDescription("A .NET code formatter. Automatically finds .styly.toml and processes C# files.");
 
-        rootCommand.SetAction(async (parseResult, cancellationToken) => await HandleProjectFormatting());
-
-        Argument<FileInfo> fileArgument = new("file") { Description = "The C# file to format." };
-        fileArgument.AcceptExistingOnly();
-
-        Option<NamespaceFormat> namespaceOption = new("--namespace-format")
+        app.Configure(config =>
         {
-            Description = "Namespace format override.",
-            DefaultValueFactory = _ => NamespaceFormat.File
-        };
-
-        Command formatCommand = new("format", "Formats a single file without project context.");
-        formatCommand.Arguments.Add(fileArgument);
-        formatCommand.Options.Add(namespaceOption);
-
-        formatCommand.SetAction(async (parseResult, cancellationToken) =>
-        {
-            FileInfo? file = parseResult.GetValue(fileArgument);
-            NamespaceFormat ns = parseResult.GetValue(namespaceOption);
-            if (file is not null)
-            {
-                await HandleSingleFileReformat(file, new FormatOptions { Namespace = ns });
-            }
+            config.SetApplicationName("styly");
+            config.UseAssemblyInformationalVersion();
+            config.AddCommand<FormatCommand>("format")
+                .WithDescription("Formats a single file without project context.");
+            config.AddCommand<InstallPathCommand>("install-path")
+                .WithDescription("Adds the tool to the user's PATH.");
         });
 
-        rootCommand.Subcommands.Add(formatCommand);
-
-        Command installPathCommand = new("install-path", "Adds the tool to the user's PATH.");
-        installPathCommand.SetAction(parseResult => CliInstaller.InstallPath());
-        rootCommand.Subcommands.Add(installPathCommand);
-
-        return await rootCommand.Parse(args).InvokeAsync();
+        return app.RunAsync(args);
     }
+}
 
-    private static async Task HandleProjectFormatting()
+/// <summary>
+/// Formats the C# files matched by the nearest .styly.toml file.
+/// </summary>
+public sealed class ProjectFormatCommand : AsyncCommand
+{
+    /// <inheritdoc />
+    public override async Task<int> ExecuteAsync(CommandContext context, CancellationToken cancellationToken)
     {
         string currentDir = Directory.GetCurrentDirectory();
         string? configPath = FindConfigFile(currentDir);
 
         if (configPath is null)
         {
-            WriteError("Error: Configuration file '.styly.toml' not found.");
-            return;
+            CliOutput.Error("Error: Configuration file '.styly.toml' not found.");
+            return 1;
         }
 
         StylyConfig config = LoadConfig(configPath);
         string baseDir = Path.GetDirectoryName(configPath)!;
 
-        bool flowControl = FindAllMatchingFiles(config, baseDir, out List<string> filePaths);
-
-        if (!flowControl)
+        if (!FindAllMatchingFiles(config, baseDir, out List<string> filePaths))
         {
-            return;
+            return 0;
         }
 
-        Console.WriteLine($"Found {filePaths.Count} files. Loading semantic context...");
+        AnsiConsole.MarkupLine($"Found [bold]{filePaths.Count}[/] files. Loading semantic context...");
         using AdhocWorkspace workspace = CreateSemanticWorkspace();
         Project project = workspace.CurrentSolution.GetProject(workspace.CurrentSolution.ProjectIds[0])!;
 
-        project = await AddFilesToTheProject(config, filePaths, project);
+        int failedCount = await ProcessAllAsync(config, filePaths, project, cancellationToken);
+
+        return failedCount == 0 ? 0 : 1;
     }
 
     private static bool FindAllMatchingFiles(StylyConfig config, string baseDir, out List<string> filePaths)
@@ -96,37 +88,46 @@ public class Program
 
         if (filePaths.Count == 0)
         {
-            Console.WriteLine("No files matched the inclusion patterns.");
+            CliOutput.Warning("No files matched the inclusion patterns.");
             return false;
         }
 
         return true;
     }
 
-    private static async Task<Project> AddFilesToTheProject(StylyConfig config, List<string> filePaths, Project project)
+    private static async Task<int> ProcessAllAsync(StylyConfig config, List<string> filePaths, Project project, CancellationToken cancellationToken)
     {
         Dictionary<DocumentId, string> documentIds = [];
 
         foreach (string path in filePaths)
         {
-            SourceText sourceText = SourceText.From(await File.ReadAllTextAsync(path));
+            SourceText sourceText = SourceText.From(await File.ReadAllTextAsync(path, cancellationToken));
             Document document = project.AddDocument(Path.GetFileName(path), sourceText, filePath: path);
             project = document.Project;
 
             documentIds.Add(document.Id, path);
         }
 
-        Console.WriteLine("Formatting files...");
+        AnsiConsole.MarkupLine("Formatting files...");
+
+        int failedCount = 0;
 
         foreach (KeyValuePair<DocumentId, string> entry in documentIds)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             Document doc = project.GetDocument(entry.Key)!;
-            await ProcessDocument(doc, config.Format, entry.Value);
+            bool succeeded = await ProcessDocument(doc, config.Format, entry.Value);
+            if (!succeeded)
+            {
+                failedCount++;
+            }
+
             project = doc.Project.Solution.GetProject(project.Id)!;
         }
 
-        Console.WriteLine("Done.");
-        return project;
+        AnsiConsole.MarkupLine("[green]Done.[/]");
+        return failedCount;
     }
 
     private static AdhocWorkspace CreateSemanticWorkspace()
@@ -142,7 +143,7 @@ public class Program
         return workspace;
     }
 
-    private static async Task ProcessDocument(Document document, FormatOptions options, string filePath)
+    private static async Task<bool> ProcessDocument(Document document, FormatOptions options, string filePath)
     {
         string fileName = Path.GetFileName(filePath);
 
@@ -155,33 +156,19 @@ public class Program
             if (originalText != newText)
             {
                 await File.WriteAllTextAsync(filePath, newText);
-                Console.WriteLine($"  Formatted: {fileName}");
+                AnsiConsole.MarkupLine($"  [green]Formatted:[/] {Markup.Escape(fileName)}");
             }
             else
             {
-                Console.WriteLine($"  Unchanged: {fileName}");
+                AnsiConsole.MarkupLine($"  [dim]Unchanged:[/] {Markup.Escape(fileName)}");
             }
+
+            return true;
         }
         catch (Exception ex)
         {
-            WriteError($"  Failed:    {fileName} ({ex.Message})");
-        }
-    }
-
-    private static async Task HandleSingleFileReformat(FileInfo file, FormatOptions options)
-    {
-        Console.WriteLine($"Processing {file.Name}...");
-        string source = await File.ReadAllTextAsync(file.FullName);
-        string formatted = await CodeFormatter.ReformatScriptAsync(source, options);
-
-        if (source != formatted)
-        {
-            await File.WriteAllTextAsync(file.FullName, formatted);
-            Console.WriteLine("  Status: Formatted");
-        }
-        else
-        {
-            Console.WriteLine("  Status: Unchanged");
+            CliOutput.Error($"  Failed:    {fileName} ({ex.Message})");
+            return false;
         }
     }
 
@@ -213,11 +200,86 @@ public class Program
 
         return null;
     }
+}
 
-    private static void WriteError(string msg)
+/// <summary>
+/// Formats a single file without project context.
+/// </summary>
+public sealed class FormatCommand : AsyncCommand<FormatSettings>
+{
+    /// <inheritdoc />
+    public override async Task<int> ExecuteAsync(CommandContext context, FormatSettings settings, CancellationToken cancellationToken)
     {
-        Console.ForegroundColor = ConsoleColor.Red;
-        Console.WriteLine(msg);
-        Console.ResetColor();
+        FileInfo file = new(settings.File!);
+
+        AnsiConsole.MarkupLine($"Processing [bold]{Markup.Escape(file.Name)}[/]...");
+
+        try
+        {
+            string source = await File.ReadAllTextAsync(file.FullName, cancellationToken);
+            string formatted = await CodeFormatter.ReformatScriptAsync(source, new FormatOptions { Namespace = settings.NamespaceFormat });
+
+            if (source != formatted)
+            {
+                await File.WriteAllTextAsync(file.FullName, formatted, cancellationToken);
+                AnsiConsole.MarkupLine("  [green]Status: Formatted[/]");
+            }
+            else
+            {
+                AnsiConsole.MarkupLine("  [dim]Status: Unchanged[/]");
+            }
+
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            CliOutput.Error($"  Failed: {file.Name} ({ex.Message})");
+            return 1;
+        }
+    }
+}
+
+/// <summary>
+/// Settings for the format command.
+/// </summary>
+public sealed class FormatSettings : CommandSettings
+{
+    /// <summary>The C# file to format.</summary>
+    [CommandArgument(0, "<file>")]
+    [Description("The C# file to format.")]
+    public string? File { get; set; }
+
+    /// <summary>Namespace format override.</summary>
+    [CommandOption("--namespace-format <format>")]
+    [Description("Namespace format override.")]
+    [DefaultValue(NamespaceFormat.File)]
+    public NamespaceFormat NamespaceFormat { get; set; } = NamespaceFormat.File;
+
+    /// <inheritdoc />
+    public override ValidationResult Validate()
+    {
+        if (string.IsNullOrWhiteSpace(File))
+        {
+            return ValidationResult.Error("Missing required argument '<file>'.");
+        }
+
+        if (!System.IO.File.Exists(File))
+        {
+            return ValidationResult.Error($"File '{File}' does not exist.");
+        }
+
+        return ValidationResult.Success();
+    }
+}
+
+/// <summary>
+/// Adds the tool to the user's PATH.
+/// </summary>
+public sealed class InstallPathCommand : Command
+{
+    /// <inheritdoc />
+    public override int Execute(CommandContext context, CancellationToken cancellationToken)
+    {
+        return CliInstaller.InstallPath();
     }
 }
