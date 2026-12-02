@@ -1,0 +1,42 @@
+using Spectre.Console;
+using Spectre.Console.Cli;
+using Styly.Core;
+
+namespace Styly.Cli;
+
+/// <summary>
+/// Formats a single file without project context.
+/// </summary>
+public sealed class FormatCommand : AsyncCommand<FormatSettings>
+{
+    /// <inheritdoc />
+    public override async Task<int> ExecuteAsync(CommandContext context, FormatSettings settings, CancellationToken cancellationToken)
+    {
+        FileInfo file = new(settings.File!);
+
+        AnsiConsole.MarkupLine($"Processing [bold]{Markup.Escape(file.Name)}[/]...");
+
+        try
+        {
+            string source = await File.ReadAllTextAsync(file.FullName, cancellationToken);
+            string formatted = await CodeFormatter.ReformatScriptAsync(source, new FormatOptions { Namespace = settings.NamespaceFormat });
+
+            if (source != formatted)
+            {
+                await File.WriteAllTextAsync(file.FullName, formatted, cancellationToken);
+                AnsiConsole.MarkupLine("  [green]Status: Formatted[/]");
+            }
+            else
+            {
+                AnsiConsole.MarkupLine("  [dim]Status: Unchanged[/]");
+            }
+
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            CliOutput.Error($"  Failed: {file.Name} ({ex.Message})");
+            return 1;
+        }
+    }
+}
