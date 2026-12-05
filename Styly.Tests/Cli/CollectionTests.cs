@@ -56,7 +56,7 @@ public sealed class InitCommand : Command
             };
 
             string toml = TomlSerializer.Serialize(defaultConfig, options);
-            File.WriteAllText(path, toml, cancellationToken);
+            File.WriteAllText(path, toml);
 
             CliOutput.Success($"Successfully created '.styly.toml' at '{path}'.");
             return 0;
