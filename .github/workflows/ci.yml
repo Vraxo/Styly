@@ -66,8 +66,8 @@ jobs:
             TestResults/
           retention-days: 7
 
-  verify-release-variants:
-    name: Verify Windows release variants
+  verify-release:
+    name: Verify Windows release packaging
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -79,30 +79,25 @@ jobs:
           cache: true
           cache-dependency-path: '**/*.csproj'
 
-      - name: Publish both release variants
+      - name: Publish framework-dependent variant
         shell: pwsh
         run: |
-          & "./.github/scripts/publish-variants.ps1" `
+          & "./.github/scripts/publish.ps1" `
             -Version "2026.12.5" `
             -OutputDirectory "artifacts/ci-publish"
 
-      - name: Package variants and verify SHA-256 sidecars
+      - name: Package and verify SHA-256 sidecar
         shell: pwsh
         run: |
-          & "./.github/scripts/package-variants.ps1" `
+          & "./.github/scripts/package.ps1" `
             -Version "2026.12.5" `
             -PublishDirectory "artifacts/ci-publish" `
             -ArtifactDirectory "artifacts/ci-release"
 
-          foreach ($archiveName in @(
-            "styly-2026.12.5-win-x64.zip",
-            "styly-2026.12.5-win-x64-framework-dependent.zip"
-          )) {
-            $archivePath = Join-Path "artifacts/ci-release" $archiveName
-            $sidecarPath = Join-Path "artifacts/ci-release" "${archiveName}.sha256"
-            $expectedHash = (Get-Content -Raw $sidecarPath).Trim()
-            $actualHash = (Get-FileHash $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($expectedHash -ne $actualHash) {
-              throw "Checksum sidecar did not match $archiveName"
-            }
+          $archivePath = Join-Path "artifacts/ci-release" "styly-2026.12.5-win-x64.zip"
+          $sidecarPath = "$archivePath.sha256"
+          $expectedHash = (Get-Content -Raw $sidecarPath).Trim()
+          $actualHash = (Get-FileHash $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($expectedHash -ne $actualHash) {
+            throw "Checksum sidecar did not match styly-2026.12.5-win-x64.zip"
           }
