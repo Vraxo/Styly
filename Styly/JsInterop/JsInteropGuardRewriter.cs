@@ -1,6 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Styly.Core;
 
 namespace Styly.JsInterop;
 
@@ -264,9 +265,17 @@ internal class JsInteropGuardRewriter : CSharpSyntaxRewriter
             .WithTryKeyword(SyntaxFactory.Token(leadingTrivia, SyntaxKind.TryKeyword, eolList))
             .WithTrailingTrivia(trailingTrivia);
 
-        foreach (SyntaxAnnotation annotation in statement.GetAnnotations())
+        foreach (string annotationKind in new[]
         {
-            tryStatement = tryStatement.WithAdditionalAnnotations(annotation);
+            LayoutAnnotator.PreserveBlankLineAnnotationKind,
+            LayoutAnnotator.SingleLineAnnotationKind,
+            LayoutAnnotator.MultiLineCallChainAnnotationKind,
+        })
+        {
+            foreach (SyntaxAnnotation annotation in statement.GetAnnotations(annotationKind))
+            {
+                tryStatement = tryStatement.WithAdditionalAnnotations(annotation);
+            }
         }
 
         return tryStatement;
