@@ -21,6 +21,11 @@ public sealed class FormatSettings : CommandSettings
     [DefaultValue(NamespaceFormat.File)]
     public NamespaceFormat NamespaceFormat { get; set; } = NamespaceFormat.File;
 
+    /// <summary>Wrap unguarded JS interop calls in a try/catch (BL0016 fix).</summary>
+    [CommandOption("--guard-js-interop")]
+    [Description("Wrap unguarded JS interop calls in a try/catch (BL0016 fix).")]
+    public bool GuardJsInterop { get; set; }
+
     /// <inheritdoc />
     public override ValidationResult Validate()
     {

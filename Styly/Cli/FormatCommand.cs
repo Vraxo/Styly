@@ -1,6 +1,7 @@
 using Spectre.Console;
 using Spectre.Console.Cli;
 using Styly.Core;
+using Styly.JsInterop;
 
 namespace Styly.Cli;
 
@@ -19,7 +20,11 @@ public sealed class FormatCommand : AsyncCommand<FormatSettings>
         try
         {
             string source = await File.ReadAllTextAsync(file.FullName, cancellationToken);
-            string formatted = await CodeFormatter.ReformatScriptAsync(source, new FormatOptions { Namespace = settings.NamespaceFormat });
+            string formatted = await CodeFormatter.ReformatScriptAsync(source, new FormatOptions
+            {
+                Namespace = settings.NamespaceFormat,
+                JsInterop = new JsInteropOptions { GuardUnguardedCalls = settings.GuardJsInterop }
+            });
 
             if (source != formatted)
             {
