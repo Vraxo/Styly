@@ -7,9 +7,9 @@ from pathlib import Path
 from update_scoop_manifests import update_manifests
 
 
-SAMPLE_STANDALONE_MANIFEST = r'''{
+SAMPLE_MANIFEST = r'''{
   "version": "2026.12.4",
-  "description": "A .NET code formatter for C# files.",
+  "description": "A .NET code formatter: finds .styly.toml and processes C# files.",
   "homepage": "https://github.com/Vraxo/Styly",
   "architecture": {
     "64bit": {
@@ -18,7 +18,7 @@ SAMPLE_STANDALONE_MANIFEST = r'''{
     }
   },
   "bin": [["Styly.exe", "styly"]],
-  "notes": "The release is unsigned; SmartScreen may warn on first launch.",
+  "notes": "Requires the .NET 11 runtime (x64).",
   "checkver": "github",
   "autoupdate": {
     "url": "https://github.com/Vraxo/Styly/releases/download/v$version/styly-$version-win-x64.zip",
@@ -34,149 +34,59 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-class UpdateScoopManifestsTests(unittest.TestCase):
+class UpdateScoopManifestTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
         self.bucket_dir = Path(self.temp_dir.name) / "bucket"
         self.bucket_dir.mkdir()
-        (self.bucket_dir / "styly.json").write_text(
-            SAMPLE_STANDALONE_MANIFEST, encoding="utf-8"
-        )
-        self.standalone_hash = digest(b"sample standalone release ZIP")
-        self.framework_dependent_hash = digest(b"sample framework-dependent release ZIP")
+        (self.bucket_dir / "styly.json").write_text(SAMPLE_MANIFEST, encoding="utf-8")
+        self.release_hash = digest(b"sample release ZIP")
 
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
 
-    def test_updates_standalone_and_creates_framework_dependent_manifest(self) -> None:
-        changed = update_manifests(
-            self.bucket_dir,
-            "2026.12.5",
-            self.standalone_hash,
-            framework_dependent_hash=self.framework_dependent_hash,
-        )
+    def test_updates_version_url_and_hash(self) -> None:
+        changed = update_manifests(self.bucket_dir, "2026.12.5", self.release_hash)
 
         self.assertTrue(changed)
-        standalone = json.loads((self.bucket_dir / "styly.json").read_text())
-        self.assertEqual(standalone["version"], "2026.12.5")
+        manifest = json.loads((self.bucket_dir / "styly.json").read_text())
+        self.assertEqual(manifest["version"], "2026.12.5")
         self.assertEqual(
-            standalone["architecture"]["64bit"]["url"],
+            manifest["architecture"]["64bit"]["url"],
             "https://github.com/Vraxo/Styly/releases/download/v2026.12.5/"
             "styly-2026.12.5-win-x64.zip",
         )
-        self.assertEqual(standalone["architecture"]["64bit"]["hash"], self.standalone_hash)
-        self.assertEqual(standalone["bin"], [[r"Styly.exe", "styly"]])
-        self.assertIn("styly-$version-win-x64.zip", standalone["autoupdate"]["url"])
-
-        framework_dependent = json.loads(
-            (self.bucket_dir / "styly-fdd.json").read_text()
-        )
-        self.assertEqual(framework_dependent["version"], "2026.12.5")
-        self.assertEqual(
-            framework_dependent["architecture"]["64bit"]["url"],
-            "https://github.com/Vraxo/Styly/releases/download/v2026.12.5/"
-            "styly-2026.12.5-win-x64-framework-dependent.zip",
-        )
-        self.assertEqual(
-            framework_dependent["architecture"]["64bit"]["hash"],
-            self.framework_dependent_hash,
-        )
-        self.assertEqual(framework_dependent["bin"], [[r"Styly.exe", "styly-fdd"]])
-        self.assertNotIn("shortcuts", framework_dependent)
-        self.assertIn(".NET 11 runtime", framework_dependent["notes"])
-        self.assertIn(
-            "styly-$version-win-x64-framework-dependent.zip",
-            framework_dependent["autoupdate"]["url"],
-        )
+        self.assertEqual(manifest["architecture"]["64bit"]["hash"], self.release_hash)
+        self.assertEqual(manifest["bin"], [[r"Styly.exe", "styly"]])
+        self.assertIn("styly-$version-win-x64.zip", manifest["autoupdate"]["url"])
 
     def test_same_version_is_idempotent(self) -> None:
-        args = (
-            self.bucket_dir,
-            "2026.12.5",
-            self.standalone_hash,
-            self.framework_dependent_hash,
-        )
+        args = (self.bucket_dir, "2026.12.5", self.release_hash)
         self.assertTrue(update_manifests(*args))
-        before = {
-            path.name: path.read_bytes()
-            for path in self.bucket_dir.glob("*.json")
-        }
+        before = (self.bucket_dir / "styly.json").read_bytes()
 
         self.assertFalse(update_manifests(*args))
-        after = {
-            path.name: path.read_bytes()
-            for path in self.bucket_dir.glob("*.json")
-        }
-        self.assertEqual(after, before)
+        self.assertEqual((self.bucket_dir / "styly.json").read_bytes(), before)
 
-    def test_older_release_does_not_roll_back_or_create_fdd_manifest(self) -> None:
+    def test_older_release_does_not_roll_back(self) -> None:
         original = (self.bucket_dir / "styly.json").read_bytes()
-        changed = update_manifests(
-            self.bucket_dir,
-            "2026.12.3",
-            self.standalone_hash,
-            framework_dependent_hash=self.framework_dependent_hash,
-        )
+        changed = update_manifests(self.bucket_dir, "2026.12.3", self.release_hash)
 
         self.assertFalse(changed)
         self.assertEqual((self.bucket_dir / "styly.json").read_bytes(), original)
-        self.assertFalse((self.bucket_dir / "styly-fdd.json").exists())
-
-    def test_without_fdd_hash_only_updates_standalone(self) -> None:
-        changed = update_manifests(
-            self.bucket_dir,
-            "2026.12.5",
-            self.standalone_hash,
-        )
-
-        self.assertTrue(changed)
-        self.assertFalse((self.bucket_dir / "styly-fdd.json").exists())
 
     def test_rejects_invalid_hash(self) -> None:
         with self.assertRaisesRegex(ValueError, "SHA-256"):
-            update_manifests(
-                self.bucket_dir,
-                "2026.12.5",
-                "not-a-hash",
-            )
+            update_manifests(self.bucket_dir, "2026.12.5", "not-a-hash")
 
-    def test_invalid_fdd_hash_does_not_partially_update_standalone_manifest(self) -> None:
-        path = self.bucket_dir / "styly.json"
-        original = path.read_bytes()
-
-        with self.assertRaisesRegex(ValueError, "framework-dependent hash"):
-            update_manifests(
-                self.bucket_dir,
-                "2026.12.5",
-                self.standalone_hash,
-                framework_dependent_hash="not-a-hash",
-            )
-
-        self.assertEqual(path.read_bytes(), original)
-        self.assertFalse((self.bucket_dir / "styly-fdd.json").exists())
-
-    def test_updates_existing_framework_dependent_manifest(self) -> None:
-        update_manifests(
-            self.bucket_dir,
-            "2026.12.5",
-            self.standalone_hash,
-            framework_dependent_hash=self.framework_dependent_hash,
-        )
-        next_standalone_hash = digest(b"next standalone release ZIP")
-        next_fdd_hash = digest(b"next framework-dependent release ZIP")
-
-        changed = update_manifests(
-            self.bucket_dir,
-            "2026.12.6",
-            next_standalone_hash,
-            framework_dependent_hash=next_fdd_hash,
-        )
+    def test_repair_same_version_with_new_hash(self) -> None:
+        # A same-day re-release keeps the version but must swap the hash.
+        changed = update_manifests(self.bucket_dir, "2026.12.4", self.release_hash)
 
         self.assertTrue(changed)
-        manifest = json.loads((self.bucket_dir / "styly-fdd.json").read_text())
-        self.assertEqual(manifest["version"], "2026.12.6")
-        self.assertEqual(manifest["architecture"]["64bit"]["hash"], next_fdd_hash)
-        self.assertIn("v2026.12.6/", manifest["architecture"]["64bit"]["url"])
+        manifest = json.loads((self.bucket_dir / "styly.json").read_text())
+        self.assertEqual(manifest["version"], "2026.12.4")
+        self.assertEqual(manifest["architecture"]["64bit"]["hash"], self.release_hash)
 
 
 if __name__ == "__main__":

@@ -6,15 +6,15 @@ name: Release
 #      re-release (e.g. 2026.12.3). The workflow tags master HEAD and continues.
 #   2. TAG: `git tag v<version> && git push origin v<version>` — explicit cut, same path.
 # In both cases the app is stamped with the resolved version (exe version always matches
-# the release), then published in two ZIPs: self-contained (the existing default asset name)
-# and framework-dependent (requires the .NET 11 runtime). Both are checksummed and drafted.
-# A human verifies the assets + hashes, then publishes the draft with
+# the release), then published as one framework-dependent ZIP (requires the .NET 11
+# runtime — Styly is a developer tool, so the target machine always has it, and Styly
+# locates MSBuild through the installed SDK anyway). The ZIP is checksummed and drafted.
+# A human verifies the asset + hash, then publishes the draft with
 # `gh release edit <tag> --draft=false`. Publishing fires the `manifest` job, which bumps
-# the self-contained and framework-dependent Scoop manifests and opens an auto-bump PR
+# the Scoop manifest and opens an auto-bump PR
 # (branch protection on master blocks direct pushes). Merge that PR so Scoop sees the release.
 # Manual re-run: Actions -> Release -> Run workflow, set `version` and tick `manifest_only`
-# (skips build/tag/release); tick `manifest_fdd` only if the selected release contains the
-# framework-dependent asset.
+# (skips build/tag/release).
 
 on:
   push:
@@ -26,12 +26,7 @@ on:
         required: false
         type: string
       manifest_only:
-        description: 'Only bump Scoop manifests for `version` (skip build/tag/release)'
-        required: false
-        type: boolean
-        default: false
-      manifest_fdd:
-        description: 'Create/update styly-fdd for a release with the framework-dependent ZIP'
+        description: 'Only bump the Scoop manifest for `version` (skip build/tag/release)'
         required: false
         type: boolean
         default: false
@@ -92,18 +87,18 @@ jobs:
           git tag -a "v$v" -m "Styly $v"
           git push origin "v$v"
 
-      - name: Publish self-contained and framework-dependent variants
+      - name: Publish framework-dependent variant
         shell: pwsh
         run: |
-          & "./.github/scripts/publish-variants.ps1" `
+          & "./.github/scripts/publish.ps1" `
             -Version "${{ steps.ver.outputs.version }}" `
             -OutputDirectory "artifacts/publish"
 
-      - name: Package and checksum both variants
+      - name: Package and checksum
         id: pack
         shell: pwsh
         run: |
-          & "./.github/scripts/package-variants.ps1" `
+          & "./.github/scripts/package.ps1" `
             -Version "${{ steps.ver.outputs.version }}" `
             -PublishDirectory "artifacts/publish" `
             -ArtifactDirectory "."
@@ -114,20 +109,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v${{ steps.ver.outputs.version }}"
-          # Draft first: a human verifies both ZIPs + hashes, then publishes with
+          # Draft first: a human verifies the ZIP + hash, then publishes with
           # `gh release edit <tag> --draft=false` (or the GitHub UI).
           gh release create "$TAG" \
             "${{ steps.pack.outputs.name }}.zip" \
             "${{ steps.pack.outputs.name }}.zip.sha256" \
-            "${{ steps.pack.outputs.fdd_name }}.zip" \
-            "${{ steps.pack.outputs.fdd_name }}.zip.sha256" \
             --title "Styly ${{ steps.ver.outputs.version }}" \
             --generate-notes \
             --verify-tag \
             --draft
 
   manifest:
-    name: Bump Scoop manifests
+    name: Bump Scoop manifest
     if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.manifest_only)
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -141,7 +134,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: master
-      - name: Update standalone and framework-dependent Scoop manifests
+      - name: Update the Scoop manifest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
@@ -149,10 +142,8 @@ jobs:
           set -euo pipefail
           if [[ "${{ github.event_name }}" == "release" ]]; then
             ver="${{ github.event.release.tag_name }}"
-            include_fdd=true
           else
             ver="${{ inputs.version }}"
-            include_fdd="${{ inputs.manifest_fdd }}"
           fi
           ver="${ver#v}"
           if [[ ! "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -162,32 +153,18 @@ jobs:
           tmp_dir=/tmp/manifest-rel
           rm -rf "$tmp_dir"
           mkdir -p "$tmp_dir"
-          standalone_asset="styly-${ver}-win-x64.zip.sha256"
+          asset="styly-${ver}-win-x64.zip.sha256"
           gh release download "v${ver}" --repo "${{ github.repository }}" \
-            --pattern "$standalone_asset" --dir "$tmp_dir"
-          standalone_hash="$(tr -d ' \r\n' < "$tmp_dir/$standalone_asset" | awk '{print $1}' | tr 'A-F' 'a-f')"
-          if [[ ! "$standalone_hash" =~ ^[a-f0-9]{64}$ ]]; then
-            echo "standalone sidecar hash looks wrong: '$standalone_hash' — refusing to bump" >&2
+            --pattern "$asset" --dir "$tmp_dir"
+          release_hash="$(tr -d ' \r\n' < "$tmp_dir/$asset" | awk '{print $1}' | tr 'A-F' 'a-f')"
+          if [[ ! "$release_hash" =~ ^[a-f0-9]{64}$ ]]; then
+            echo "release sidecar hash looks wrong: '$release_hash' — refusing to bump" >&2
             exit 1
-          fi
-
-          extra_args=()
-          if [[ "$include_fdd" == "true" ]]; then
-            fdd_asset="styly-${ver}-win-x64-framework-dependent.zip.sha256"
-            gh release download "v${ver}" --repo "${{ github.repository }}" \
-              --pattern "$fdd_asset" --dir "$tmp_dir"
-            fdd_hash="$(tr -d ' \r\n' < "$tmp_dir/$fdd_asset" | awk '{print $1}' | tr 'A-F' 'a-f')"
-            if [[ ! "$fdd_hash" =~ ^[a-f0-9]{64}$ ]]; then
-              echo "framework-dependent sidecar hash looks wrong: '$fdd_hash' — refusing to bump" >&2
-              exit 1
-            fi
-            extra_args+=(--framework-dependent-hash "$fdd_hash")
           fi
 
           python3 .github/scripts/update_scoop_manifests.py \
             --version "$ver" \
-            --standalone-hash "$standalone_hash" \
-            "${extra_args[@]}"
+            --hash "$release_hash"
           git add bucket/
           if git diff --cached --quiet; then
             echo "no changes"; exit 0

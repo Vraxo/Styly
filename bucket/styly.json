@@ -9,7 +9,7 @@
     }
   },
   "bin": [["Styly.exe", "styly"]],
-  "notes": "The release is unsigned; SmartScreen may warn on first launch (More info -> Run anyway). Placeholder manifest: the first published release bumps version, URL and hash automatically.",
+  "notes": "Framework-dependent build: requires the .NET 11 runtime (x64) on PATH. The release is unsigned; SmartScreen may warn on first launch (More info -> Run anyway). Placeholder manifest: the first published release bumps version, URL and hash automatically.",
   "checkver": "github",
   "autoupdate": {
     "url": "https://github.com/Vraxo/Styly/releases/download/v$version/styly-$version-win-x64.zip",
