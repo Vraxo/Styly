@@ -1,0 +1,224 @@
+name: Release
+
+# How releases work:
+#   1. WEB: Actions -> Release -> Run workflow. Version defaults to today's date
+#      (UTC, YYYY.M.D); set the optional `version` input for a same-day
+#      re-release (e.g. 2026.12.3). The workflow tags master HEAD and continues.
+#   2. TAG: `git tag v<version> && git push origin v<version>` — explicit cut, same path.
+# In both cases the app is stamped with the resolved version (exe version always matches
+# the release), then published in two ZIPs: self-contained (the existing default asset name)
+# and framework-dependent (requires the .NET 11 runtime). Both are checksummed and drafted.
+# A human verifies the assets + hashes, then publishes the draft with
+# `gh release edit <tag> --draft=false`. Publishing fires the `manifest` job, which bumps
+# the self-contained and framework-dependent Scoop manifests and opens an auto-bump PR
+# (branch protection on master blocks direct pushes). Merge that PR so Scoop sees the release.
+# Manual re-run: Actions -> Release -> Run workflow, set `version` and tick `manifest_only`
+# (skips build/tag/release); tick `manifest_fdd` only if the selected release contains the
+# framework-dependent asset.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (empty = today, UTC; e.g. 2026.12.3 for a same-day re-release)'
+        required: false
+        type: string
+      manifest_only:
+        description: 'Only bump Scoop manifests for `version` (skip build/tag/release)'
+        required: false
+        type: boolean
+        default: false
+      manifest_fdd:
+        description: 'Create/update styly-fdd for a release with the framework-dependent ZIP'
+        required: false
+        type: boolean
+        default: false
+  release:
+    # Publishing a draft emits `published`; do not also listen to `released`,
+    # which starts a second bump run for the same release.
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish Windows release
+    if: github.event_name != 'release' && !(github.event_name == 'workflow_dispatch' && inputs.manifest_only)
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Resolve version and checkout ref
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $raw = "${{ inputs.version }}".Trim()
+            if (-not $raw) { $raw = (Get-Date -AsUTC).ToString("yyyy.M.d") }
+            "checkout=master" >> $env:GITHUB_OUTPUT
+          }
+          else {
+            $raw = "${{ github.ref_name }}".TrimStart('v')
+            "checkout=${{ github.ref }}" >> $env:GITHUB_OUTPUT
+          }
+          if ($raw -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z\.\-]+)?$') { throw "Not a semver version: $raw" }
+          "version=$raw" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.ver.outputs.checkout }}
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      # The tag is the version. Creating it is CI's job so nobody hand-edits a
+      # <Version> property for a release ever again; the publish below stamps the
+      # exe from this same tag for the same reason.
+      - name: Create and push tag (dispatch only)
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $existing = git ls-remote --tags origin "refs/tags/v$v"
+          if ($existing) { throw "Tag v$v already exists — pick another version (e.g. today's next number)" }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$v" -m "Styly $v"
+          git push origin "v$v"
+
+      - name: Publish self-contained and framework-dependent variants
+        shell: pwsh
+        run: |
+          & "./.github/scripts/publish-variants.ps1" `
+            -Version "${{ steps.ver.outputs.version }}" `
+            -OutputDirectory "artifacts/publish"
+
+      - name: Package and checksum both variants
+        id: pack
+        shell: pwsh
+        run: |
+          & "./.github/scripts/package-variants.ps1" `
+            -Version "${{ steps.ver.outputs.version }}" `
+            -PublishDirectory "artifacts/publish" `
+            -ArtifactDirectory "."
+
+      - name: Create release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${{ steps.ver.outputs.version }}"
+          # Draft first: a human verifies both ZIPs + hashes, then publishes with
+          # `gh release edit <tag> --draft=false` (or the GitHub UI).
+          gh release create "$TAG" \
+            "${{ steps.pack.outputs.name }}.zip" \
+            "${{ steps.pack.outputs.name }}.zip.sha256" \
+            "${{ steps.pack.outputs.fdd_name }}.zip" \
+            "${{ steps.pack.outputs.fdd_name }}.zip.sha256" \
+            --title "Styly ${{ steps.ver.outputs.version }}" \
+            --generate-notes \
+            --verify-tag \
+            --draft
+
+  manifest:
+    name: Bump Scoop manifests
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.manifest_only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: scoop-manifest-${{ github.event.release.tag_name || format('v{0}', inputs.version) || github.run_id }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+      - name: Update standalone and framework-dependent Scoop manifests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "release" ]]; then
+            ver="${{ github.event.release.tag_name }}"
+            include_fdd=true
+          else
+            ver="${{ inputs.version }}"
+            include_fdd="${{ inputs.manifest_fdd }}"
+          fi
+          ver="${ver#v}"
+          if [[ ! "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "need a version like 2026.12.3 — pass the 'version' input together with manifest_only"; exit 1
+          fi
+
+          tmp_dir=/tmp/manifest-rel
+          rm -rf "$tmp_dir"
+          mkdir -p "$tmp_dir"
+          standalone_asset="styly-${ver}-win-x64.zip.sha256"
+          gh release download "v${ver}" --repo "${{ github.repository }}" \
+            --pattern "$standalone_asset" --dir "$tmp_dir"
+          standalone_hash="$(tr -d ' \r\n' < "$tmp_dir/$standalone_asset" | awk '{print $1}' | tr 'A-F' 'a-f')"
+          if [[ ! "$standalone_hash" =~ ^[a-f0-9]{64}$ ]]; then
+            echo "standalone sidecar hash looks wrong: '$standalone_hash' — refusing to bump" >&2
+            exit 1
+          fi
+
+          extra_args=()
+          if [[ "$include_fdd" == "true" ]]; then
+            fdd_asset="styly-${ver}-win-x64-framework-dependent.zip.sha256"
+            gh release download "v${ver}" --repo "${{ github.repository }}" \
+              --pattern "$fdd_asset" --dir "$tmp_dir"
+            fdd_hash="$(tr -d ' \r\n' < "$tmp_dir/$fdd_asset" | awk '{print $1}' | tr 'A-F' 'a-f')"
+            if [[ ! "$fdd_hash" =~ ^[a-f0-9]{64}$ ]]; then
+              echo "framework-dependent sidecar hash looks wrong: '$fdd_hash' — refusing to bump" >&2
+              exit 1
+            fi
+            extra_args+=(--framework-dependent-hash "$fdd_hash")
+          fi
+
+          python3 .github/scripts/update_scoop_manifests.py \
+            --version "$ver" \
+            --standalone-hash "$standalone_hash" \
+            "${extra_args[@]}"
+          git add bucket/
+          if git diff --cached --quiet; then
+            echo "no changes"; exit 0
+          fi
+          branch="manifest-bump-v${ver}"
+          git config user.name "styly-release-bot"
+          git config user.email "41898282+styly-release-bot@users.noreply.github.com"
+
+          open_pr_count="$(gh pr list --state open --base master --head "$branch" --json number --jq 'length')"
+          if [[ "$open_pr_count" != "0" ]]; then
+            echo "PR for $branch is already open"
+            exit 0
+          fi
+
+          if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null; then
+            # A previous run may have pushed the manifest branch but failed to create
+            # its PR. Reuse it only when all generated Scoop manifests match this run.
+            git fetch origin "refs/heads/$branch"
+            if ! git diff --cached --quiet FETCH_HEAD -- bucket/; then
+              echo "Existing $branch has different manifest content; refusing to open a stale PR" >&2
+              exit 1
+            fi
+            echo "Reusing existing branch $branch"
+          else
+            git checkout -b "$branch"
+            git commit -m "chore(release): bump Scoop manifests to v${ver}"
+            git push -u origin "$branch"
+          fi
+
+          # Do not mask errors here: branch protection or Actions-token settings may
+          # prevent PR creation, and that must fail visibly instead of reporting success.
+          gh pr create --base master --head "$branch" \
+            --title "chore(release): bump Scoop manifests to v${ver}" \
+            --body "Automated coherent update of the Scoop manifests for v${ver} from the published release sidecars. Merge this PR, then run scoop update."
