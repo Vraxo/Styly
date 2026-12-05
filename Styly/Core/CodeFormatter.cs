@@ -4,6 +4,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Styly.CallChain;
 using Styly.Collections;
 using Styly.Initializer;
+using Styly.JsInterop;
 using Styly.LogicalExpression;
 using Styly.Modifier;
 using Styly.Namespace;
@@ -107,6 +108,12 @@ public static class CodeFormatter
         {
             (SemanticModel _, SyntaxNode? root) = await GetContext(document);
             document = document.WithSyntaxRoot(new NullCheckPatternRewriter().Visit(root));
+        }
+
+        if (options.JsInterop.GuardUnguardedCalls)
+        {
+            (SemanticModel model, SyntaxNode? root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new JsInteropGuardRewriter(model).Visit(root));
         }
 
         if (options.Usings.RemoveUnused)

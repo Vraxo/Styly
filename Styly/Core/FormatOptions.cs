@@ -1,6 +1,7 @@
 using Styly.CallChain;
 using Styly.Collections;
 using Styly.Initializer;
+using Styly.JsInterop;
 using Styly.LogicalExpression;
 using Styly.Modifier;
 using Styly.Namespace;
@@ -22,6 +23,7 @@ public class FormatOptions
     public SpacingOptions Spacing { get; set; } = new();
     public ModifiersOptions Modifiers { get; set; } = new();
     public OptimizationOptions Optimization { get; set; } = new();
+    public JsInteropOptions JsInterop { get; set; } = new();
     public TernaryOptions Ternary { get; set; } = new();
     public RawStringsOptions RawStrings { get; set; } = new();
     public LogicalExpressionOptions LogicalExpressions { get; set; } = new();
