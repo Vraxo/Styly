@@ -16,6 +16,10 @@ public static class Program
         {
             config.SetApplicationName("styly");
             config.UseAssemblyInformationalVersion();
+            config.AddCommand<CheckCommand>("check")
+                .WithDescription("Reports supported compiler/analyzer diagnostics and actionable guidance.");
+            config.AddCommand<FixCommand>("fix")
+                .WithDescription("Applies available SDK fixes for CA1852/CA1859 and reports remaining diagnostics.");
             config.AddCommand<InitCommand>("init")
                 .WithDescription("Initializes a default .styly.toml configuration file.");
             config.AddCommand<FormatCommand>("format")
