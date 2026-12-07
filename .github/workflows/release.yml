@@ -13,6 +13,8 @@ name: Release
 # `gh release edit <tag> --draft=false`. Publishing fires the `manifest` job, which bumps
 # the Scoop manifest and opens an auto-bump PR
 # (branch protection on master blocks direct pushes). Merge that PR so Scoop sees the release.
+# Replacing assets on an already-published release explicitly runs the same manifest job.
+# It verifies the ZIP against its sidecar and opens a hash-specific manifest repair PR.
 # Manual re-run: Actions -> Release -> Run workflow, set `version` and tick `manifest_only`
 # (skips build/tag/release).
 
@@ -35,6 +37,11 @@ on:
     # which starts a second bump run for the same release.
     types: [published]
 
+# Serialize the complete release + manifest chain, not just ZIP creation.
+concurrency:
+  group: styly-release-and-manifest
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -44,9 +51,9 @@ jobs:
     if: github.event_name != 'release' && !(github.event_name == 'workflow_dispatch' && inputs.manifest_only)
     runs-on: windows-latest
     timeout-minutes: 20
-    concurrency:
-      group: styly-release
-      cancel-in-progress: false
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      published: ${{ steps.upload.outputs.published }}
 
     steps:
       - uses: actions/checkout@v7
@@ -107,7 +114,8 @@ jobs:
           git push --force origin "refs/tags/v$v"
           if ($LASTEXITCODE -ne 0) { throw "Could not replace remote tag" }
 
-      - name: Create release
+      - name: Create or replace release assets
+        id: upload
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -128,10 +136,19 @@ jobs:
               --title "Styly ${{ steps.ver.outputs.version }}" \
               --generate-notes --verify-tag --draft
           fi
+          # Updating assets on a published release emits no release-published event.
+          # Explicitly pass publication state to the manifest job in this run.
+          published="$(gh release view "$TAG" --json isDraft --jq 'if .isDraft then "false" else "true" end')"
+          echo "published=$published" >> "$GITHUB_OUTPUT"
 
   manifest:
     name: Bump Scoop manifest
-    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.manifest_only)
+    needs: release
+    if: >-
+      always() && !cancelled() &&
+      (github.event_name == 'release' ||
+       (github.event_name == 'workflow_dispatch' && inputs.manifest_only) ||
+       (needs.release.result == 'success' && needs.release.outputs.published == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
@@ -147,11 +164,14 @@ jobs:
       - name: Update the Scoop manifest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUILT_VERSION: ${{ needs.release.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
           if [[ "${{ github.event_name }}" == "release" ]]; then
             ver="${{ github.event.release.tag_name }}"
+          elif [[ -n "$BUILT_VERSION" ]]; then
+            ver="$BUILT_VERSION"
           else
             ver="${{ inputs.version }}"
           fi
@@ -160,15 +180,24 @@ jobs:
             echo "need a version like 2026.12.3 — pass the 'version' input together with manifest_only"; exit 1
           fi
 
-          tmp_dir=/tmp/manifest-rel
-          rm -rf "$tmp_dir"
-          mkdir -p "$tmp_dir"
+          tmp_dir="$(mktemp -d)"
+          trap 'rm -rf "$tmp_dir"' EXIT
           asset="styly-${ver}-win-x64.zip.sha256"
           gh release download "v${ver}" --repo "${{ github.repository }}" \
             --pattern "$asset" --dir "$tmp_dir"
           release_hash="$(tr -d ' \r\n' < "$tmp_dir/$asset" | awk '{print $1}' | tr 'A-F' 'a-f')"
           if [[ ! "$release_hash" =~ ^[a-f0-9]{64}$ ]]; then
             echo "release sidecar hash looks wrong: '$release_hash' — refusing to bump" >&2
+            exit 1
+          fi
+
+          # Verify the actual ZIP against the sidecar before updating the bucket.
+          zip="styly-${ver}-win-x64.zip"
+          gh release download "v${ver}" --repo "${{ github.repository }}" \
+            --pattern "$zip" --dir "$tmp_dir"
+          actual_hash="$(sha256sum "$tmp_dir/$zip" | awk '{print $1}')"
+          if [[ "$actual_hash" != "$release_hash" ]]; then
+            echo "ZIP and sidecar hashes differ; refusing to update the bucket" >&2
             exit 1
           fi
 
@@ -179,7 +208,8 @@ jobs:
           if git diff --cached --quiet; then
             echo "no changes"; exit 0
           fi
-          branch="manifest-bump-v${ver}"
+          # Same date can have different assets. Do not reuse a stale hash branch.
+          branch="manifest-bump-v${ver}-${release_hash:0:12}"
           git config user.name "styly-release-bot"
           git config user.email "41898282+styly-release-bot@users.noreply.github.com"
 
