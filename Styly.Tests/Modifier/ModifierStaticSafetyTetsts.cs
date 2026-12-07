@@ -1,4 +1,6 @@
-using Styly.Configuration;
+using Styly.Modifier;
+using Styly.Core;
+using Styly.Tests.Core;
 
 namespace Styly.Tests.Modifier;
 
