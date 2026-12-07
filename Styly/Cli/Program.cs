@@ -16,6 +16,8 @@ public static class Program
         {
             config.SetApplicationName("styly");
             config.UseAssemblyInformationalVersion();
+            config.AddCommand<InitCommand>("init")
+                .WithDescription("Initializes a default .styly.toml configuration file.");
             config.AddCommand<FormatCommand>("format")
                 .WithDescription("Formats a single file without project context.");
         });
