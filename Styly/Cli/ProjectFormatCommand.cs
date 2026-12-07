@@ -4,8 +4,6 @@ using Microsoft.Extensions.FileSystemGlobbing;
 using Spectre.Console;
 using Spectre.Console.Cli;
 using Styly.Core;
-using System.Text.Json;
-using Tomlyn;
 
 namespace Styly.Cli;
 
@@ -149,11 +147,7 @@ public sealed class ProjectFormatCommand : AsyncCommand
     private static StylyConfig LoadConfig(string path)
     {
         string toml = File.ReadAllText(path);
-        TomlSerializerOptions options = new()
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-        };
-        return TomlSerializer.Deserialize<StylyConfig>(toml, options) ?? new StylyConfig();
+        return ConfigurationToml.Deserialize(toml);
     }
 
     private static string? FindConfigFile(string dir)

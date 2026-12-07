@@ -1,7 +1,4 @@
 using Spectre.Console.Cli;
-using Styly.Core;
-using System.Text.Json;
-using Tomlyn;
 
 namespace Styly.Cli;
 
@@ -23,13 +20,7 @@ public sealed class InitCommand : Command
 
         try
         {
-            StylyConfig defaultConfig = new();
-            TomlSerializerOptions options = new()
-            {
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-            };
-
-            string toml = TomlSerializer.Serialize(defaultConfig, options);
+            string toml = ConfigurationToml.SerializeDefault();
             cancellationToken.ThrowIfCancellationRequested();
             using (FileStream stream = new(path, FileMode.CreateNew, FileAccess.Write))
             using (StreamWriter writer = new(stream))
