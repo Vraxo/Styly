@@ -1,0 +1,25 @@
+using Spectre.Console.Cli;
+
+namespace Styly.Cli;
+
+/// <summary>
+/// A .NET code formatter. Automatically finds .styly.toml and processes C# files.
+/// </summary>
+public static class Program
+{
+    public static Task<int> Main(string[] args)
+    {
+        CommandApp<ProjectFormatCommand> app = new();
+        app.WithDescription("A .NET code formatter. Automatically finds .styly.toml and processes C# files.");
+
+        app.Configure(config =>
+        {
+            config.SetApplicationName("styly");
+            config.UseAssemblyInformationalVersion();
+            config.AddCommand<FormatCommand>("format")
+                .WithDescription("Formats a single file without project context.");
+        });
+
+        return app.RunAsync(args);
+    }
+}
