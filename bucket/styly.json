@@ -1,11 +1,11 @@
 {
-  "version": "2026.12.5",
+  "version": "2026.12.7",
   "description": "A .NET code formatter: finds .styly.toml and processes C# files.",
   "homepage": "https://github.com/Vraxo/Styly",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/Vraxo/Styly/releases/download/v2026.12.5/styly-2026.12.5-win-x64.zip",
-      "hash": "76e473b94b31328b0817a0e7192d3614ab204535e0ab135574569cfa87ce1951"
+      "url": "https://github.com/Vraxo/Styly/releases/download/v2026.12.7/styly-2026.12.7-win-x64.zip",
+      "hash": "0173e623c2302835ef8c7f62f8fbc0c218c16772f6c25a56216b98ba6c435fe9"
     }
   },
   "bin": [["Styly.exe", "styly"]],
