@@ -1,5 +1,5 @@
 using Styly.Core;
-using Tomlyn;
+using Styly.Cli;
 
 namespace Styly.Tests.Cli;
 
@@ -21,7 +21,10 @@ public sealed class InitCommandTests
             Assert.Equal(0, result);
             string toml = await File.ReadAllTextAsync(".styly.toml");
             Assert.NotEmpty(toml);
-            Assert.NotNull(TomlSerializer.Deserialize<StylyConfig>(toml));
+            Assert.Contains("make_static_when_possible", toml);
+            Assert.Contains("[format.js_interop]", toml);
+            Assert.Contains(Environment.NewLine + Environment.NewLine + "[format]", toml);
+            Assert.NotNull(ConfigurationToml.Deserialize(toml));
         });
     }
 
