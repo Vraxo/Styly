@@ -1,10 +1,19 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Styly.Configuration;
-using Styly.Rewriters;
-using Styly.Rewriters.Initializer;
-using Styly.Rewriters.LogicalExpression;
+using Styly.CallChain;
+using Styly.Collections;
+using Styly.Initializer;
+using Styly.JsInterop;
+using Styly.LogicalExpression;
+using Styly.Modifier;
+using Styly.Namespace;
+using Styly.Optimization;
+using Styly.RawStrings;
+using Styly.Spacing;
+using Styly.Ternary;
+using Styly.Usings;
+using Styly.Variables;
 
 namespace Styly.Core;
 
@@ -99,6 +108,12 @@ public static class CodeFormatter
         {
             (SemanticModel _, SyntaxNode? root) = await GetContext(document);
             document = document.WithSyntaxRoot(new NullCheckPatternRewriter().Visit(root));
+        }
+
+        if (options.JsInterop.GuardUnguardedCalls)
+        {
+            (SemanticModel model, SyntaxNode? root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new JsInteropGuardRewriter(model).Visit(root));
         }
 
         if (options.Usings.RemoveUnused)

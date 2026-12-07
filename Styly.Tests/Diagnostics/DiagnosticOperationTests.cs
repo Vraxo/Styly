@@ -1,0 +1,99 @@
+using Styly.Diagnostics;
+
+namespace Styly.Tests.Diagnostics;
+
+public class DiagnosticOperationTests
+{
+    [Fact]
+    public async Task CheckBuildsWithoutRunningFixes()
+    {
+        List<string[]> calls = [];
+        DiagnosticOperation operation = Fake(calls, new SdkResult(0, "warning CA1852: Seal A"));
+        DiagnosticRunResult result = await operation.RunAsync("App.csproj", false, CancellationToken.None);
+        Assert.Equal(1, result.ExitCode);
+        Assert.Single(result.Findings);
+        Assert.Equal("build", Assert.Single(calls)[0]);
+    }
+
+    [Fact]
+    public async Task FailedInitialBuildDoesNotModifySources()
+    {
+        List<string[]> calls = [];
+        DiagnosticOperation operation = Fake(calls, new SdkResult(1, "error CS0103: Undefined name"));
+        DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None);
+        Assert.Equal(2, result.ExitCode);
+        Assert.Single(calls);
+    }
+
+    [Fact]
+    public async Task FixRunsProviderAndRebuildsReportingOnlyRemainingFindings()
+    {
+        List<string[]> calls = [];
+        DiagnosticOperation operation = Fake(calls,
+            new SdkResult(0, "warning CA1852: Seal A"), new SdkResult(0, "Fixed"),
+            new SdkResult(0, "warning CS8602: Nullable receiver"));
+        DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None);
+        Assert.Equal(1, result.ExitCode);
+        Assert.Equal("CS8602", Assert.Single(result.Findings).Id);
+        Assert.Equal(new[] { "build", "format", "build" }, calls.Select(args => args[0]).ToArray());
+        Assert.Contains("CA1852", calls[1]);
+        Assert.DoesNotContain("CS8602", calls[1]);
+    }
+
+    [Fact]
+    public async Task SuccessfulFixReturnsZero()
+    {
+        List<string[]> calls = [];
+        DiagnosticOperation operation = Fake(calls,
+            new SdkResult(0, "warning CA1852: Seal A"), new SdkResult(0, "Fixed"), new SdkResult(0, "Build succeeded"));
+        DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None);
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Findings);
+    }
+
+    [Fact]
+    public async Task FailedFixIsNotReportedAsSuccess()
+    {
+        List<string[]> calls = [];
+        DiagnosticOperation operation = Fake(calls, new SdkResult(0, ""), new SdkResult(1, "Provider failed"));
+        DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None);
+        Assert.Equal(2, result.ExitCode);
+        Assert.Equal(2, calls.Count);
+        Assert.Contains("review your diff", result.Output);
+    }
+
+    [Fact]
+    public async Task FailedVerificationIsNotReportedAsSuccess()
+    {
+        List<string[]> calls = [];
+        DiagnosticOperation operation = Fake(calls,
+            new SdkResult(0, ""), new SdkResult(0, "Fixed"), new SdkResult(1, "error CS0103: Undefined name"));
+        DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None);
+        Assert.Equal(2, result.ExitCode);
+        Assert.Contains("not reverted", result.Output);
+    }
+
+    [Fact]
+    public async Task CancellationReachesSdkRunner()
+    {
+        using CancellationTokenSource cancellation = new();
+        cancellation.Cancel();
+        DiagnosticOperation operation = new((_, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(new SdkResult(0, ""));
+        });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            operation.RunAsync("App.csproj", true, cancellation.Token));
+    }
+
+    private static DiagnosticOperation Fake(List<string[]> calls, params SdkResult[] results)
+    {
+        Queue<SdkResult> remaining = new(results);
+        return new((arguments, _) =>
+        {
+            calls.Add(arguments.ToArray());
+            return Task.FromResult(remaining.Dequeue());
+        });
+    }
+}
