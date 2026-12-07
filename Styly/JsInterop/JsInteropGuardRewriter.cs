@@ -175,6 +175,8 @@ internal class JsInteropGuardRewriter : CSharpSyntaxRewriter
                 case GlobalStatementSyntax:
                 case CompilationUnitSyntax:
                     return false;
+                default:
+                    break;
             }
 
             previous = current;

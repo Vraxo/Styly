@@ -25,6 +25,8 @@ public class DiagnosticOperationTests
         Assert.Single(calls);
     }
 
+    private static readonly string[] expected = new[] { "build", "format", "build" };
+
     [Fact]
     public async Task FixRunsProviderAndRebuildsReportingOnlyRemainingFindings()
     {
@@ -35,7 +37,7 @@ public class DiagnosticOperationTests
         DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None);
         Assert.Equal(1, result.ExitCode);
         Assert.Equal("CS8602", Assert.Single(result.Findings).Id);
-        Assert.Equal(new[] { "build", "format", "build" }, calls.Select(args => args[0]).ToArray());
+        Assert.Equal(expected, calls.Select(args => args[0]).ToArray());
         Assert.Contains("CA1852", calls[1]);
         Assert.DoesNotContain("CS8602", calls[1]);
     }
@@ -92,7 +94,7 @@ public class DiagnosticOperationTests
         Queue<SdkResult> remaining = new(results);
         return new((arguments, _) =>
         {
-            calls.Add(arguments.ToArray());
+            calls.Add([.. arguments]);
             return Task.FromResult(remaining.Dequeue());
         });
     }

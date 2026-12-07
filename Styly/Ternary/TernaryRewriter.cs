@@ -23,7 +23,7 @@ internal class TernaryRewriter : CSharpSyntaxRewriter
     private static ConditionalExpressionSyntax FormatMultiLine(ConditionalExpressionSyntax node)
     {
         SyntaxTriviaList parentIndent = GetParentIndentation(node);
-        SyntaxTriviaList itemIndent = parentIndent.Add(SyntaxFactory.Whitespace(new string (' ', IndentSize)));
+        SyntaxTriviaList itemIndent = parentIndent.Add(SyntaxFactory.Whitespace(new string(' ', IndentSize)));
         SyntaxTrivia newline = SyntaxFactory.CarriageReturnLineFeed;
         // Ensure the condition doesn't have trailing spaces
         ExpressionSyntax condition = node.Condition.WithoutTrailingTrivia();

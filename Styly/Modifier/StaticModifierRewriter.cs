@@ -60,7 +60,7 @@ internal class StaticModifierRewriter : CSharpSyntaxRewriter
 
     private bool AccessesInstanceData(MethodDeclarationSyntax method)
     {
-        SyntaxNode body = (SyntaxNode? )method.Body ?? method.ExpressionBody!;
+        SyntaxNode body = (SyntaxNode?)method.Body ?? method.ExpressionBody!;
         // 1. Check for 'this' or 'base' keywords
         if (body.DescendantTokens().Any(t => t.IsKind(SyntaxKind.ThisKeyword) || t.IsKind(SyntaxKind.BaseKeyword)))
         {

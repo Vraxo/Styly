@@ -23,7 +23,7 @@ internal class LayoutAnnotator : CSharpSyntaxRewriter
             return items;
         }
 
-        List<T> newItems = new(items.Count) { items[0] };
+        List<T> newItems = [with(items.Count), items[0]];
 
         for (int i = 1; i < items.Count; i++)
         {

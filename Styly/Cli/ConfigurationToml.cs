@@ -34,14 +34,14 @@ public static class ConfigurationToml
     {
         // Normalize parsed keys, not raw text: values and quoted strings stay intact.
         // This accepts both earlier camelCase configs and new snake_case configs.
-        TomlTable table = TomlSerializer.Deserialize<TomlTable>(toml) ?? new();
+        TomlTable table = TomlSerializer.Deserialize<TomlTable>(toml) ?? [];
         TomlTable normalized = NormalizeKeys(table);
         return TomlSerializer.Deserialize<StylyConfig>(TomlSerializer.Serialize(normalized), Options) ?? new();
     }
 
     private static TomlTable NormalizeKeys(TomlTable table)
     {
-        TomlTable normalized = new();
+        TomlTable normalized = [];
         foreach (KeyValuePair<string, object> entry in table)
         {
             string key = JsonNamingPolicy.SnakeCaseLower.ConvertName(entry.Key);

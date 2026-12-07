@@ -4,11 +4,10 @@ namespace Styly.Diagnostics;
 
 public sealed record DiagnosticFinding(string Id, string Message);
 
-public static class DiagnosticLog
+public static partial class DiagnosticLog
 {
-    private static readonly Regex Pattern = new(
-        @"^(?:Warning:\s*)?(?<finding>[^\r\n]*?\b(?:warning|error)\s+(?<id>CS\d+|CA\d+|NETSDK\d+)\s*:\s*[^\r\n]*)",
-        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.Multiline);
+    [GeneratedRegex(@"^(?:Warning:\s*)?(?<finding>[^\r\n]*?\b(?:warning|error)\s+(?<id>CS\d+|CA\d+|NETSDK\d+)\s*:\s*[^\r\n]*)", RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex Pattern { get; }
 
     public static IReadOnlyList<DiagnosticFinding> Parse(string log)
     {

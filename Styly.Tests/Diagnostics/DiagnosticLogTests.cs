@@ -44,10 +44,12 @@ public class DiagnosticLogTests
         Assert.Equal("CA1852", Assert.Single(DiagnosticLog.Parse("error ca1852: Seal A")).Id);
     }
 
+    private static readonly string[] expected = new[] { "CA1852", "CA1859" };
+
     [Fact]
     public void OnlyConservativeSdkFixesAreOffered()
     {
-        Assert.Equal(new[] { "CA1852", "CA1859" },
+        Assert.Equal(expected,
             SupportedDiagnostics.Rules.Values.Where(rule => rule.OfferSdkFix).Select(rule => rule.Id).OrderBy(id => id).ToArray());
     }
 

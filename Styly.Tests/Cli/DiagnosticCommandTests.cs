@@ -8,7 +8,7 @@ public class DiagnosticCommandTests
     [InlineData("Build succeeded. 0 Warning(s)", 0)]
     public async Task CheckLog_ReturnsSupportedDiagnosticStatus(string text, int expected)
     {
-        string log = System.IO.Path.GetTempFileName();
+        string log = Path.GetTempFileName();
         try
         {
             await File.WriteAllTextAsync(log, text);
@@ -25,7 +25,7 @@ public class DiagnosticCommandTests
     [Fact]
     public async Task FixLog_IsRejectedWithoutModifyingTheLog()
     {
-        string log = System.IO.Path.GetTempFileName();
+        string log = Path.GetTempFileName();
         const string original = "warning CA1852: Seal A";
         try
         {

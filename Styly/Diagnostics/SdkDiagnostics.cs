@@ -6,18 +6,22 @@ public sealed record SdkResult(int ExitCode, string Output);
 
 public static class SdkDiagnostics
 {
-    public static IReadOnlyList<string> BuildArguments(string path) =>
-    [
+    public static IReadOnlyList<string> BuildArguments(string path)
+    {
+        return [
         "build", path, "--no-incremental", "--verbosity", "minimal",
         "-p:EnableNETAnalyzers=true", "-p:AnalysisLevel=latest-all"
     ];
+    }
 
-    public static IReadOnlyList<string> FixArguments(string path) =>
-    [
+    public static IReadOnlyList<string> FixArguments(string path)
+    {
+        return [
         "format", "analyzers", path, "--diagnostics",
         .. SupportedDiagnostics.Rules.Values.Where(rule => rule.OfferSdkFix).Select(rule => rule.Id),
         "--severity", "info", "--verbosity", "minimal"
     ];
+    }
 
     public static async Task<SdkResult> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken)
     {
