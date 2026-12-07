@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Test Scoop release-manifest updater
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+          cache: true
+          cache-dependency-path: '**/*.csproj'
+
+      - run: dotnet build
+
+      - name: Test
+        run: |
+          set -o pipefail
+          dotnet test --no-build --logger "trx;LogFileName=results.trx" --results-directory TestResults 2>&1 | tee test-output.txt
+
+      # The run log lives on a host that is not reachable from every environment, so the totals
+      # are also emitted as a notice annotation and a job summary entry.
+      - name: Summarise test totals
+        if: always()
+        run: |
+          totals="$(grep -E "^(Passed!|Failed!|Passed:|Failed:|Skipped:|Total:|Total tests:)" test-output.txt | tr '\n' ' ')"
+          echo "::notice::Test totals: ${totals:-none found}"
+          {
+            echo '### Test totals'
+            echo '```'
+            echo "${totals:-none found}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The run log is not reachable from every environment, so a failure also publishes the
+      # failing assertions as check annotations and keeps the full output as an artifact.
+      - name: Publish failures
+        if: failure()
+        run: |
+          grep -E "error|Failed |Assert|Expected|Actual|at Styly" test-output.txt \
+            | sed 's/^/::error::/' || true
+
+      - name: Upload test output
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: test-results
+          path: |
+            test-output.txt
+            TestResults/
+          retention-days: 7
+
+  verify-release:
+    name: Verify Windows release packaging
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+          cache: true
+          cache-dependency-path: '**/*.csproj'
+
+      - name: Publish framework-dependent variant
+        shell: pwsh
+        run: |
+          & "./.github/scripts/publish.ps1" `
+            -Version "2026.12.5" `
+            -OutputDirectory "artifacts/ci-publish"
+
+      - name: Package and verify SHA-256 sidecar
+        shell: pwsh
+        run: |
+          & "./.github/scripts/package.ps1" `
+            -Version "2026.12.5" `
+            -PublishDirectory "artifacts/ci-publish" `
+            -ArtifactDirectory "artifacts/ci-release"
+
+          $archivePath = Join-Path "artifacts/ci-release" "styly-2026.12.5-win-x64.zip"
+          $sidecarPath = "$archivePath.sha256"
+          $expectedHash = (Get-Content -Raw $sidecarPath).Trim()
+          $actualHash = (Get-FileHash $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($expectedHash -ne $actualHash) {
+            throw "Checksum sidecar did not match styly-2026.12.5-win-x64.zip"
+          }

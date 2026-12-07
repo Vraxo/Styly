@@ -25,3 +25,6 @@ coalesce-run.sh
 Thumbs.db
 *.bak
 *.log
+# Python (CI scripts)
+__pycache__/
+*.pyc
