@@ -5,7 +5,7 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/Vraxo/Styly/releases/download/v2026.12.7/styly-2026.12.7-win-x64.zip",
-      "hash": "0173e623c2302835ef8c7f62f8fbc0c218c16772f6c25a56216b98ba6c435fe9"
+      "hash": "1b7c59503c34856a538c87f88c8f5d293b304f2fb4faa6c52d59e876eddd2ea0"
     }
   },
   "bin": [["Styly.exe", "styly"]],
