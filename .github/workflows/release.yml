@@ -1,9 +1,9 @@
 name: Release
 
 # How releases work:
-#   1. WEB: Actions -> Release -> Run workflow. Version defaults to today's date
-#      (UTC, YYYY.M.D); set the optional `version` input for a same-day
-#      re-release (e.g. 2026.12.3). The workflow tags master HEAD and continues.
+#   1. WEB: Actions -> Release -> Run workflow. No version input needed.
+#      Uses today's UTC date; repeating a version replaces its tag and assets.
+#      An optional version selects the exact release to create or replace.
 #   2. TAG: `git tag v<version> && git push origin v<version>` — explicit cut, same path.
 # In both cases the app is stamped with the resolved version (exe version always matches
 # the release), then published as one framework-dependent ZIP (requires the .NET 11
@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (empty = today, UTC; e.g. 2026.12.3 for a same-day re-release)'
+        description: 'Release version (optional; defaults to UTC date; existing version is overwritten)'
         required: false
         type: string
       manifest_only:
@@ -44,27 +44,31 @@ jobs:
     if: github.event_name != 'release' && !(github.event_name == 'workflow_dispatch' && inputs.manifest_only)
     runs-on: windows-latest
     timeout-minutes: 20
+    concurrency:
+      group: styly-release
+      cancel-in-progress: false
 
     steps:
-      - name: Resolve version and checkout ref
-        id: ver
-        shell: pwsh
-        run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $raw = "${{ inputs.version }}".Trim()
-            if (-not $raw) { $raw = (Get-Date -AsUTC).ToString("yyyy.M.d") }
-            "checkout=master" >> $env:GITHUB_OUTPUT
-          }
-          else {
-            $raw = "${{ github.ref_name }}".TrimStart('v')
-            "checkout=${{ github.ref }}" >> $env:GITHUB_OUTPUT
-          }
-          if ($raw -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z\.\-]+)?$') { throw "Not a semver version: $raw" }
-          "version=$raw" >> $env:GITHUB_OUTPUT
-
       - uses: actions/checkout@v7
         with:
-          ref: ${{ steps.ver.outputs.checkout }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'master' || github.ref }}
+
+      - name: Resolve release version
+        id: ver
+        shell: pwsh
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+          RELEASE_REF_NAME: ${{ github.ref_name }}
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            python .github/scripts/resolve_release_version.py --version "$env:REQUESTED_VERSION"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          else {
+            $raw = $env:RELEASE_REF_NAME -replace '^v', ''
+            if ($raw -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.\-]+)?$') { throw "Not a semver version: $raw" }
+            "version=$raw" >> $env:GITHUB_OUTPUT
+          }
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -73,20 +77,6 @@ jobs:
       # The tag is the version. Creating it is CI's job so nobody hand-edits a
       # <Version> property for a release ever again; the publish below stamps the
       # exe from this same tag for the same reason.
-      - name: Create and push tag (dispatch only)
-        if: github.event_name == 'workflow_dispatch'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $v = "${{ steps.ver.outputs.version }}"
-          $existing = git ls-remote --tags origin "refs/tags/v$v"
-          if ($existing) { throw "Tag v$v already exists — pick another version (e.g. today's next number)" }
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "v$v" -m "Styly $v"
-          git push origin "v$v"
-
       - name: Publish framework-dependent variant
         shell: pwsh
         run: |
@@ -103,21 +93,41 @@ jobs:
             -PublishDirectory "artifacts/publish" `
             -ArtifactDirectory "."
 
+      - name: Create or replace tag after successful packaging (dispatch only)
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f -a "v$v" -m "Styly $v"
+          if ($LASTEXITCODE -ne 0) { throw "Could not create tag" }
+          git push --force origin "refs/tags/v$v"
+          if ($LASTEXITCODE -ne 0) { throw "Could not replace remote tag" }
+
       - name: Create release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v${{ steps.ver.outputs.version }}"
-          # Draft first: a human verifies the ZIP + hash, then publishes with
-          # `gh release edit <tag> --draft=false` (or the GitHub UI).
-          gh release create "$TAG" \
-            "${{ steps.pack.outputs.name }}.zip" \
-            "${{ steps.pack.outputs.name }}.zip.sha256" \
-            --title "Styly ${{ steps.ver.outputs.version }}" \
-            --generate-notes \
-            --verify-tag \
-            --draft
+          set -euo pipefail
+          # Query the list rather than treating every API error as "not found".
+          release_count="$(gh release list --limit 1000 --json tagName --jq "[.[] | select(.tagName == \"$TAG\")] | length")"
+          if [[ "$release_count" != "0" ]]; then
+            # Keep existing release notes and published/draft status.
+            gh release upload "$TAG" \
+              "${{ steps.pack.outputs.name }}.zip" \
+              "${{ steps.pack.outputs.name }}.zip.sha256" --clobber
+          else
+            gh release create "$TAG" \
+              "${{ steps.pack.outputs.name }}.zip" \
+              "${{ steps.pack.outputs.name }}.zip.sha256" \
+              --title "Styly ${{ steps.ver.outputs.version }}" \
+              --generate-notes --verify-tag --draft
+          fi
 
   manifest:
     name: Bump Scoop manifest
