@@ -37,6 +37,8 @@ public class DiagnosticOperationTests
         Assert.Equal("CS8602", Assert.Single(result.Findings).Id);
         Assert.Equal(new[] { "build", "format", "build" }, calls.Select(args => args[0]).ToArray());
         Assert.Contains("CA1852", calls[1]);
+        Assert.Contains("xUnit1051", calls[1]);
+        Assert.Contains("xUnit2017", calls[1]);
         Assert.DoesNotContain("CS8602", calls[1]);
     }
 

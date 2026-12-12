@@ -24,7 +24,7 @@ internal static class DiagnosticCommandRunner
             AnsiConsole.WriteLine("Building with SDK analyzers (restore/build may access configured package feeds)...");
             if (fix)
             {
-                AnsiConsole.WriteLine("Applying SDK code fixes for CA1852 and CA1859 only. Review the resulting diff, including reflection/proxy assumptions.");
+                AnsiConsole.WriteLine($"Applying code fixes for {string.Join(", ", SupportedDiagnostics.FixableRuleIds)} only, each when the project's analyzers provide one. Review the resulting diff, including reflection/proxy assumptions.");
                 AnsiConsole.WriteLine("Nullable contracts, culture choices, exception semantics, hidden members, and publish settings are not guessed.");
             }
 

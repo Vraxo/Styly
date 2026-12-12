@@ -15,6 +15,8 @@ public class DiagnosticLogTests
     [InlineData("CA2201")]
     [InlineData("CA1061")]
     [InlineData("CA1852")]
+    [InlineData("xUnit1051")]
+    [InlineData("xUnit2017")]
     [InlineData("NETSDK1236")]
     public void RecognizesSupportedDiagnostic(string id)
     {
@@ -42,12 +44,32 @@ public class DiagnosticLogTests
     public void RecognizesWarningsAsErrorsAndCaseInsensitiveIds()
     {
         Assert.Equal("CA1852", Assert.Single(DiagnosticLog.Parse("error ca1852: Seal A")).Id);
+        Assert.Equal("xUnit1051", Assert.Single(DiagnosticLog.Parse("warning XUNIT1051: Use a token")).Id);
+        Assert.Equal("xUnit2017", Assert.Single(DiagnosticLog.Parse("warning XUNIT2017: Use Assert.Contains")).Id);
+    }
+
+    [Fact]
+    public void RecognizesXunitCancellationWarningInBuildLine()
+    {
+        const string line = @"tests\Lattice.Runtime.Tests\ObjectiveSessionTests.cs(1498,28): warning xUnit1051: Calls to methods which accept CancellationToken should use TestContext.Current.CancellationToken to allow test cancellation to be more responsive. ([https://xunit.net/xunit.analyzers/rules/xUnit1051])";
+        DiagnosticFinding finding = Assert.Single(DiagnosticLog.Parse(line));
+        Assert.Equal("xUnit1051", finding.Id);
+        Assert.Contains("TestContext.Current.CancellationToken", SupportedDiagnostics.Rules[finding.Id].Guidance);
+    }
+
+    [Fact]
+    public void RecognizesXunitAssertContainsWarningInBuildLine()
+    {
+        const string line = @"tests\Lattice.Core.Tests\Language\EnglishLexiconTests.cs(46,9): warning xUnit2017: Do not use Assert.True() to check if a value exists in a collection. Use Assert.Contains instead. ([https://xunit.net/xunit.analyzers/rules/xUnit2017])";
+        DiagnosticFinding finding = Assert.Single(DiagnosticLog.Parse(line));
+        Assert.Equal("xUnit2017", finding.Id);
+        Assert.Contains("Assert.Contains", SupportedDiagnostics.Rules[finding.Id].Guidance);
     }
 
     [Fact]
     public void OnlyConservativeSdkFixesAreOffered()
     {
-        Assert.Equal(new[] { "CA1852", "CA1859" },
+        Assert.Equal(new[] { "CA1852", "CA1859", "xUnit1051", "xUnit2017" },
             SupportedDiagnostics.Rules.Values.Where(rule => rule.OfferSdkFix).Select(rule => rule.Id).OrderBy(id => id).ToArray());
     }
 
@@ -57,6 +79,8 @@ public class DiagnosticLogTests
         const string path = "/repo with spaces/App.csproj";
         Assert.Contains(path, SdkDiagnostics.BuildArguments(path));
         Assert.Contains(path, SdkDiagnostics.FixArguments(path));
+        Assert.Contains("xUnit1051", SdkDiagnostics.FixArguments(path));
+        Assert.Contains("xUnit2017", SdkDiagnostics.FixArguments(path));
         Assert.DoesNotContain("CS8602", SdkDiagnostics.FixArguments(path));
     }
 }

@@ -1,4 +1,5 @@
 using Spectre.Console.Cli;
+using Styly.Diagnostics;
 
 namespace Styly.Cli;
 
@@ -19,7 +20,7 @@ public static class Program
             config.AddCommand<CheckCommand>("check")
                 .WithDescription("Reports supported compiler/analyzer diagnostics and actionable guidance.");
             config.AddCommand<FixCommand>("fix")
-                .WithDescription("Applies available SDK fixes for CA1852/CA1859 and reports remaining diagnostics.");
+                .WithDescription($"Applies available code fixes for {string.Join("/", SupportedDiagnostics.FixableRuleIds)} and reports remaining diagnostics.");
             config.AddCommand<InitCommand>("init")
                 .WithDescription("Initializes a default .styly.toml configuration file.");
             config.AddCommand<FormatCommand>("format")
