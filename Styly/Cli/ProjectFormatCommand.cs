@@ -10,10 +10,10 @@ namespace Styly.Cli;
 /// <summary>
 /// Formats the C# files matched by the nearest .styly.toml file.
 /// </summary>
-public sealed class ProjectFormatCommand : AsyncCommand
+public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
 {
     /// <inheritdoc />
-    public override async Task<int> ExecuteAsync(CommandContext context, CancellationToken cancellationToken)
+    public override async Task<int> ExecuteAsync(CommandContext context, ProjectFormatSettings settings, CancellationToken cancellationToken)
     {
         string currentDir = Directory.GetCurrentDirectory();
         string? configPath = FindConfigFile(currentDir);
@@ -36,7 +36,7 @@ public sealed class ProjectFormatCommand : AsyncCommand
         using AdhocWorkspace workspace = CreateSemanticWorkspace();
         Project project = workspace.CurrentSolution.GetProject(workspace.CurrentSolution.ProjectIds[0])!;
 
-        int failedCount = await ProcessAllAsync(config, filePaths, project, cancellationToken);
+        int failedCount = await ProcessAllAsync(config, filePaths, project, settings.Verbose, cancellationToken);
 
         return failedCount == 0 ? 0 : 1;
     }
@@ -67,7 +67,7 @@ public sealed class ProjectFormatCommand : AsyncCommand
         return true;
     }
 
-    private static async Task<int> ProcessAllAsync(StylyConfig config, List<string> filePaths, Project project, CancellationToken cancellationToken)
+    private static async Task<int> ProcessAllAsync(StylyConfig config, List<string> filePaths, Project project, bool verbose, CancellationToken cancellationToken)
     {
         Dictionary<DocumentId, string> documentIds = [];
 
@@ -83,22 +83,26 @@ public sealed class ProjectFormatCommand : AsyncCommand
         AnsiConsole.MarkupLine("Formatting files...");
 
         int failedCount = 0;
+        int changedCount = 0;
+        int unchangedCount = 0;
 
         foreach (KeyValuePair<DocumentId, string> entry in documentIds)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
             Document doc = project.GetDocument(entry.Key)!;
-            bool succeeded = await ProcessDocument(doc, config.Format, entry.Value);
-            if (!succeeded)
+            FormatResult result = await ProcessDocument(doc, config.Format, entry.Value, verbose);
+            switch (result)
             {
-                failedCount++;
+                case FormatResult.Changed: changedCount++; break;
+                case FormatResult.Unchanged: unchangedCount++; break;
+                case FormatResult.Failed: failedCount++; break;
             }
 
             project = doc.Project.Solution.GetProject(project.Id)!;
         }
 
-        AnsiConsole.MarkupLine("[green]Done.[/]");
+        AnsiConsole.WriteLine($"Done. {filePaths.Count} files checked, {changedCount} changed, {unchangedCount} unchanged, {failedCount} failed.");
         return failedCount;
     }
 
@@ -115,7 +119,9 @@ public sealed class ProjectFormatCommand : AsyncCommand
         return workspace;
     }
 
-    private static async Task<bool> ProcessDocument(Document document, FormatOptions options, string filePath)
+    private enum FormatResult { Changed, Unchanged, Failed }
+
+    private static async Task<FormatResult> ProcessDocument(Document document, FormatOptions options, string filePath, bool verbose)
     {
         string fileName = Path.GetFileName(filePath);
 
@@ -129,18 +135,19 @@ public sealed class ProjectFormatCommand : AsyncCommand
             {
                 await File.WriteAllTextAsync(filePath, newText);
                 AnsiConsole.MarkupLine($"  [green]Formatted:[/] {Markup.Escape(fileName)}");
+                return FormatResult.Changed;
             }
-            else
+            if (verbose)
             {
                 AnsiConsole.MarkupLine($"  [dim]Unchanged:[/] {Markup.Escape(fileName)}");
             }
 
-            return true;
+            return FormatResult.Unchanged;
         }
         catch (Exception ex)
         {
             CliOutput.Error($"  Failed:    {fileName} ({ex.Message})");
-            return false;
+            return FormatResult.Failed;
         }
     }
 
