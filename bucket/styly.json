@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.7",
+  "version": "2026.12.12",
   "description": "A .NET code formatter: finds .styly.toml and processes C# files.",
   "homepage": "https://github.com/Vraxo/Styly",
   "architecture": {
