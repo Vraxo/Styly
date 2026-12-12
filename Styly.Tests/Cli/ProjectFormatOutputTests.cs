@@ -37,7 +37,7 @@ public sealed class ProjectFormatOutputTests
             output.GetStringBuilder().Clear();
             Assert.Equal(1, await Styly.Cli.Program.Main(["--verbose"]));
             text = output.ToString();
-            Assert.True(text.Contains("Unchanged: Stable.cs", StringComparison.Ordinal), $"Actual: {text.Replace(Environment.NewLine, " | ", StringComparison.Ordinal)}");
+            Assert.True(text.Contains("Unchanged: Stable.cs", StringComparison.Ordinal), $"Actual: {string.Join(" ", text.Select(c => ((int)c).ToString("X4")))}");
             Assert.Contains("3 files checked, 0 changed, 2 unchanged, 1 failed", text);
         }
         finally
