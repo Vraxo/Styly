@@ -58,7 +58,8 @@ internal class InitializerRewriter : CSharpSyntaxRewriter
         {
             FormattingAction.SingleLine => NameMe_6(node),
             FormattingAction.MultiLine => NameMe_5(node),
-            FormattingAction.None => throw new NotImplementedException(),
+            // None = empty/Preserve/comment-preserved node: keep its layout, visit children only.
+            FormattingAction.None => base.VisitAnonymousObjectCreationExpression(node),
             _ => base.VisitAnonymousObjectCreationExpression(node)
         };
     }
@@ -114,7 +115,8 @@ internal class InitializerRewriter : CSharpSyntaxRewriter
         {
             FormattingAction.SingleLine => NameMe_4(node),
             FormattingAction.MultiLine => NameMe_3(node),
-            FormattingAction.None => throw new NotImplementedException(),
+            // None = empty/Preserve/comment-preserved node: keep its layout, visit children only.
+            FormattingAction.None => base.VisitCollectionExpression(node),
             _ => base.VisitCollectionExpression(node)
         };
     }
@@ -203,7 +205,8 @@ internal class InitializerRewriter : CSharpSyntaxRewriter
         {
             FormattingAction.SingleLine => NameMe_1(node, initializer, withInitializer),
             FormattingAction.MultiLine => NameMe_2(node, initializer, withInitializer),
-            FormattingAction.None => throw new NotImplementedException(),
+            // None = empty/Preserve/comment-preserved node: keep its layout, visit children only.
+            FormattingAction.None => VisitBaseExpression(node),
             _ => VisitBaseExpression(node)
         };
     }
