@@ -1,4 +1,5 @@
 using Spectre.Console;
+using System.Text.RegularExpressions;
 using Styly.Core;
 
 namespace Styly.Tests.Cli;
@@ -29,15 +30,15 @@ public sealed class ProjectFormatOutputTests
             await File.WriteAllTextAsync("Broken.cs", "class {");
 
             Assert.Equal(1, await Styly.Cli.Program.Main([]));
-            string text = output.ToString();
+            string text = StripAnsi(output.ToString());
             Assert.Contains("Formatted: Changed.cs", text);
             Assert.DoesNotContain("Unchanged: Stable.cs", text);
             Assert.Contains("3 files checked, 1 changed, 1 unchanged, 1 failed", text);
 
             output.GetStringBuilder().Clear();
             Assert.Equal(1, await Styly.Cli.Program.Main(["--verbose"]));
-            text = output.ToString();
-            Assert.True(text.Contains("Unchanged: Stable.cs", StringComparison.Ordinal), $"Actual: {string.Join(" ", text.Select(c => ((int)c).ToString("X4")))}");
+            text = StripAnsi(output.ToString());
+            Assert.Contains("Unchanged: Stable.cs", text);
             Assert.Contains("3 files checked, 0 changed, 2 unchanged, 1 failed", text);
         }
         finally
@@ -47,4 +48,5 @@ public sealed class ProjectFormatOutputTests
             Directory.Delete(directory, recursive: true);
         }
     }
+    private static string StripAnsi(string text) => Regex.Replace(text, @"\[[0-9;]*m", "");
 }
