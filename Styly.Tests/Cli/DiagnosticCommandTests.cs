@@ -25,6 +25,26 @@ public class DiagnosticCommandTests
     }
 
     [Fact]
+    public async Task CheckLogLoadsNearestConfig()
+    {
+        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString());
+        string nested = System.IO.Path.Combine(directory, "nested");
+        Directory.CreateDirectory(nested);
+        try
+        {
+            await File.WriteAllTextAsync(System.IO.Path.Combine(directory, ".styly.toml"),
+                "[diagnostics]\nuse_test_cancellation_token = 'off'");
+            string log = System.IO.Path.Combine(nested, "build.log");
+            await File.WriteAllTextAsync(log, "warning xUnit1051: Use token");
+            Assert.Equal(0, await Styly.Cli.Program.Main(["check", "--log", log]));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task FixLog_IsRejectedWithoutModifyingTheLog()
     {
         string log = System.IO.Path.GetTempFileName();

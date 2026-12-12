@@ -36,6 +36,15 @@ public static class ConfigurationToml
         // This accepts both earlier camelCase configs and new snake_case configs.
         TomlTable table = TomlSerializer.Deserialize<TomlTable>(toml) ?? new();
         TomlTable normalized = NormalizeKeys(table);
+        if (normalized.TryGetValue("diagnostics", out object? diagnostics) && diagnostics is TomlTable diagnosticTable)
+        {
+            var names = typeof(DiagnosticOptions).GetProperties()
+                .Select(property => JsonNamingPolicy.SnakeCaseLower.ConvertName(property.Name))
+                .ToHashSet(StringComparer.Ordinal);
+            foreach (var entry in diagnosticTable)
+                if (!names.Contains(entry.Key))
+                    throw new InvalidDataException($"Unknown diagnostics setting '{entry.Key}'.");
+        }
         return TomlSerializer.Deserialize<StylyConfig>(TomlSerializer.Serialize(normalized), Options) ?? new();
     }
 

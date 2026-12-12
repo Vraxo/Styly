@@ -5,6 +5,20 @@ namespace Styly.Tests.Cli;
 public class ConfigurationTomlTests
 {
     [Fact]
+    public void DiagnosticActionsRoundTripAndHaveExplicitDefaults()
+    {
+        string toml = ConfigurationToml.SerializeDefault();
+        Assert.Contains("use_test_cancellation_token = \"fix\"", toml);
+        var defaults = ConfigurationToml.Deserialize(toml);
+        Assert.Equal("fix", defaults.Diagnostics.UseTestCancellationToken);
+        Assert.Equal("check", defaults.Diagnostics.NullableDereference);
+        var configured = ConfigurationToml.Deserialize("[diagnostics]\nuse_test_cancellation_token = 'off'\nseal_internal_types = 'check'");
+        Assert.Equal("off", configured.Diagnostics.UseTestCancellationToken);
+        Assert.Equal("check", configured.Diagnostics.SealInternalTypes);
+        Assert.Throws<InvalidDataException>(() => ConfigurationToml.Deserialize("[diagnostics]\nunknown_rule = 'off'"));
+    }
+
+    [Fact]
     public void DefaultsUseSnakeCaseAndSeparatedTables()
     {
         string toml = ConfigurationToml.SerializeDefault().Replace("\r\n", "\n", StringComparison.Ordinal);

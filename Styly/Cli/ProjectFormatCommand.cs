@@ -150,7 +150,7 @@ public sealed class ProjectFormatCommand : AsyncCommand
         return ConfigurationToml.Deserialize(toml);
     }
 
-    private static string? FindConfigFile(string dir)
+    internal static string? FindConfigFile(string dir)
     {
         DirectoryInfo? current = new(dir);
 

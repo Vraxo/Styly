@@ -24,4 +24,44 @@ public static class SupportedDiagnostics
             .Select(rule => rule.Id)
             .OrderBy(id => id, StringComparer.Ordinal)
             .ToArray();
+    private static IReadOnlyDictionary<string, string> Actions(Styly.Core.DiagnosticOptions options) =>
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["CS8600"] = options.NullableAssignment,
+            ["CS8602"] = options.NullableDereference,
+            ["CS8604"] = options.NullableArgument,
+            ["CS8629"] = options.NullableValueAccess,
+            ["CA1305"] = options.ExplicitFormatProvider,
+            ["CA1310"] = options.ExplicitStringComparison,
+            ["CA1852"] = options.SealInternalTypes,
+            ["CA1859"] = options.UseConcreteTypes,
+            ["CA2201"] = options.SpecificExceptions,
+            ["CA1061"] = options.HiddenBaseMembers,
+            ["NETSDK1236"] = options.SingleFilePublishLayout,
+            ["xUnit1051"] = options.UseTestCancellationToken,
+            ["xUnit2017"] = options.UseCollectionAssertions,
+        };
+
+    public static void ValidateOptions(Styly.Core.DiagnosticOptions options)
+    {
+        foreach (var (id, action) in Actions(options))
+        {
+            if (action is not ("off" or "check" or "fix"))
+                throw new InvalidDataException($"Invalid action '{action}' for {id}; use off, check, or fix.");
+            if (action == "fix" && !Rules[id].OfferSdkFix)
+                throw new InvalidDataException($"{id} has no automatic fix; use off or check.");
+        }
+    }
+
+    public static IReadOnlyList<string> EnabledFixes(Styly.Core.DiagnosticOptions options)
+    {
+        var actions = Actions(options);
+        return FixableRuleIds.Where(id => actions[id] == "fix").ToArray();
+    }
+
+    public static IReadOnlyList<DiagnosticFinding> EnabledFindings(string log, Styly.Core.DiagnosticOptions options)
+    {
+        var actions = Actions(options);
+        return DiagnosticLog.Parse(log).Where(f => actions[f.Id] != "off").ToArray();
+    }
 }

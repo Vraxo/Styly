@@ -12,10 +12,10 @@ public static class SdkDiagnostics
         "-p:EnableNETAnalyzers=true", "-p:AnalysisLevel=latest-all"
     ];
 
-    public static IReadOnlyList<string> FixArguments(string path) =>
+    public static IReadOnlyList<string> FixArguments(string path, IEnumerable<string>? ruleIds = null) =>
     [
         "format", "analyzers", path, "--diagnostics",
-        .. SupportedDiagnostics.Rules.Values.Where(rule => rule.OfferSdkFix).Select(rule => rule.Id),
+        .. (ruleIds ?? SupportedDiagnostics.FixableRuleIds),
         "--severity", "info", "--verbosity", "minimal"
     ];
 

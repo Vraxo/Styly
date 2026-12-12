@@ -1,6 +1,6 @@
 # Compiler, analyzer, and publish diagnostics
 
-These commands are separate from formatting. They do not require `.styly.toml`.
+These commands are separate from formatting. They work without `.styly.toml`; when present, they load the nearest config starting at the target project/solution directory (or the log file directory for `check --log`).
 
 ```powershell
 styly check MySolution.slnx
@@ -21,6 +21,47 @@ Project configuration, suppressions, nullable settings, and generated-code exclu
 still affect which diagnostics the SDK reports. This is not an independent analyzer
 implementation, nor a replacement for your full build/test suite.
 
+## Configuring diagnostic rules
+
+Each supported diagnostic has a named entry under `[diagnostics]`. `styly init`
+writes every entry with its default action. For example:
+
+```toml
+[diagnostics]
+use_test_cancellation_token = "fix" # xUnit1051: pass the test cancellation token
+seal_internal_types = "check"      # CA1852: report, but don't seal automatically
+nullable_dereference = "off"       # CS8602: don't report in Styly's findings
+```
+
+- `"off"` excludes the rule from Styly's findings and fixes.
+- `"check"` reports the rule without applying a fix.
+- `"fix"` reports the rule and lets `styly fix` ask the SDK or analyzer provider
+  to fix it. `styly check` never changes files. Only rules marked as automatically
+  fixable below accept `"fix"`; the others default to `"check"`.
+
+The entries and their diagnostic IDs are:
+
+| Setting | ID | Default |
+| --- | --- | --- |
+| `nullable_assignment` | CS8600 | check |
+| `nullable_dereference` | CS8602 | check |
+| `nullable_argument` | CS8604 | check |
+| `nullable_value_access` | CS8629 | check |
+| `explicit_format_provider` | CA1305 | check |
+| `explicit_string_comparison` | CA1310 | check |
+| `seal_internal_types` | CA1852 | fix |
+| `use_concrete_types` | CA1859 | fix |
+| `specific_exceptions` | CA2201 | check |
+| `hidden_base_members` | CA1061 | check |
+| `single_file_publish_layout` | NETSDK1236 | check |
+| `use_test_cancellation_token` | xUnit1051 | fix |
+| `use_collection_assertions` | xUnit2017 | fix |
+
+Unknown setting names and invalid or unsupported actions are errors. Disabling a
+rule does not suppress SDK output, change project files, or turn a failed build
+into a success. If no fixes are enabled, `fix` only builds and reports.
+Normal project analyzer configuration and suppressions still determine what the SDK emits.
+
 ## Coverage and automatic fixes
 
 | ID | Support |
@@ -40,8 +81,8 @@ implementation, nor a replacement for your full build/test suite.
 | NETSDK1236 | Detect in saved publish logs and explain SDK/package/layout investigation. No build-setting edits. |
 
 `fix` first builds the target. If that fails, it reports the build and does not run fixes.
-Otherwise it runs `dotnet format analyzers` restricted to **CA1852, CA1859,
-xUnit1051, and xUnit2017**, then rebuilds and reports remaining supported
+Otherwise it runs `dotnet format analyzers` restricted to the configured fixable rules
+(CA1852, CA1859, xUnit1051, and xUnit2017 by default), then rebuilds and reports remaining supported
 diagnostics. It doesn't claim a fix when the installed SDK or the target
 project's analyzers have no applicable provider.
 It does not change compiler or analyzer settings on disk, suppress diagnostics, or

@@ -89,6 +89,42 @@ public class DiagnosticOperationTests
             operation.RunAsync("App.csproj", true, cancellation.Token));
     }
 
+    [Fact]
+    public async Task ConfigSelectsActionsPerRule()
+    {
+        List<string[]> calls = [];
+        DiagnosticOperation operation = Fake(calls,
+            new SdkResult(0, "warning xUnit1051: Use token"), new SdkResult(0, ""),
+            new SdkResult(0, "warning xUnit1051: Use token\nwarning CA1852: Seal A"));
+        Styly.Core.DiagnosticOptions options = new() { UseTestCancellationToken = "off", SealInternalTypes = "check" };
+        DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None, options);
+        Assert.Equal("CA1852", Assert.Single(result.Findings).Id);
+        Assert.DoesNotContain("xUnit1051", calls[1]);
+        Assert.DoesNotContain("CA1852", calls[1]);
+        Assert.Contains("xUnit2017", calls[1]);
+    }
+
+    [Fact]
+    public async Task AllFixesDisabledNeverInvokesUnrestrictedFormat()
+    {
+        List<string[]> calls = [];
+        DiagnosticOperation operation = Fake(calls, new SdkResult(0, ""));
+        Styly.Core.DiagnosticOptions options = new() { SealInternalTypes = "check", UseConcreteTypes = "check", UseTestCancellationToken = "off", UseCollectionAssertions = "check" };
+        DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None, options);
+        Assert.Equal(0, result.ExitCode);
+        Assert.Single(calls);
+    }
+
+    [Fact]
+    public async Task InvalidActionIsRejectedBeforeBuild()
+    {
+        List<string[]> calls = [];
+        DiagnosticOperation operation = Fake(calls);
+        await Assert.ThrowsAsync<InvalidDataException>(() => operation.RunAsync("App.csproj", true, CancellationToken.None,
+            new Styly.Core.DiagnosticOptions { UseTestCancellationToken = "invalid" }));
+        Assert.Empty(calls);
+    }
+
     private static DiagnosticOperation Fake(List<string[]> calls, params SdkResult[] results)
     {
         Queue<SdkResult> remaining = new(results);
