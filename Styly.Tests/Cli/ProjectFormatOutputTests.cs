@@ -48,5 +48,5 @@ public sealed class ProjectFormatOutputTests
             Directory.Delete(directory, recursive: true);
         }
     }
-    private static string StripAnsi(string text) => Regex.Replace(text, @"\[[0-9;]*m", "");
+    private static string StripAnsi(string text) => Regex.Replace(text, @"\x1B\[[0-9;]*m", "");
 }
