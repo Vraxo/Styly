@@ -103,6 +103,10 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         }
 
         AnsiConsole.WriteLine($"Done. {filePaths.Count} files checked, {changedCount} changed, {unchangedCount} unchanged, {failedCount} failed.");
+        if (failedCount > 0 && !verbose)
+        {
+            CliOutput.Error("Run styly --verbose for exception details.");
+        }
         return failedCount;
     }
 
@@ -147,6 +151,10 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         catch (Exception ex)
         {
             CliOutput.Error($"  Failed:    {fileName} ({ex.Message})");
+            if (verbose)
+            {
+                CliOutput.Error($"  Exception details for {filePath}:{Environment.NewLine}{ex}");
+            }
             return FormatResult.Failed;
         }
     }
