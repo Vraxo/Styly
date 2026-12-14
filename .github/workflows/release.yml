@@ -100,6 +100,17 @@ jobs:
             -PublishDirectory "artifacts/publish" `
             -ArtifactDirectory "."
 
+      - name: Verify release SHA-256 sidecar
+        shell: pwsh
+        run: |
+          $archivePath = "${{ steps.pack.outputs.name }}.zip"
+          $sidecarPath = "$archivePath.sha256"
+          $expectedHash = (Get-Content -Raw $sidecarPath).Trim()
+          $actualHash = (Get-FileHash $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($expectedHash -ne $actualHash) {
+            throw "Checksum sidecar did not match $archivePath"
+          }
+
       - name: Create or replace tag after successful packaging (dispatch only)
         if: github.event_name == 'workflow_dispatch'
         shell: pwsh

@@ -10,6 +10,7 @@ using Styly.Modifier;
 using Styly.Namespace;
 using Styly.Optimization;
 using Styly.RawStrings;
+using Styly.RecordParameters;
 using Styly.Spacing;
 using Styly.Ternary;
 using Styly.Usings;
@@ -163,6 +164,7 @@ public static class CodeFormatter
     private static SyntaxNode? ApplySyntacticRewriters(SyntaxNode root, FormatOptions options)
     {
         root = new NamespaceRewriter(options.Namespace).Visit(root);
+        root = new RecordParameterRewriter(options.RecordParameters).Visit(root);
         root = new InitializerRewriter(options.Initializers).Visit(root);
         root = new TernaryRewriter(options.Ternary).Visit(root);
         root = new RawStringRewriter(options.RawStrings).Visit(root);
