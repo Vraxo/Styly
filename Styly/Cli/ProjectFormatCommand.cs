@@ -80,26 +80,39 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             documentIds.Add(document.Id, path);
         }
 
-        AnsiConsole.MarkupLine("Formatting files...");
-
         int failedCount = 0;
         int changedCount = 0;
         int unchangedCount = 0;
 
-        foreach (KeyValuePair<DocumentId, string> entry in documentIds)
+        async Task FormatFilesAsync()
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            Document doc = project.GetDocument(entry.Key)!;
-            FormatResult result = await ProcessDocument(doc, config.Format, entry.Value, verbose);
-            switch (result)
+            foreach (KeyValuePair<DocumentId, string> entry in documentIds)
             {
-                case FormatResult.Changed: changedCount++; break;
-                case FormatResult.Unchanged: unchangedCount++; break;
-                case FormatResult.Failed: failedCount++; break;
-            }
+                cancellationToken.ThrowIfCancellationRequested();
 
-            project = doc.Project.Solution.GetProject(project.Id)!;
+                Document doc = project.GetDocument(entry.Key)!;
+                FormatResult result = await ProcessDocument(doc, config.Format, entry.Value, verbose);
+                switch (result)
+                {
+                    case FormatResult.Changed: changedCount++; break;
+                    case FormatResult.Unchanged: unchangedCount++; break;
+                    case FormatResult.Failed: failedCount++; break;
+                }
+
+                project = doc.Project.Solution.GetProject(project.Id)!;
+            }
+        }
+
+        // Keep redirected/verbose output stable and avoid mixing individual file lines
+        // with the live status renderer. Spectre handles non-interactive terminals too.
+        if (verbose || Console.IsOutputRedirected || Console.IsErrorRedirected)
+        {
+            AnsiConsole.MarkupLine("Formatting files...");
+            await FormatFilesAsync();
+        }
+        else
+        {
+            await AnsiConsole.Status().StartAsync("Formatting files...", async _ => await FormatFilesAsync());
         }
 
         AnsiConsole.WriteLine($"Done. {filePaths.Count} files checked, {changedCount} changed, {unchangedCount} unchanged, {failedCount} failed.");
@@ -138,7 +151,10 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             if (originalText != newText)
             {
                 await File.WriteAllTextAsync(filePath, newText);
-                AnsiConsole.MarkupLine($"  [green]Formatted:[/] {Markup.Escape(fileName)}");
+                if (verbose)
+                {
+                    AnsiConsole.MarkupLine($"  [green]Formatted:[/] {Markup.Escape(fileName)}");
+                }
                 return FormatResult.Changed;
             }
             if (verbose)

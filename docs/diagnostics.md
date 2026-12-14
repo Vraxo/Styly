@@ -23,14 +23,18 @@ implementation, nor a replacement for your full build/test suite.
 
 ## Configuring diagnostic rules
 
-Each supported diagnostic has a named entry under `[diagnostics]`. `styly init`
+Each supported diagnostic has a named entry in a `[diagnostics.*]` group. `styly init`
 writes every entry with its default action. For example:
 
 ```toml
-[diagnostics]
+[diagnostics.testing]
 use_test_cancellation_token = "fix" # xUnit1051: pass the test cancellation token
-seal_internal_types = "check"      # CA1852: report, but don't seal automatically
-nullable_dereference = "off"       # CS8602: don't report in Styly's findings
+
+[diagnostics.types]
+seal_internal_types = "check"       # CA1852: report without sealing
+
+[diagnostics.nullability]
+dereference = "off"                 # CS8602: don't report in Styly's findings
 ```
 
 - `"off"` excludes the rule from Styly's findings and fixes.
@@ -43,21 +47,23 @@ The entries and their diagnostic IDs are:
 
 | Setting | ID | Default |
 | --- | --- | --- |
-| `nullable_assignment` | CS8600 | check |
-| `nullable_dereference` | CS8602 | check |
-| `nullable_argument` | CS8604 | check |
-| `nullable_value_access` | CS8629 | check |
-| `explicit_format_provider` | CA1305 | check |
-| `explicit_string_comparison` | CA1310 | check |
-| `seal_internal_types` | CA1852 | fix |
-| `use_concrete_types` | CA1859 | fix |
-| `specific_exceptions` | CA2201 | check |
-| `hidden_base_members` | CA1061 | check |
-| `single_file_publish_layout` | NETSDK1236 | check |
-| `use_test_cancellation_token` | xUnit1051 | fix |
-| `use_collection_assertions` | xUnit2017 | fix |
+| `diagnostics.nullability.assignment` | CS8600 | check |
+| `diagnostics.nullability.dereference` | CS8602 | check |
+| `diagnostics.nullability.argument` | CS8604 | check |
+| `diagnostics.nullability.value_access` | CS8629 | check |
+| `diagnostics.culture.explicit_format_provider` | CA1305 | check |
+| `diagnostics.culture.explicit_string_comparison` | CA1310 | check |
+| `diagnostics.types.seal_internal_types` | CA1852 | fix |
+| `diagnostics.types.use_concrete_types` | CA1859 | fix |
+| `diagnostics.api.specific_exceptions` | CA2201 | check |
+| `diagnostics.api.hidden_base_members` | CA1061 | check |
+| `diagnostics.publishing.single_file_publish_layout` | NETSDK1236 | check |
+| `diagnostics.testing.use_test_cancellation_token` | xUnit1051 | fix |
+| `diagnostics.testing.use_collection_assertions` | xUnit2017 | fix |
 
-Unknown setting names and invalid or unsupported actions are errors. Disabling a
+Existing flat `[diagnostics]` settings remain supported. A rule specified in both
+flat and grouped form is an error; remove one copy. Unknown setting names and
+invalid or unsupported actions are errors. Disabling a
 rule does not suppress SDK output, change project files, or turn a failed build
 into a success. If no fixes are enabled, `fix` only builds and reports.
 Normal project analyzer configuration and suppressions still determine what the SDK emits.

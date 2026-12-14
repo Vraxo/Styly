@@ -96,7 +96,7 @@ public class DiagnosticOperationTests
         DiagnosticOperation operation = Fake(calls,
             new SdkResult(0, "warning xUnit1051: Use token"), new SdkResult(0, ""),
             new SdkResult(0, "warning xUnit1051: Use token\nwarning CA1852: Seal A"));
-        Styly.Core.DiagnosticOptions options = new() { UseTestCancellationToken = "off", SealInternalTypes = "check" };
+        Styly.Core.DiagnosticOptions options = new() { Testing = new() { UseTestCancellationToken = "off" }, Types = new() { SealInternalTypes = "check" } };
         DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None, options);
         Assert.Equal("CA1852", Assert.Single(result.Findings).Id);
         Assert.DoesNotContain("xUnit1051", calls[1]);
@@ -109,7 +109,7 @@ public class DiagnosticOperationTests
     {
         List<string[]> calls = [];
         DiagnosticOperation operation = Fake(calls, new SdkResult(0, ""));
-        Styly.Core.DiagnosticOptions options = new() { SealInternalTypes = "check", UseConcreteTypes = "check", UseTestCancellationToken = "off", UseCollectionAssertions = "check" };
+        Styly.Core.DiagnosticOptions options = new() { Types = new() { SealInternalTypes = "check", UseConcreteTypes = "check" }, Testing = new() { UseTestCancellationToken = "off", UseCollectionAssertions = "check" } };
         DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None, options);
         Assert.Equal(0, result.ExitCode);
         Assert.Single(calls);
@@ -121,7 +121,7 @@ public class DiagnosticOperationTests
         List<string[]> calls = [];
         DiagnosticOperation operation = Fake(calls);
         await Assert.ThrowsAsync<InvalidDataException>(() => operation.RunAsync("App.csproj", true, CancellationToken.None,
-            new Styly.Core.DiagnosticOptions { UseTestCancellationToken = "invalid" }));
+            new Styly.Core.DiagnosticOptions { Testing = new() { UseTestCancellationToken = "invalid" } }));
         Assert.Empty(calls);
     }
 

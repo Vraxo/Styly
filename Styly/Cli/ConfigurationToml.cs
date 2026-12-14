@@ -1,4 +1,5 @@
 using Styly.Core;
+using System.Reflection;
 using System.Text.Json;
 using Tomlyn;
 using Tomlyn.Model;
@@ -15,7 +16,10 @@ public static class ConfigurationToml
 
     public static string SerializeDefault()
     {
-        string toml = TomlSerializer.Serialize(new StylyConfig(), Options);
+        string serialized = TomlSerializer.Serialize(new StylyConfig(), Options);
+        TomlTable table = TomlSerializer.Deserialize<TomlTable>(serialized) ?? new();
+        ConvertEnumValues(table, typeof(StylyConfig), toNames: true);
+        string toml = TomlSerializer.Serialize(table);
         // Apply layout only to serializer output, never to user strings or comments.
         // Defaults contain no multiline strings; table headers start at column zero.
         List<string> lines = [];
@@ -36,16 +40,117 @@ public static class ConfigurationToml
         // This accepts both earlier camelCase configs and new snake_case configs.
         TomlTable table = TomlSerializer.Deserialize<TomlTable>(toml) ?? new();
         TomlTable normalized = NormalizeKeys(table);
-        if (normalized.TryGetValue("diagnostics", out object? diagnostics) && diagnostics is TomlTable diagnosticTable)
+        if (normalized.TryGetValue("diagnostics", out object? diagnostics))
         {
-            var names = typeof(DiagnosticOptions).GetProperties()
-                .Select(property => JsonNamingPolicy.SnakeCaseLower.ConvertName(property.Name))
-                .ToHashSet(StringComparer.Ordinal);
-            foreach (var entry in diagnosticTable)
-                if (!names.Contains(entry.Key))
-                    throw new InvalidDataException($"Unknown diagnostics setting '{entry.Key}'.");
+            if (diagnostics is not TomlTable diagnosticTable)
+                throw new InvalidDataException("'diagnostics' must be a table.");
+            NormalizeDiagnosticSettings(diagnosticTable);
         }
+        ConvertEnumValues(normalized, typeof(StylyConfig), toNames: false);
         return TomlSerializer.Deserialize<StylyConfig>(TomlSerializer.Serialize(normalized), Options) ?? new();
+    }
+
+    private static readonly IReadOnlyDictionary<string, (string Group, string Key)> LegacyDiagnostics =
+        new Dictionary<string, (string, string)>(StringComparer.Ordinal)
+        {
+            ["nullable_assignment"] = ("nullability", "assignment"),
+            ["nullable_dereference"] = ("nullability", "dereference"),
+            ["nullable_argument"] = ("nullability", "argument"),
+            ["nullable_value_access"] = ("nullability", "value_access"),
+            ["explicit_format_provider"] = ("culture", "explicit_format_provider"),
+            ["explicit_string_comparison"] = ("culture", "explicit_string_comparison"),
+            ["seal_internal_types"] = ("types", "seal_internal_types"),
+            ["use_concrete_types"] = ("types", "use_concrete_types"),
+            ["specific_exceptions"] = ("api", "specific_exceptions"),
+            ["hidden_base_members"] = ("api", "hidden_base_members"),
+            ["single_file_publish_layout"] = ("publishing", "single_file_publish_layout"),
+            ["use_test_cancellation_token"] = ("testing", "use_test_cancellation_token"),
+            ["use_collection_assertions"] = ("testing", "use_collection_assertions")
+        };
+
+    private static void NormalizeDiagnosticSettings(TomlTable table)
+    {
+        foreach (var (legacy, target) in LegacyDiagnostics)
+        {
+            if (!table.TryGetValue(legacy, out object? value))
+                continue;
+            if (!table.TryGetValue(target.Group, out object? groupValue))
+            {
+                groupValue = new TomlTable();
+                table.Add(target.Group, groupValue);
+            }
+            if (groupValue is not TomlTable group)
+                throw new InvalidDataException($"'diagnostics.{target.Group}' must be a table.");
+            if (group.ContainsKey(target.Key))
+                throw new InvalidDataException($"Both 'diagnostics.{legacy}' and 'diagnostics.{target.Group}.{target.Key}' are set; use one only.");
+            group.Add(target.Key, value!);
+            table.Remove(legacy);
+        }
+
+        var groups = typeof(DiagnosticOptions).GetProperties()
+            .ToDictionary(p => JsonNamingPolicy.SnakeCaseLower.ConvertName(p.Name), p => p.PropertyType, StringComparer.Ordinal);
+        foreach (var entry in table)
+        {
+            if (!groups.TryGetValue(entry.Key, out Type? groupType))
+                throw new InvalidDataException($"Unknown diagnostics setting '{entry.Key}'.");
+            if (entry.Value is not TomlTable group)
+                throw new InvalidDataException($"'diagnostics.{entry.Key}' must be a table.");
+            var names = groupType.GetProperties().Select(p => JsonNamingPolicy.SnakeCaseLower.ConvertName(p.Name))
+                .ToHashSet(StringComparer.Ordinal);
+            foreach (var setting in group)
+                if (!names.Contains(setting.Key))
+                    throw new InvalidDataException($"Unknown diagnostics setting '{entry.Key}.{setting.Key}'.");
+        }
+    }
+
+    // Tomlyn serializes enums as integers. Translate only known enum properties,
+    // keeping legacy numeric files readable without changing arbitrary string values.
+    private static void ConvertEnumValues(TomlTable table, Type type, bool toNames, string path = "")
+    {
+        foreach (PropertyInfo property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            string key = JsonNamingPolicy.SnakeCaseLower.ConvertName(property.Name);
+            if (!table.TryGetValue(key, out object? value) || value is null)
+                continue;
+
+            string propertyPath = path.Length == 0 ? key : $"{path}.{key}";
+            Type propertyType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+            if (propertyType.IsEnum)
+            {
+                string? name = null;
+                if (value is string text)
+                {
+                    name = Enum.GetNames(propertyType).FirstOrDefault(candidate =>
+                        string.Equals(candidate, text, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(JsonNamingPolicy.SnakeCaseLower.ConvertName(candidate), text, StringComparison.OrdinalIgnoreCase));
+                }
+                else if (value is long or int)
+                {
+                    long number = Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture);
+                    if (number >= int.MinValue && number <= int.MaxValue)
+                    {
+                        object numeric = Enum.ToObject(propertyType, (int)number);
+                        if (Enum.IsDefined(propertyType, numeric))
+                            name = Enum.GetName(propertyType, numeric);
+                    }
+                }
+
+                if (name is null)
+                {
+                    string allowed = string.Join(", ", Enum.GetNames(propertyType)
+                        .Select(JsonNamingPolicy.SnakeCaseLower.ConvertName));
+                    throw new InvalidDataException($"Invalid value '{value}' for '{propertyPath}'. Use one of: {allowed}.");
+                }
+
+                table[key] = toNames
+                    ? JsonNamingPolicy.SnakeCaseLower.ConvertName(name)
+                    : Convert.ToInt64(Enum.Parse(propertyType, name), System.Globalization.CultureInfo.InvariantCulture);
+            }
+            else if (value is TomlTable child)
+            {
+                ConvertEnumValues(child, propertyType, toNames, propertyPath);
+            }
+        }
     }
 
     private static TomlTable NormalizeKeys(TomlTable table)

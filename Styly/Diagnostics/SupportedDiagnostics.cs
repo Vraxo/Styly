@@ -27,19 +27,19 @@ public static class SupportedDiagnostics
     private static IReadOnlyDictionary<string, string> Actions(Styly.Core.DiagnosticOptions options) =>
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["CS8600"] = options.NullableAssignment,
-            ["CS8602"] = options.NullableDereference,
-            ["CS8604"] = options.NullableArgument,
-            ["CS8629"] = options.NullableValueAccess,
-            ["CA1305"] = options.ExplicitFormatProvider,
-            ["CA1310"] = options.ExplicitStringComparison,
-            ["CA1852"] = options.SealInternalTypes,
-            ["CA1859"] = options.UseConcreteTypes,
-            ["CA2201"] = options.SpecificExceptions,
-            ["CA1061"] = options.HiddenBaseMembers,
-            ["NETSDK1236"] = options.SingleFilePublishLayout,
-            ["xUnit1051"] = options.UseTestCancellationToken,
-            ["xUnit2017"] = options.UseCollectionAssertions,
+            ["CS8600"] = options.Nullability.Assignment,
+            ["CS8602"] = options.Nullability.Dereference,
+            ["CS8604"] = options.Nullability.Argument,
+            ["CS8629"] = options.Nullability.ValueAccess,
+            ["CA1305"] = options.Culture.ExplicitFormatProvider,
+            ["CA1310"] = options.Culture.ExplicitStringComparison,
+            ["CA1852"] = options.Types.SealInternalTypes,
+            ["CA1859"] = options.Types.UseConcreteTypes,
+            ["CA2201"] = options.Api.SpecificExceptions,
+            ["CA1061"] = options.Api.HiddenBaseMembers,
+            ["NETSDK1236"] = options.Publishing.SingleFilePublishLayout,
+            ["xUnit1051"] = options.Testing.UseTestCancellationToken,
+            ["xUnit2017"] = options.Testing.UseCollectionAssertions,
         };
 
     public static void ValidateOptions(Styly.Core.DiagnosticOptions options)

@@ -33,7 +33,7 @@ public class DiagnosticCommandTests
         try
         {
             await File.WriteAllTextAsync(System.IO.Path.Combine(directory, ".styly.toml"),
-                "[diagnostics]\nuse_test_cancellation_token = 'off'");
+                "[diagnostics.testing]\nuse_test_cancellation_token = 'off'");
             string log = System.IO.Path.Combine(nested, "build.log");
             await File.WriteAllTextAsync(log, "warning xUnit1051: Use token");
             Assert.Equal(0, await Styly.Cli.Program.Main(["check", "--log", log]));

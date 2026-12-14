@@ -8,7 +8,7 @@ namespace Styly.Tests.Cli;
 public sealed class ProjectFormatOutputTests
 {
     [Fact]
-    public async Task ProjectFormatHidesUnchangedUnlessVerboseAndReportsCounts()
+    public async Task ProjectFormatHidesFileDetailsUnlessVerboseAndReportsCounts()
     {
         string previousDirectory = Directory.GetCurrentDirectory();
         IAnsiConsole previousConsole = AnsiConsole.Console;
@@ -31,15 +31,17 @@ public sealed class ProjectFormatOutputTests
 
             Assert.Equal(1, await Styly.Cli.Program.Main([]));
             string text = StripAnsi(output.ToString());
-            Assert.Contains("Formatted: Changed.cs", text);
+            Assert.DoesNotContain("Formatted: Changed.cs", text);
             Assert.DoesNotContain("Unchanged: Stable.cs", text);
             Assert.Contains("3 files checked, 1 changed, 1 unchanged, 1 failed", text);
 
             output.GetStringBuilder().Clear();
+            await File.WriteAllTextAsync("Changed.cs", "class Changed{}");
             Assert.Equal(1, await Styly.Cli.Program.Main(["--verbose"]));
             text = StripAnsi(output.ToString());
             Assert.Contains("Unchanged: Stable.cs", text);
-            Assert.Contains("3 files checked, 0 changed, 2 unchanged, 1 failed", text);
+            Assert.Contains("Formatted: Changed.cs", text);
+            Assert.Contains("3 files checked, 1 changed, 1 unchanged, 1 failed", text);
         }
         finally
         {
