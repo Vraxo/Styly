@@ -7,6 +7,7 @@ using Styly.Modifier;
 using Styly.Namespace;
 using Styly.Optimization;
 using Styly.RawStrings;
+using Styly.RecordParameters;
 using Styly.Spacing;
 using Styly.Ternary;
 using Styly.Usings;
@@ -27,5 +28,6 @@ public class FormatOptions
     public TernaryOptions Ternary { get; set; } = new();
     public RawStringsOptions RawStrings { get; set; } = new();
     public LogicalExpressionOptions LogicalExpressions { get; set; } = new();
+    public RecordParameterOptions RecordParameters { get; set; } = new();
     public CallChainOptions CallChain { get; set; } = new();
 }
