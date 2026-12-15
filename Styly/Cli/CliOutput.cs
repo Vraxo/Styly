@@ -17,17 +17,32 @@ public static class CliOutput
     });
 
     /// <summary>Writes an informational message to the standard output.</summary>
-    public static void Info(string message) => AnsiConsole.MarkupLine(Markup.Escape(message));
+    public static void Info(string message)
+    {
+        AnsiConsole.MarkupLine(Markup.Escape(message));
+    }
 
     /// <summary>Writes a success message to the standard output.</summary>
-    public static void Success(string message) => AnsiConsole.MarkupLine($"[green]{Markup.Escape(message)}[/]");
+    public static void Success(string message)
+    {
+        AnsiConsole.MarkupLine($"[green]{Markup.Escape(message)}[/]");
+    }
 
     /// <summary>Writes a warning message to the standard output.</summary>
-    public static void Warning(string message) => AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(message)}[/]");
+    public static void Warning(string message)
+    {
+        AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(message)}[/]");
+    }
 
     /// <summary>Writes a dimmed message to the standard output.</summary>
-    public static void Dim(string message) => AnsiConsole.MarkupLine($"[dim]{Markup.Escape(message)}[/]");
+    public static void Dim(string message)
+    {
+        AnsiConsole.MarkupLine($"[dim]{Markup.Escape(message)}[/]");
+    }
 
     /// <summary>Writes an error message to the standard error stream.</summary>
-    public static void Error(string message) => ErrorConsole.MarkupLine($"[red]{Markup.Escape(message)}[/]");
+    public static void Error(string message)
+    {
+        ErrorConsole.MarkupLine($"[red]{Markup.Escape(message)}[/]");
+    }
 }

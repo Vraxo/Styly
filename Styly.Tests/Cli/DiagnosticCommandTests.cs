@@ -10,7 +10,7 @@ public class DiagnosticCommandTests
     [InlineData("Build succeeded. 0 Warning(s)", 0)]
     public async Task CheckLog_ReturnsSupportedDiagnosticStatus(string text, int expected)
     {
-        string log = System.IO.Path.GetTempFileName();
+        string log = Path.GetTempFileName();
         try
         {
             await File.WriteAllTextAsync(log, text);
@@ -27,14 +27,14 @@ public class DiagnosticCommandTests
     [Fact]
     public async Task CheckLogLoadsNearestConfig()
     {
-        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString());
-        string nested = System.IO.Path.Combine(directory, "nested");
+        string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        string nested = Path.Combine(directory, "nested");
         Directory.CreateDirectory(nested);
         try
         {
-            await File.WriteAllTextAsync(System.IO.Path.Combine(directory, ".styly.toml"),
+            await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"),
                 "[diagnostics.testing]\nuse_test_cancellation_token = 'off'");
-            string log = System.IO.Path.Combine(nested, "build.log");
+            string log = Path.Combine(nested, "build.log");
             await File.WriteAllTextAsync(log, "warning xUnit1051: Use token");
             Assert.Equal(0, await Styly.Cli.Program.Main(["check", "--log", log]));
         }
@@ -47,7 +47,7 @@ public class DiagnosticCommandTests
     [Fact]
     public async Task FixLog_IsRejectedWithoutModifyingTheLog()
     {
-        string log = System.IO.Path.GetTempFileName();
+        string log = Path.GetTempFileName();
         const string original = "warning CA1852: Seal A";
         try
         {
