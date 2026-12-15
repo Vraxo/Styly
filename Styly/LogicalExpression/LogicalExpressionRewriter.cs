@@ -42,7 +42,7 @@ internal class LogicalExpressionRewriter : CSharpSyntaxRewriter
     private static SyntaxNode FormatChain(SyntaxNode root)
     {
         SyntaxTriviaList parentIndent = GetParentIndentation(root);
-        SyntaxTriviaList itemIndent = parentIndent.Add(SyntaxFactory.Whitespace(new string (' ', IndentSize)));
+        SyntaxTriviaList itemIndent = parentIndent.Add(SyntaxFactory.Whitespace(new string(' ', IndentSize)));
         // Delegate the actual token wrapping to the specialized visitor
         return new LogicalTriviaApplier(itemIndent).Visit(root);
     }

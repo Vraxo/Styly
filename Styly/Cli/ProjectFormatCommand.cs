@@ -97,6 +97,8 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
                     case FormatResult.Changed: changedCount++; break;
                     case FormatResult.Unchanged: unchangedCount++; break;
                     case FormatResult.Failed: failedCount++; break;
+                    default:
+                        break;
                 }
 
                 project = doc.Project.Solution.GetProject(project.Id)!;

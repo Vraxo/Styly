@@ -66,10 +66,12 @@ public class DiagnosticLogTests
         Assert.Contains("Assert.Contains", SupportedDiagnostics.Rules[finding.Id].Guidance);
     }
 
+    private static readonly string[] expected = new[] { "CA1852", "CA1859", "xUnit1051", "xUnit2017" };
+
     [Fact]
     public void OnlyConservativeSdkFixesAreOffered()
     {
-        Assert.Equal(new[] { "CA1852", "CA1859", "xUnit1051", "xUnit2017" },
+        Assert.Equal(expected,
             SupportedDiagnostics.Rules.Values.Where(rule => rule.OfferSdkFix).Select(rule => rule.Id).OrderBy(id => id).ToArray());
     }
 

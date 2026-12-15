@@ -10,7 +10,7 @@ public sealed class DiagnosticOperation
         _execute = execute;
     }
 
-    public async Task<DiagnosticRunResult> RunAsync(string path, bool fix, CancellationToken cancellationToken, Styly.Core.DiagnosticOptions? options = null)
+    public async Task<DiagnosticRunResult> RunAsync(string path, bool fix, CancellationToken cancellationToken, Core.DiagnosticOptions? options = null)
     {
         options ??= new();
         SupportedDiagnostics.ValidateOptions(options);
@@ -40,7 +40,7 @@ public sealed class DiagnosticOperation
         return result with { Output = output };
     }
 
-    private static DiagnosticRunResult Result(SdkResult build, Styly.Core.DiagnosticOptions options)
+    private static DiagnosticRunResult Result(SdkResult build, Core.DiagnosticOptions options)
     {
         IReadOnlyList<DiagnosticFinding> findings = SupportedDiagnostics.EnabledFindings(build.Output, options);
         int exitCode = build.ExitCode != 0 ? 2 : findings.Count == 0 ? 0 : 1;

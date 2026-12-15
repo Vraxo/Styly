@@ -32,11 +32,10 @@ internal sealed class RecordParameterRewriter(RecordParameterOptions options) : 
         SyntaxTrivia indentation = node.GetLeadingTrivia().LastOrDefault(t => t.IsKind(SyntaxKind.WhitespaceTrivia));
         string indent = (indentation.IsKind(SyntaxKind.None) ? "" : indentation.ToString()) + "    ";
         SyntaxTrivia newline = SyntaxFactory.LineFeed;
-        ParameterSyntax[] parameters = list.Parameters.Select(parameter => parameter
+        ParameterSyntax[] parameters = [.. list.Parameters.Select(parameter => parameter
             .WithoutLeadingTrivia().WithoutTrailingTrivia()
-            .WithLeadingTrivia(SyntaxFactory.Whitespace(indent))).ToArray();
-        SyntaxToken[] separators = list.Parameters.GetSeparators()
-            .Select(token => token.WithoutTrivia().WithTrailingTrivia(newline)).ToArray();
+            .WithLeadingTrivia(SyntaxFactory.Whitespace(indent)))];
+        SyntaxToken[] separators = [.. list.Parameters.GetSeparators().Select(token => token.WithoutTrivia().WithTrailingTrivia(newline))];
         ParameterListSyntax formatted = list
             .WithOpenParenToken(list.OpenParenToken.WithTrailingTrivia(newline))
             .WithParameters(SyntaxFactory.SeparatedList(parameters, separators))

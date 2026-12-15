@@ -17,7 +17,7 @@ public static class ConfigurationToml
     public static string SerializeDefault()
     {
         string serialized = TomlSerializer.Serialize(new StylyConfig(), Options);
-        TomlTable table = TomlSerializer.Deserialize<TomlTable>(serialized) ?? new();
+        TomlTable table = TomlSerializer.Deserialize<TomlTable>(serialized) ?? [];
         ConvertEnumValues(table, typeof(StylyConfig), toNames: true);
         string toml = TomlSerializer.Serialize(table);
         // Apply layout only to serializer output, never to user strings or comments.
@@ -38,12 +38,15 @@ public static class ConfigurationToml
     {
         // Normalize parsed keys, not raw text: values and quoted strings stay intact.
         // This accepts both earlier camelCase configs and new snake_case configs.
-        TomlTable table = TomlSerializer.Deserialize<TomlTable>(toml) ?? new();
+        TomlTable table = TomlSerializer.Deserialize<TomlTable>(toml) ?? [];
         TomlTable normalized = NormalizeKeys(table);
         if (normalized.TryGetValue("diagnostics", out object? diagnostics))
         {
             if (diagnostics is not TomlTable diagnosticTable)
+            {
                 throw new InvalidDataException("'diagnostics' must be a table.");
+            }
+
             NormalizeDiagnosticSettings(diagnosticTable);
         }
         ConvertEnumValues(normalized, typeof(StylyConfig), toNames: false);
@@ -73,17 +76,26 @@ public static class ConfigurationToml
         foreach (var (legacy, target) in LegacyDiagnostics)
         {
             if (!table.TryGetValue(legacy, out object? value))
+            {
                 continue;
+            }
+
             if (!table.TryGetValue(target.Group, out object? groupValue))
             {
                 groupValue = new TomlTable();
                 table.Add(target.Group, groupValue);
             }
             if (groupValue is not TomlTable group)
+            {
                 throw new InvalidDataException($"'diagnostics.{target.Group}' must be a table.");
+            }
+
             if (group.ContainsKey(target.Key))
+            {
                 throw new InvalidDataException($"Both 'diagnostics.{legacy}' and 'diagnostics.{target.Group}.{target.Key}' are set; use one only.");
-            group.Add(target.Key, value!);
+            }
+
+            group.Add(target.Key, value);
             table.Remove(legacy);
         }
 
@@ -92,14 +104,24 @@ public static class ConfigurationToml
         foreach (var entry in table)
         {
             if (!groups.TryGetValue(entry.Key, out Type? groupType))
+            {
                 throw new InvalidDataException($"Unknown diagnostics setting '{entry.Key}'.");
+            }
+
             if (entry.Value is not TomlTable group)
+            {
                 throw new InvalidDataException($"'diagnostics.{entry.Key}' must be a table.");
+            }
+
             var names = groupType.GetProperties().Select(p => JsonNamingPolicy.SnakeCaseLower.ConvertName(p.Name))
                 .ToHashSet(StringComparer.Ordinal);
             foreach (var setting in group)
+            {
                 if (!names.Contains(setting.Key))
+                {
                     throw new InvalidDataException($"Unknown diagnostics setting '{entry.Key}.{setting.Key}'.");
+                }
+            }
         }
     }
 
@@ -111,7 +133,9 @@ public static class ConfigurationToml
         {
             string key = JsonNamingPolicy.SnakeCaseLower.ConvertName(property.Name);
             if (!table.TryGetValue(key, out object? value) || value is null)
+            {
                 continue;
+            }
 
             string propertyPath = path.Length == 0 ? key : $"{path}.{key}";
             Type propertyType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
@@ -127,11 +151,13 @@ public static class ConfigurationToml
                 else if (value is long or int)
                 {
                     long number = Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture);
-                    if (number >= int.MinValue && number <= int.MaxValue)
+                    if (number is >= int.MinValue and <= int.MaxValue)
                     {
                         object numeric = Enum.ToObject(propertyType, (int)number);
                         if (Enum.IsDefined(propertyType, numeric))
+                        {
                             name = Enum.GetName(propertyType, numeric);
+                        }
                     }
                 }
 
@@ -155,7 +181,7 @@ public static class ConfigurationToml
 
     private static TomlTable NormalizeKeys(TomlTable table)
     {
-        TomlTable normalized = new();
+        TomlTable normalized = [];
         foreach (KeyValuePair<string, object> entry in table)
         {
             string key = JsonNamingPolicy.SnakeCaseLower.ConvertName(entry.Key);
