@@ -8,13 +8,12 @@ name: Release
 # In both cases the app is stamped with the resolved version (exe version always matches
 # the release), then published as one framework-dependent ZIP (requires the .NET 11
 # runtime — Styly is a developer tool, so the target machine always has it, and Styly
-# locates MSBuild through the installed SDK anyway). The ZIP is checksummed and drafted.
-# A human verifies the asset + hash, then publishes the draft with
-# `gh release edit <tag> --draft=false`. Publishing fires the `manifest` job, which bumps
-# the Scoop manifest and opens an auto-bump PR
+# locates MSBuild through the installed SDK anyway). The ZIP and checksum are verified,
+# then the release is published automatically. Existing drafts are published after
+# their assets are replaced; existing published releases retain their notes.
+# The same run then verifies the published assets and opens a Scoop manifest PR
 # (branch protection on master blocks direct pushes). Merge that PR so Scoop sees the release.
-# Replacing assets on an already-published release explicitly runs the same manifest job.
-# It verifies the ZIP against its sidecar and opens a hash-specific manifest repair PR.
+# Replacing assets on an already-published release runs the same manifest job.
 # Manual re-run: Actions -> Release -> Run workflow, set `version` and tick `manifest_only`
 # (skips build/tag/release).
 
@@ -136,19 +135,23 @@ jobs:
           # Query the list rather than treating every API error as "not found".
           release_count="$(gh release list --limit 1000 --json tagName --jq "[.[] | select(.tagName == \"$TAG\")] | length")"
           if [[ "$release_count" != "0" ]]; then
-            # Keep existing release notes and published/draft status.
+            # Keep existing release notes; upload before publishing any existing draft.
             gh release upload "$TAG" \
               "${{ steps.pack.outputs.name }}.zip" \
               "${{ steps.pack.outputs.name }}.zip.sha256" --clobber
+            is_draft="$(gh release view "$TAG" --json isDraft --jq .isDraft)"
+            if [[ "$is_draft" == "true" ]]; then
+              gh release edit "$TAG" --draft=false
+            fi
           else
             gh release create "$TAG" \
               "${{ steps.pack.outputs.name }}.zip" \
               "${{ steps.pack.outputs.name }}.zip.sha256" \
               --title "Styly ${{ steps.ver.outputs.version }}" \
-              --generate-notes --verify-tag --draft
+              --generate-notes --verify-tag
           fi
-          # Updating assets on a published release emits no release-published event.
-          # Explicitly pass publication state to the manifest job in this run.
+          # GITHUB_TOKEN events may not trigger another workflow; explicitly pass
+          # publication state to the manifest job in this run, including replacements.
           published="$(gh release view "$TAG" --json isDraft --jq 'if .isDraft then "false" else "true" end')"
           echo "published=$published" >> "$GITHUB_OUTPUT"
 
