@@ -12,7 +12,7 @@ internal sealed class SimplePropertyAccessorRewriter(SemanticModel model) : CSha
         if (!node.IsKind(SyntaxKind.GetAccessorDeclaration) ||
             node.Parent is not AccessorListSyntax { Parent: PropertyDeclarationSyntax property } list ||
             !list.Accessors.Any(a => a.IsKind(SyntaxKind.SetAccessorDeclaration) || a.IsKind(SyntaxKind.InitAccessorDeclaration)) ||
-            node.ContainsDirectives || node.DescendantTrivia().Any(t =>
+            node.ContainsDirectives || node.GetTrailingTrivia().Any(t => !t.IsKind(SyntaxKind.WhitespaceTrivia) && !t.IsKind(SyntaxKind.EndOfLineTrivia)) || node.DescendantTrivia().Any(t =>
                 !t.IsKind(SyntaxKind.WhitespaceTrivia) && !t.IsKind(SyntaxKind.EndOfLineTrivia)))
             return base.VisitAccessorDeclaration(node);
 
@@ -23,6 +23,6 @@ internal sealed class SimplePropertyAccessorRewriter(SemanticModel model) : CSha
             !SymbolEqualityComparer.Default.Equals(field.AssociatedSymbol, model.GetDeclaredSymbol(property)))
             return base.VisitAccessorDeclaration(node);
         return node.WithBody(null).WithExpressionBody(null).WithSemicolonToken(SyntaxFactory.Token(SyntaxKind.SemicolonToken))
-            .NormalizeWhitespace().WithLeadingTrivia(node.GetLeadingTrivia()).WithTrailingTrivia();
+            .NormalizeWhitespace().WithLeadingTrivia(node.GetLeadingTrivia()).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n"));
     }
 }
