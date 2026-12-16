@@ -95,7 +95,10 @@ summary as an artifact. It checks six explicitly selected C# files and verifies
 that neither the initial nor post-format checks modify them. It then formats the disposable copy with
 Styly and reruns both checks, recording the SDK rule counts and any remaining
 Styly changes. The audit fails if a tool does not complete normally; differences
-between the tools do not fail the workflow. SDK diagnostic
+between the tools do not fail the workflow. For four selected diagnostics the
+report also counts same-rule, same-file, same-line overlaps; differing columns,
+multiple findings on a line and different reporting locations make this a coarse
+signal, not proof of equivalence. SDK diagnostic
 line counts and Styly's changed-file counts measure different things and must not
 be compared as a parity percentage. The profile is deliberately incomplete, is
 not a repository `.styly.toml`, and does not justify removing `.editorconfig`.

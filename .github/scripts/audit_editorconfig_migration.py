@@ -62,6 +62,63 @@ def sdk_result(code, output):
     return {'exit_code': code, 'diagnostic_lines': findings, 'diagnostic_lines_by_rule': dict(sorted(rules.items()))}
 
 
+# These messages identify the deliberately narrow checks enabled in the audit
+# profile, not complete implementations of the corresponding SDK rules.
+NATIVE_RULES = {
+    'Consider deconstructing this tuple declaration.': 'IDE0042',
+    'Consider a collection expression for this Enumerable.ToArray return; review enumeration, allocation and runtime type semantics.': 'IDE0305',
+    'Consider the xUnit Assert.Single predicate overload instead of filtering with Enumerable.Where.': 'XUNIT2031',
+    'Consider passing the current xUnit test cancellation token to this invocation.': 'XUNIT1051',
+}
+SDK_LOCATION = re.compile(r'^(.*?)\((\d+),(\d+)\):\s+(?:error|warning)\s+([A-Z]+\d+):', re.I)
+NATIVE_LOCATION = re.compile(r'^(.*?)\((\d+),(\d+)\):\s+(?:error|warning|suggestion):\s+(.*)$', re.I)
+
+
+def compare_finding_lines(snapshot, sdk_log, native_log, expected_native):
+    """Coarse same-rule/file/line overlap; not diagnostic or semantic equivalence."""
+    sdk, native = Counter(), Counter()
+    unknown = []
+
+    def key(match, rule):
+        try:
+            relative = Path(match.group(1)).relative_to(snapshot).as_posix()
+        except ValueError:
+            return None
+        return (rule, relative, int(match.group(2))) if relative in SAMPLE else None
+
+    for line in sdk_log.splitlines():
+        match = SDK_LOCATION.match(line)
+        if match and match.group(4).upper() in NATIVE_RULES.values():
+            location = key(match, match.group(4).upper())
+            if location:
+                sdk[location] += 1
+    parsed_native = 0
+    for line in native_log.splitlines():
+        match = NATIVE_LOCATION.match(line)
+        if not match:
+            continue
+        location = key(match, NATIVE_RULES.get(match.group(4), 'UNKNOWN'))
+        if not location:
+            continue
+        parsed_native += 1
+        if location[0] == 'UNKNOWN':
+            unknown.append(match.group(4))
+        else:
+            native[location] += 1
+    if parsed_native != expected_native:
+        raise RuntimeError(f'Could not parse all native findings ({parsed_native}/{expected_native})')
+    by_rule = {}
+    for rule in sorted(set(NATIVE_RULES.values())):
+        sdk_rule = Counter({k: v for k, v in sdk.items() if k[0] == rule})
+        native_rule = Counter({k: v for k, v in native.items() if k[0] == rule})
+        by_rule[rule] = {'sdk_lines': sum(sdk_rule.values()), 'native_lines': sum(native_rule.values()),
+                         'same_file_and_line': sum((sdk_rule & native_rule).values()),
+                         'sdk_unmatched_locations': [{'file': k[1], 'line': k[2], 'count': count} for k, count in sorted((sdk_rule - native_rule).items())],
+                         'native_unmatched_locations': [{'file': k[1], 'line': k[2], 'count': count} for k, count in sorted((native_rule - sdk_rule).items())]}
+    return {'method': 'same rule, file and line only; columns and semantic equivalence are not checked',
+            'rules': by_rule, 'unclassified_native_messages': sorted(unknown)}
+
+
 def run(args, cwd, timeout):
     env = dict(os.environ, MSBUILDDISABLENODEREUSE='1', DOTNET_CLI_USE_MSBUILD_SERVER='0', DOTNET_NOLOGO='1')
     result = subprocess.run(args, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -165,10 +222,11 @@ def main():
         notice('Second pass diff: ', '\n'.join(diff.splitlines()[:100])[:12000])
         notice('SDK after Styly: ', '\n'.join(line for line in sdk_after_log.splitlines()
                                                 if SDK_DIAGNOSTIC.search(line))[:10000])
+        overlap = compare_finding_lines(snapshot, sdk_after_log, native_after_log, native_after['native_findings'])
         report = {'scope': f'{len(SAMPLE)} selected C# files only; not repository-wide parity', 'sample': SAMPLE,
                   'before': {'sdk': sdk_before, 'styly': native_before}, 'styly_format': formatted,
                   'after': {'sdk': sdk_result(sdk_after_code, sdk_after_log), 'styly': native_after},
-                  'second_styly_format': second,
+                  'second_styly_format': second, 'location_comparison': overlap,
                   'note': 'SDK diagnostic lines and Styly changed files/findings are not comparable counts.'}
         text = json.dumps(report, indent=2) + '\n'
         (output / 'report.json').write_text(text, encoding='utf-8')

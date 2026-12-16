@@ -38,6 +38,22 @@ class AuditTests(unittest.TestCase):
             with self.subTest(code=code, output=output), self.assertRaises(RuntimeError):
                 audit.format_result(code, output)
 
+    @patch.object(audit, "SAMPLE", ("a.cs", "b.cs"))
+    def test_coarse_location_matching_counts_duplicates_and_unmatched_findings(self):
+        base = Path('/snapshot')
+        sdk = ('/snapshot/a.cs(4,2): warning IDE0042: example\n'
+               '/snapshot/a.cs(4,3): warning IDE0042: second\n'
+               '/snapshot/b.cs(5,4): warning IDE0305: example')
+        native = ('/snapshot/a.cs(4,1): warning: Consider deconstructing this tuple declaration.\n'
+                  '/snapshot/b.cs(6,1): warning: Consider a collection expression for this Enumerable.ToArray return; review enumeration, allocation and runtime type semantics.')
+        result = audit.compare_finding_lines(base, sdk, native, 2)['rules']
+        self.assertEqual(result['IDE0042']['same_file_and_line'], 1)
+        self.assertEqual(result['IDE0042']['sdk_unmatched_locations'][0]['count'], 1)
+        self.assertEqual(result['IDE0305']['same_file_and_line'], 0)
+        self.assertEqual(result['IDE0305']['native_unmatched_locations'][0]['line'], 6)
+        with self.assertRaises(RuntimeError):
+            audit.compare_finding_lines(base, sdk, native, 3)
+
     def test_sdk_failure_cannot_be_mistaken_for_drift(self):
         self.assertEqual(audit.sdk_result(0, 'Complete.')['diagnostic_lines'], 0)
         self.assertEqual(audit.sdk_result(2, 'C.cs(1,1): error WHITESPACE: Fix whitespace.\nC.cs(2,1): error IDE0044: Add readonly.')['diagnostic_lines'], 2)
