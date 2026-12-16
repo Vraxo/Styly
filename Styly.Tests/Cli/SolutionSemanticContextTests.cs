@@ -22,7 +22,7 @@ public class SolutionSemanticContextTests
             string appProject = Path.Combine(appDir, "app.csproj");
             string libFile = Path.Combine(libraryDir, "Lib.cs");
             string appFile = Path.Combine(appDir, "App.cs");
-            string solution = Path.Combine(directory, "Fixture.sln");
+            string solution = Path.Combine(directory, "Fixture.slnx");
             await File.WriteAllTextAsync(libProject, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>");
             await File.WriteAllTextAsync(appProject, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup><ItemGroup><ProjectReference Include=\"../lib/lib.csproj\" /></ItemGroup></Project>");
             const string libSource = "public class Lib{public int Read()=>1;}";
@@ -30,10 +30,7 @@ public class SolutionSemanticContextTests
             await File.WriteAllTextAsync(libFile, libSource);
             await File.WriteAllTextAsync(appFile, appSource);
             await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['src/**/*.cs']\nexclude = ['**/obj/**', '**/bin/**']\n");
-            var create = await Run(directory, "new", "sln", "--name", "Fixture", "--format", "sln");
-            Assert.True(create.Code == 0, create.Output);
-            var add = await Run(directory, "sln", solution, "add", libProject, appProject);
-            Assert.True(add.Code == 0, add.Output);
+            await File.WriteAllTextAsync(solution, "<Solution><Project Path=\"src/lib/lib.csproj\" /><Project Path=\"src/app/app.csproj\" /></Solution>");
             var restore = await Run(directory, "restore", solution);
             Assert.True(restore.Code == 0, restore.Output);
 
