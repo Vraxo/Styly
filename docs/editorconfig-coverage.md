@@ -88,8 +88,10 @@ temporary directory, restores the copied solution, and compares
 SDK verification with `styly --solution --check` using
 `.github/editorconfig-migration-audit.toml`. It records both logs and a JSON
 summary as an artifact. It checks three explicitly selected C# files and verifies
-that neither check modifies them. The audit fails if either tool does not complete
-normally; differences between the tools do not fail the workflow. SDK diagnostic
+that neither initial check modifies them. It then formats the disposable copy with
+Styly and reruns both checks, recording the SDK rule counts and any remaining
+Styly changes. The audit fails if a tool does not complete normally; differences
+between the tools do not fail the workflow. SDK diagnostic
 line counts and Styly's changed-file counts measure different things and must not
 be compared as a parity percentage. The profile is deliberately incomplete, is
 not a repository `.styly.toml`, and does not justify removing `.editorconfig`.

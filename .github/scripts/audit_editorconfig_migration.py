@@ -17,6 +17,7 @@ SAMPLE = (
     'Styly.Tests/Checks/NativeChecksTests.cs',
 )
 SUMMARY = re.compile(r'Done\. (\d+) files checked, (\d+) would change, (\d+) unchanged, (\d+) failed\.')
+FORMAT_SUMMARY = re.compile(r'Done\. (\d+) files checked, (\d+) changed, (\d+) unchanged, (\d+) failed\.')
 SDK_DIAGNOSTIC = re.compile(r'\b(?:error|warning)\s+(WHITESPACE|[A-Z]+\d+)\s*:', re.I)
 SDK_INFRASTRUCTURE_ERROR = re.compile(r'\b(?:error\s+(?:MSB|NETSDK|NU)\d+|unhandled exception|unable to (?:load|resolve)|could not (?:load|resolve))', re.I)
 NATIVE_FINDINGS = re.compile(r'(\d+) native check finding\(s\)\.')
@@ -37,6 +38,16 @@ def styly_result(code, output):
         raise RuntimeError('Styly exit code does not match formatting changes and native findings')
     return {'exit_code': code, 'files_checked': checked, 'formatting_changes': changed,
             'native_findings': native_findings, 'unchanged': unchanged, 'failed': failed}
+
+
+def format_result(code, output):
+    match = FORMAT_SUMMARY.search(output)
+    if not match:
+        raise RuntimeError('Styly did not produce a successful formatting summary')
+    checked, changed, unchanged, failed = map(int, match.groups())
+    if code != 0 or checked != len(SAMPLE) or failed or checked != changed + unchanged:
+        raise RuntimeError(f'Styly formatting incomplete: {match.group(0)} (exit {code})')
+    return {'files_checked': checked, 'files_changed': changed, 'unchanged': unchanged}
 
 
 def sdk_result(code, output):
@@ -91,8 +102,22 @@ def main():
         for name, original in originals.items():
             if (snapshot / name).read_bytes() != original:
                 raise RuntimeError(f'Check unexpectedly modified {name}')
+        sdk_before = sdk_result(sdk_code, sdk_log)
+        native_before = styly_result(native_code, native_log)
+        # Only after both checks have been verified read-only, format the
+        # disposable copy and repeat both checks against the resulting files.
+        format_code, format_log = run(['dotnet', str(styly), '--solution', 'Styly.slnx'], snapshot, 300)
+        (output / 'styly-format.log').write_text(format_log, encoding='utf-8')
+        formatted = format_result(format_code, format_log)
+        sdk_after_code, sdk_after_log = run(['dotnet', 'format', 'Styly.slnx', '--no-restore', '--verify-no-changes',
+                                             '--severity', 'info', '--include', *SAMPLE], snapshot, 240)
+        (output / 'sdk-after.log').write_text(sdk_after_log, encoding='utf-8')
+        native_after_code, native_after_log = run(['dotnet', str(styly), '--solution', 'Styly.slnx', '--check'], snapshot, 300)
+        (output / 'styly-after.log').write_text(native_after_log, encoding='utf-8')
         report = {'scope': 'three selected C# files only; not repository-wide parity', 'sample': SAMPLE,
-                  'sdk': sdk_result(sdk_code, sdk_log), 'styly': styly_result(native_code, native_log),
+                  'before': {'sdk': sdk_before, 'styly': native_before}, 'styly_format': formatted,
+                  'after': {'sdk': sdk_result(sdk_after_code, sdk_after_log),
+                            'styly': styly_result(native_after_code, native_after_log)},
                   'note': 'SDK diagnostic lines and Styly changed files/findings are not comparable counts.'}
         text = json.dumps(report, indent=2) + '\n'
         (output / 'report.json').write_text(text, encoding='utf-8')

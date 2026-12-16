@@ -27,6 +27,14 @@ class AuditTests(unittest.TestCase):
             with self.subTest(code=code, output=output), self.assertRaises(RuntimeError):
                 audit.styly_result(code, output)
 
+    def test_format_requires_a_complete_successful_batch(self):
+        self.assertEqual(audit.format_result(0, 'Done. 3 files checked, 2 changed, 1 unchanged, 0 failed.')['files_changed'], 2)
+        for code, output in [(1, 'Done. 3 files checked, 2 changed, 1 unchanged, 0 failed.'),
+                             (1, 'Done. 3 files checked, 2 would change (not written), 0 unchanged, 1 failed.'),
+                             (0, 'Done. 2 files checked, 1 changed, 1 unchanged, 0 failed.')]:
+            with self.subTest(code=code, output=output), self.assertRaises(RuntimeError):
+                audit.format_result(code, output)
+
     def test_sdk_failure_cannot_be_mistaken_for_drift(self):
         self.assertEqual(audit.sdk_result(0, 'Complete.')['diagnostic_lines'], 0)
         self.assertEqual(audit.sdk_result(2, 'C.cs(1,1): error WHITESPACE: Fix whitespace.\nC.cs(2,1): error IDE0044: Add readonly.')['diagnostic_lines'], 2)
