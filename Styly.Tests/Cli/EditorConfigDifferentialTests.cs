@@ -113,6 +113,17 @@ public class EditorConfigDifferentialTests
             Assert.NotEqual(0, native.Code);
             Assert.Contains("xUnit Assert.Single predicate", native.Output);
             Assert.Equal(input, await File.ReadAllTextAsync(source));
+
+            const string cancellation = "using System.IO; using System.Threading.Tasks; using Xunit; public class C { [Fact] public async Task Test() { await File.ReadAllTextAsync(\"test.txt\"); } }";
+            await File.WriteAllTextAsync(source, cancellation);
+            await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['C.cs']\n[checks]\nformatting = 'off'\nprefer_xunit_test_cancellation_token = 'warning'\n");
+            var cancellationSdk = await Run(directory, "format", "analyzers", project, "--no-restore", "--verify-no-changes", "--severity", "info", "--diagnostics", "xUnit1051");
+            Assert.NotEqual(0, cancellationSdk.Code);
+            Assert.Contains("xUnit1051", cancellationSdk.Output, StringComparison.OrdinalIgnoreCase);
+            var cancellationNative = await Run(directory, styly, "--project", project, "--check");
+            Assert.NotEqual(0, cancellationNative.Code);
+            Assert.Contains("test cancellation token", cancellationNative.Output);
+            Assert.Equal(cancellation, await File.ReadAllTextAsync(source));
         }
         finally
         {
