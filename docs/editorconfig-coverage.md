@@ -45,23 +45,25 @@ constructors. This is **not** parity with the SDK collection-expression rule;
 project language-version and compilation context must also be loaded correctly
 before relying on project-wide semantic checks.
 
-### Explicit project semantic context
+### Explicit project and solution semantic context
 
-`styly --project path/to/project.csproj` loads the selected C# project with
-MSBuild and uses its documents, parse options and references for semantic rules.
-Restore the project first. All files selected by the TOML globs must occur exactly
-once in that project; workspace load diagnostics and unmatched files stop the
-operation before formatting. Multi-targeted projects are rejected rather than
-silently choosing one framework. For each changed file, the formatter reparses
-the candidate text and compares compiler errors across the selected project
+`styly --project path/to/project.csproj` loads a C# project; alternatively,
+`styly --solution path/to/solution.sln` (or `.slnx`) loads its C# projects.
+Both use MSBuild documents, parse options and references for semantic rules;
+restore first. All files selected by TOML globs must occur exactly once in the
+selected project or solution. Linked files in multiple solution projects,
+unmatched files, workspace load diagnostics, unsupported solution languages and
+multi-targeted projects are rejected rather than silently choosing a context.
+For each changed file, the formatter reparses the candidate text and compares
+compiler errors across loaded compilable projects, including dependent projects,
 before writing; newly introduced errors fail both formatting and check mode.
 Later proposals use earlier proposed edits in their project context. Project-aware
 writes begin only after all files pass and their original disk contents are checked;
 I/O failures during writing can still leave partial changes. This compares compiler
 diagnostics, not runtime behavior or analyzer results, and does not prove semantic
 equivalence. The default without `--project` remains the legacy ad hoc workspace
-and has no such guard. This opt-in supports a single selected project, not a
-solution, and does not run SDK analyzers or import EditorConfig policies. MSBuild
+and has no such guard. These opt-ins do not run SDK analyzers or import
+EditorConfig policies. MSBuild
 evaluation can execute project-controlled build logic; use it only on trusted projects. Project context alone does not establish parity.
 
 ### Differential validation

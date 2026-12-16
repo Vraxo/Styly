@@ -26,6 +26,25 @@ public class CompilerSafetyTests
     }
 
     [Fact]
+    public async Task DetectsCompilerErrorsInDependentProjects()
+    {
+        using AdhocWorkspace workspace = new();
+        var a = workspace.AddProject("Library", LanguageNames.CSharp)
+            .AddMetadataReference(MetadataReference.CreateFromFile(typeof(object).Assembly.Location));
+        var solution = a.Solution.AddProject("Consumer", "Consumer", LanguageNames.CSharp);
+        var b = solution.Projects.Single(p => p.Name == "Consumer");
+        solution = b.AddMetadataReference(MetadataReference.CreateFromFile(typeof(object).Assembly.Location)).Solution
+            .AddProjectReference(b.Id, new ProjectReference(a.Id));
+        var library = solution.GetProject(a.Id)!.AddDocument("A.cs", "public class A { public int M() => 1; }");
+        var consumer = library.Project.Solution.GetProject(b.Id)!.AddDocument("B.cs", "class B { int Read(A a) => a.M(); }");
+        library = consumer.Project.Solution.GetDocument(library.Id)!;
+        string? error = await CompilerSafety.FindNewErrorAsync(library, "public class A { public int N() => 1; }", CancellationToken.None);
+        Assert.NotNull(error);
+        Assert.Contains("Consumer", error);
+        Assert.Contains("CS1061", error);
+    }
+
+    [Fact]
     public async Task CountsExistingErrorsRatherThanRejectingAnUnchangedDiagnostic()
     {
         using AdhocWorkspace workspace = new();

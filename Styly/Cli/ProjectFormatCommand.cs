@@ -37,9 +37,9 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         AnsiConsole.MarkupLine($"Found [bold]{filePaths.Count}[/] files. Loading semantic context...");
         try
         {
-            if (settings.Project is not null)
+            if (settings.Project is not null || settings.Solution is not null)
             {
-                using var projectContext = await ProjectSemanticContext.LoadAsync(settings.Project, filePaths, cancellationToken);
+                using var projectContext = await ProjectSemanticContext.LoadAsync(settings.Solution ?? settings.Project!, settings.Solution is not null, filePaths, cancellationToken);
                 return await ProcessAllAsync(config, filePaths, projectContext.Project, baseDir, settings.Verbose, settings.Check, cancellationToken, projectContext.Documents);
             }
 
@@ -100,6 +100,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             }
         }
 
+        Solution solution = project.Solution;
         int failedCount = 0;
         int changedCount = 0;
         int unchangedCount = 0;
@@ -115,7 +116,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                Document doc = project.GetDocument(entry.Key)!;
+                Document doc = solution.GetDocument(entry.Key)!;
                 (FormatResult result, int namingFindings, int nativeFindings, string? formatted) = await ProcessDocument(doc, config.Format, config.Naming, config.Checks, entry.Value, configDirectory, verbose, check, loadedDocuments is not null, cancellationToken);
                 namingCount += namingFindings;
                 nativeCount += nativeFindings;
@@ -129,7 +130,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
                             pending.Add((entry.Value, original.ToString(), formatted!));
                             // Later files must see earlier proposed changes, including
                             // in check mode; no project file has been written yet.
-                            project = doc.WithText(SourceText.From(formatted!, original.Encoding)).Project;
+                            solution = doc.WithText(SourceText.From(formatted!, original.Encoding)).Project.Solution;
                         }
                         break;
                     case FormatResult.Unchanged: unchangedCount++; break;
