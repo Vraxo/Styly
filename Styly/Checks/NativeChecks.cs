@@ -33,6 +33,12 @@ public static class NativeChecks
             if (options.PreferXunitTestCancellationToken != CheckSeverity.Off && node is InvocationExpressionSyntax cancellationCall && IsXunitCancellationCandidate(cancellationCall, model))
                 Add(findings, options.PreferXunitTestCancellationToken, cancellationCall.GetFirstToken(), "Consider passing the current xUnit test cancellation token to this invocation.");
 
+            if (options.MissingEnumSwitchCases != CheckSeverity.Off && node is SwitchStatementSyntax switchStatement && HasMissingEnumSwitchCases(switchStatement, model))
+                Add(findings, options.MissingEnumSwitchCases, switchStatement.SwitchKeyword, "Consider explicitly handling the missing enum switch cases.");
+
+            if (options.MissingEnumSwitchExpressionArms != CheckSeverity.Off && node is SwitchExpressionSyntax switchExpression && HasMissingEnumSwitchArms(switchExpression, model))
+                Add(findings, options.MissingEnumSwitchExpressionArms, switchExpression.SwitchKeyword, "Consider explicitly handling the missing enum switch expression arms.");
+
             if (options.AvoidPrimaryConstructors != CheckSeverity.Off && node is TypeDeclarationSyntax type &&
                 type is ClassDeclarationSyntax or StructDeclarationSyntax && type.ParameterList is not null)
                 Add(findings, options.AvoidPrimaryConstructors, type.Identifier, "Avoid primary constructors.");
@@ -67,6 +73,40 @@ public static class NativeChecks
         }
         return findings.Select(f => f with { Severity = options.Categories.Apply(f.Severity, f.Category) })
             .Where(f => f.Severity != CheckSeverity.Off).ToArray();
+    }
+
+    private static bool HasMissingEnumSwitchCases(SwitchStatementSyntax node, SemanticModel model)
+    {
+        // Pattern labels, guards, and non-enum inputs require broader analysis.
+        var labels = node.Sections.SelectMany(section => section.Labels).ToArray();
+        if (labels.Any(label => label is not (CaseSwitchLabelSyntax or DefaultSwitchLabelSyntax)))
+            return false;
+        return HasMissingEnumValues(node.Expression, labels.OfType<CaseSwitchLabelSyntax>().Select(label => label.Value), model);
+    }
+
+    private static bool HasMissingEnumSwitchArms(SwitchExpressionSyntax node, SemanticModel model)
+    {
+        if (node.Arms.Any(arm => arm.WhenClause is not null || arm.Pattern is not (ConstantPatternSyntax or DiscardPatternSyntax)))
+            return false;
+        return HasMissingEnumValues(node.GoverningExpression,
+            node.Arms.Select(arm => arm.Pattern).OfType<ConstantPatternSyntax>().Select(pattern => pattern.Expression), model);
+    }
+
+    private static bool HasMissingEnumValues(ExpressionSyntax expression, IEnumerable<ExpressionSyntax> covered, SemanticModel model)
+    {
+        if (model.GetTypeInfo(expression).Type is not INamedTypeSymbol { TypeKind: TypeKind.Enum } type ||
+            type.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == "System.FlagsAttribute"))
+            return false;
+        var values = type.GetMembers().OfType<IFieldSymbol>().Where(field => field.HasConstantValue)
+            .Select(field => field.ConstantValue).Where(value => value is not null).ToHashSet();
+        if (values.Count == 0) return false;
+        foreach (ExpressionSyntax caseExpression in covered)
+        {
+            Optional<object?> value = model.GetConstantValue(caseExpression);
+            if (!value.HasValue || value.Value is null) return false;
+            values.Remove(value.Value);
+        }
+        return values.Count > 0;
     }
 
     private static bool IsXunitCancellationCandidate(InvocationExpressionSyntax node, SemanticModel model)

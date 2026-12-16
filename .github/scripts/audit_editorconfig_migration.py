@@ -66,6 +66,8 @@ def sdk_result(code, output):
 # profile, not complete implementations of the corresponding SDK rules.
 NATIVE_RULES = {
     'Consider deconstructing this tuple declaration.': 'IDE0042',
+    'Consider explicitly handling the missing enum switch cases.': 'IDE0010',
+    'Consider explicitly handling the missing enum switch expression arms.': 'IDE0072',
     'Consider a collection expression for this Enumerable.ToArray return; review enumeration, allocation and runtime type semantics.': 'IDE0305',
     'Consider the xUnit Assert.Single predicate overload instead of filtering with Enumerable.Where.': 'XUNIT2031',
     'Consider passing the current xUnit test cancellation token to this invocation.': 'XUNIT1051',

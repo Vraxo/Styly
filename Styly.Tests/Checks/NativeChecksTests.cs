@@ -120,6 +120,25 @@ public class NativeChecksTests
     }
 
     [Fact]
+    public async Task EnumSwitchAdvisoriesReportMissingNamedValuesWithoutFixing()
+    {
+        const string input = "enum E { A, B, Alias = B, C } class C { int M(E e) { switch (e) { case E.A: return 1; default: return 2; } } int N(E e) => e switch { E.A => 1, E.B => 2, _ => 3 }; }";
+        CheckOptions options = new() { MissingEnumSwitchCases = CheckSeverity.Warning, MissingEnumSwitchExpressionArms = CheckSeverity.Suggestion };
+        var findings = await Analyze(input, options);
+        Assert.Equal(2, findings.Count);
+        Assert.Contains(findings, f => f.Message.Contains("enum switch cases") && f.Severity == CheckSeverity.Warning);
+        Assert.Contains(findings, f => f.Message.Contains("enum switch expression arms") && f.Severity == CheckSeverity.Suggestion);
+        Assert.Empty(await Analyze(input, new CheckOptions()));
+        Assert.Empty(await Analyze("enum E { A, B, Alias = B } class C { int M(E e) => e switch { E.A => 1, E.B => 2, _ => 3 }; }", options));
+        Assert.Empty(await Analyze("[System.Flags] enum E { A = 1, B = 2 } class C { int M(E e) => e switch { E.A => 1, _ => 2 }; }", options));
+        Assert.Empty(await Analyze("enum E { A, B } class C { int M(E e) => e switch { E.A when true => 1, _ => 2 }; }", options));
+        var config = ConfigurationToml.Deserialize("[checks]\nmissing_enum_switch_cases = 'warning'\nmissing_enum_switch_expression_arms = 'suggestion'");
+        Assert.True(config.Checks.HasNativeChecks());
+        Assert.Equal(CheckSeverity.Warning, config.Checks.MissingEnumSwitchCases);
+        Assert.Equal(CheckSeverity.Suggestion, config.Checks.MissingEnumSwitchExpressionArms);
+    }
+
+    [Fact]
     public async Task XunitCancellationCheckRequiresBoundTestAndOmittedOptionalToken()
     {
         const string prefix = "using System.Threading; using System.Threading.Tasks; using Xunit; class C { static Task Work(CancellationToken token = default) => Task.CompletedTask; ";
