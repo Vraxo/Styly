@@ -40,6 +40,9 @@ public static class CodeFormatter
             throw new InvalidOperationException($"Syntax error at {firstError.Location.GetLineSpan().StartLinePosition}: {firstError.GetMessage()}");
         }
 
+        if (formatOptions.Whitespace.HasPreservation())
+            root = TriviaPreservation.Capture(root, formatOptions.Whitespace);
+
         if (formatOptions.Expressions.PreferInferredTupleNames || formatOptions.Expressions.PreferInferredAnonymousTypeMemberNames)
         {
             root = new InferredNameRewriter(formatOptions.Expressions).Visit(root)!;
@@ -73,6 +76,8 @@ public static class CodeFormatter
         document = await ApplySemanticRewritersAsync(document, formatOptions);
         root = await document.GetSyntaxRootAsync() ?? throw new InvalidOperationException();
         root = ApplySyntacticRewriters(root, formatOptions);
+        if (formatOptions.Whitespace.HasPreservation())
+            root = TriviaPreservation.Restore(root!, formatOptions.Whitespace);
 
         return document.WithSyntaxRoot(root);
     }

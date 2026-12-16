@@ -290,3 +290,18 @@ corresponding EditorConfig rules, not full replacements:
 Index and range syntax requires C# 8 or newer; loose-file formatting cannot
 infer the project's language version. Opt-in transformations should be
 reviewed and tested for the consuming project.
+
+### Preserving selected whitespace
+
+`[format.whitespace]` can opt in to preserving certain gaps already present in
+input: `preserve_blank_lines_after_conditional_tokens`,
+`preserve_blank_lines_after_arrow`, `preserve_blank_lines_after_constructor_colon`,
+`preserve_blank_lines_between_closing_braces`, `preserve_blank_lines_after_block_statements`,
+`preserve_multiple_blank_lines`, `preserve_adjacent_statement_after_block`, and
+`preserve_inline_if_invocation`. All default to false. The latter preserves only
+an existing same-line invocation directly inside an `if` without `else`; it does
+not create inline statements. Only whitespace-only gaps are preserved; comments,
+directives, replaced tokens and unsupported constructs may prevent preservation.
+These opt-ins overlap with, but do not fully implement, the experimental
+EditorConfig whitespace rules. Explicit Styly spacing and syntax transformations
+can interact with these preferences; review the resulting formatting.
