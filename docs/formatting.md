@@ -439,6 +439,10 @@ Operator placement applies only to multiline logical `&&`, `||`, `and`, and
 case of IDE0305: an explicitly typed `List<int>` initialized directly from an
 `int[]` creation followed by LINQ `ToList()`. It does not rewrite code, cover
 other fluent chains, or assert allocation and semantic equivalence.
+The separately enabled `checks.prefer_collection_expression_for_enumerable_to_array_return`
+reports direct LINQ `ToArray()` returns converted to `IReadOnlyList<T>` in C# 12+.
+It is advisory only: changing to a collection expression can change enumeration,
+allocation, and runtime type. It does not cover other targets or fluent patterns.
 
 `format.modifiers.prefer_readonly_unmodified_private_integer_fields` is a separate,
 opt-in semantic subset of the readonly-field policy: it adds `readonly` to a

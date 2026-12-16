@@ -46,6 +46,9 @@ public static class NativeChecks
             if (options.PreferCollectionExpressionForArrayToList != CheckSeverity.Off && node is InvocationExpressionSyntax toList && IsArrayToListCandidate(toList, model))
                 Add(findings, options.PreferCollectionExpressionForArrayToList, toList.GetFirstToken(), "Consider a collection expression instead of this array ToList chain; review allocation semantics.");
 
+            if (options.PreferCollectionExpressionForEnumerableToArrayReturn != CheckSeverity.Off && node is InvocationExpressionSyntax toArray && IsEnumerableToArrayReturnCandidate(toArray, model))
+                Add(findings, options.PreferCollectionExpressionForEnumerableToArrayReturn, toArray.GetFirstToken(), "Consider a collection expression for this Enumerable.ToArray return; review enumeration, allocation and runtime type semantics.");
+
             if (options.PreferAutoProperty != CheckSeverity.Off && node is PropertyDeclarationSyntax property && IsSimpleAutoPropertyCandidate(property, root, model))
                 Add(findings, options.PreferAutoProperty, property.Identifier, "Consider an auto-property; review field and serialization semantics first.");
 
@@ -149,6 +152,22 @@ public static class NativeChecks
             result.ContainingNamespace.ToDisplayString() != "System.Collections.Generic" || result.TypeArguments[0].SpecialType != SpecialType.System_Int32)
             return false;
         return SymbolEqualityComparer.Default.Equals(model.GetTypeInfo(declaration.Type).Type, result);
+    }
+
+    private static bool IsEnumerableToArrayReturnCandidate(InvocationExpressionSyntax node, SemanticModel model)
+    {
+        if (node.SyntaxTree.Options is not CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp12 } ||
+            node.Parent is not ReturnStatementSyntax || node.ArgumentList.Arguments.Count != 0 ||
+            node.Expression is not MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ToArray" } ||
+            model.GetSymbolInfo(node).Symbol is not IMethodSymbol { ReducedFrom: { } original } ||
+            original.ContainingType.ToDisplayString() != "System.Linq.Enumerable" || original.Name != "ToArray" ||
+            model.GetTypeInfo(node).Type is not IArrayTypeSymbol { Rank: 1 } result)
+            return false;
+        // The narrowly supported context is a direct return converted to
+        // IReadOnlyList<T>; other targets and implicit conversions are not checked.
+        return model.GetTypeInfo(node).ConvertedType is INamedTypeSymbol { MetadataName: "IReadOnlyList`1", TypeArguments.Length: 1 } target &&
+            target.ContainingNamespace.ToDisplayString() == "System.Collections.Generic" &&
+            SymbolEqualityComparer.Default.Equals(result.ElementType, target.TypeArguments[0]);
     }
 
     private static bool IsSimpleDelegateCheck(IfStatementSyntax node, SemanticModel model)

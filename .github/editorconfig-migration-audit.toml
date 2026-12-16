@@ -28,3 +28,4 @@ prefer_readonly_unmodified_private_integer_fields = true
 formatting = 'warning'
 prefer_collection_expression = 'warning'
 prefer_collection_expression_for_array_to_list = 'warning'
+prefer_collection_expression_for_enumerable_to_array_return = 'warning'

@@ -107,6 +107,23 @@ public class NativeChecksTests
     }
 
     [Fact]
+    public async Task EnumerableToArrayReturnCheckIsOptInAndNarrow()
+    {
+        const string source = "using System.Collections.Generic; using System.Linq; class C { IReadOnlyList<int> M(IEnumerable<int> xs) { return xs.Where(x => x > 0).ToArray(); } }";
+        CheckOptions options = new() { PreferCollectionExpressionForEnumerableToArrayReturn = CheckSeverity.Warning };
+        Assert.True(options.HasNativeChecks());
+        Assert.Contains("Enumerable.ToArray return", Assert.Single(await Analyze(source, options)).Message);
+        Assert.Empty(await Analyze(source, options, languageVersion: LanguageVersion.CSharp11));
+        Assert.Empty(await Analyze(source, new CheckOptions()));
+        Assert.Empty(await Analyze("using System.Linq; using System.Collections.Generic; class C { int[] M(IEnumerable<int> xs) { return xs.ToArray(); } }", options));
+        Assert.Empty(await Analyze("using System.Collections.Generic; class C { IReadOnlyList<int> M(Custom xs) { return xs.ToArray(); } } class Custom { public int[] ToArray() => new int[0]; }", options));
+        Assert.Empty(await Analyze("using System.Linq; using System.Collections.Generic; class C { IReadOnlyList<int> M(IEnumerable<int> xs) { var result = xs.ToArray(); return result; } }", options));
+        var configured = ConfigurationToml.Deserialize("[checks]\nprefer_collection_expression_for_enumerable_to_array_return = 'warning'");
+        Assert.True(configured.Checks.HasNativeChecks());
+        Assert.Equal(CheckSeverity.Warning, configured.Checks.PreferCollectionExpressionForEnumerableToArrayReturn);
+    }
+
+    [Fact]
     public async Task ArrayCollectionCheckRequiresCSharp12()
     {
         const string input = "class C { int[] x = new int[] { 1 }; }";
