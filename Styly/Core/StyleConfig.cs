@@ -1,7 +1,10 @@
+using Styly.Naming;
+
 namespace Styly.Core;
 
 public class StylyConfig
 {
+    public NamingOptions Naming { get; set; } = new();
     public DiagnosticOptions Diagnostics { get; set; } = new();
     public FormatOptions Format { get; set; } = new();
     public List<string> Include { get; set; } = [];

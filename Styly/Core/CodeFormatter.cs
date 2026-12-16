@@ -3,6 +3,8 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Styly.CallChain;
 using Styly.Collections;
+using Styly.ControlFlow;
+using Styly.Expressions;
 using Styly.Initializer;
 using Styly.JsInterop;
 using Styly.LogicalExpression;
@@ -10,11 +12,14 @@ using Styly.Modifier;
 using Styly.Namespace;
 using Styly.Optimization;
 using Styly.RawStrings;
+using Styly.Qualification;
+using Styly.PredefinedTypes;
 using Styly.RecordParameters;
 using Styly.Spacing;
 using Styly.Ternary;
 using Styly.Usings;
 using Styly.Variables;
+using Styly.Whitespace;
 
 namespace Styly.Core;
 
@@ -32,6 +37,10 @@ public static class CodeFormatter
             throw new InvalidOperationException($"Syntax error at {firstError.Location.GetLineSpan().StartLinePosition}: {firstError.GetMessage()}");
         }
 
+        if (formatOptions.ControlFlow.Braces == BraceStyle.Always)
+        {
+            root = new ControlFlowBraceRewriter().Visit(root)!;
+        }
         root = ApplyBasicCleaning(root);
         document = document.WithSyntaxRoot(root);
         document = await ApplySemanticRewritersAsync(document, formatOptions);
@@ -91,6 +100,37 @@ public static class CodeFormatter
         {
             (SemanticModel? model, SyntaxNode? root) = await GetContext(document);
             document = document.WithSyntaxRoot(new CollectionExpressionRewriter(model).Visit(root));
+        }
+
+        if (options.Expressions.PreferSimpleDefaultExpression)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new SimpleDefaultExpressionRewriter(model).Visit(root)!);
+        }
+
+        if (options.Expressions.PreferNullPatternOverReferenceEquals)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new ReferenceEqualsNullRewriter(model).Visit(root)!);
+        }
+
+        if (options.Expressions.PreferSimplifiedBooleanExpressions)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new SimplifiedBooleanRewriter(model).Visit(root)!);
+        }
+
+        if (options.Qualification.OmitThisForFields || options.Qualification.OmitThisForProperties ||
+            options.Qualification.OmitThisForMethods || options.Qualification.OmitThisForEvents)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new ThisQualificationRewriter(model, options.Qualification).Visit(root)!);
+        }
+
+        if (options.PredefinedTypes.PreferKeywordsInDeclarations || options.PredefinedTypes.PreferKeywordsInMemberAccess)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new PredefinedTypeRewriter(model, options.PredefinedTypes).Visit(root)!);
         }
 
         if (options.Modifiers.MakeStaticWhenPossible)
@@ -169,6 +209,10 @@ public static class CodeFormatter
         root = new TernaryRewriter(options.Ternary).Visit(root);
         root = new RawStringRewriter(options.RawStrings).Visit(root);
         root = new LogicalExpressionRewriter(options.LogicalExpressions).Visit(root);
+        if (options.Expressions.PreferNotPattern)
+        {
+            root = new PreferNotPatternRewriter().Visit(root);
+        }
         root = new CallChainRewriter(options.CallChain).Visit(root);
 
         root = new StructuralSpacingRewriter().Visit(root);
@@ -180,6 +224,12 @@ public static class CodeFormatter
         }
 
         root = new TrailingTriviaTrimmer().Visit(root);
-        return new TokenSpacingCleanupRewriter().Visit(root);
+        root = new TokenSpacingCleanupRewriter().Visit(root);
+        return options.Whitespace.LineEndings switch
+        {
+            LineEndingStyle.Lf => new LineEndingRewriter("\n").Visit(root),
+            LineEndingStyle.Crlf => new LineEndingRewriter("\r\n").Visit(root),
+            _ => root
+        };
     }
 }

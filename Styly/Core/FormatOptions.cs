@@ -1,5 +1,7 @@
 using Styly.CallChain;
 using Styly.Collections;
+using Styly.ControlFlow;
+using Styly.Expressions;
 using Styly.Initializer;
 using Styly.JsInterop;
 using Styly.LogicalExpression;
@@ -7,11 +9,14 @@ using Styly.Modifier;
 using Styly.Namespace;
 using Styly.Optimization;
 using Styly.RawStrings;
+using Styly.Qualification;
+using Styly.PredefinedTypes;
 using Styly.RecordParameters;
 using Styly.Spacing;
 using Styly.Ternary;
 using Styly.Usings;
 using Styly.Variables;
+using Styly.Whitespace;
 namespace Styly.Core;
 
 public class FormatOptions
@@ -21,6 +26,11 @@ public class FormatOptions
     public VariablesOptions? Variables { get; set; }
     public CollectionsOptions? Collections { get; set; }
     public InitializerOptions Initializers { get; set; } = new();
+    public PredefinedTypeOptions PredefinedTypes { get; set; } = new();
+    public QualificationOptions Qualification { get; set; } = new();
+    public ExpressionOptions Expressions { get; set; } = new();
+    public WhitespaceOptions Whitespace { get; set; } = new();
+    public ControlFlowOptions ControlFlow { get; set; } = new();
     public SpacingOptions Spacing { get; set; } = new();
     public ModifiersOptions Modifiers { get; set; } = new();
     public OptimizationOptions Optimization { get; set; } = new();

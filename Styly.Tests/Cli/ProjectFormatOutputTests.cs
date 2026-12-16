@@ -50,5 +50,57 @@ public sealed class ProjectFormatOutputTests
             Directory.Delete(directory, recursive: true);
         }
     }
+    [Fact]
+    public async Task CheckDoesNotWriteAndSignalsNeededChanges()
+    {
+        string previousDirectory = Directory.GetCurrentDirectory();
+        string directory = Path.Combine(Path.GetTempPath(), $"styly-check-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Directory.SetCurrentDirectory(directory);
+            await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']");
+            const string original = "class Changed{}";
+            await File.WriteAllTextAsync("Changed.cs", original);
+            Assert.Equal(1, await Styly.Cli.Program.Main(["--check"]));
+            Assert.Equal(original, await File.ReadAllTextAsync("Changed.cs"));
+            Assert.Equal(0, await Styly.Cli.Program.Main([]));
+            string formatted = await File.ReadAllTextAsync("Changed.cs");
+            Assert.NotEqual(original, formatted);
+            Assert.Equal(0, await Styly.Cli.Program.Main(["--check"]));
+            Assert.Equal(formatted, await File.ReadAllTextAsync("Changed.cs"));
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(previousDirectory);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task CheckReportsEnabledNamingFindingsWithoutRenaming()
+    {
+        string previousDirectory = Directory.GetCurrentDirectory();
+        string directory = Path.Combine(Path.GetTempPath(), $"styly-naming-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Directory.SetCurrentDirectory(directory);
+            await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']\n[naming]\ncheck_interface_prefix = true");
+            string source = CodeFormatter.Reformat("interface Widget {}", new FormatOptions());
+            await File.WriteAllTextAsync("Widget.cs", source);
+            Assert.Equal(1, await Styly.Cli.Program.Main(["--check"]));
+            Assert.Equal(source, await File.ReadAllTextAsync("Widget.cs"));
+            // Plain formatting does not turn opt-in naming checks into unsafe renames.
+            Assert.Equal(0, await Styly.Cli.Program.Main([]));
+            Assert.Equal(source, await File.ReadAllTextAsync("Widget.cs"));
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(previousDirectory);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static string StripAnsi(string text) => Regex.Replace(text, @"\x1B\[[0-9;]*m", "");
 }
