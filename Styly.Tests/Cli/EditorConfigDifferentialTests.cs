@@ -59,6 +59,15 @@ public class EditorConfigDifferentialTests
             Assert.True(fixedSdk.Code == 0, fixedSdk.Output);
             var fixedNative = await Run(directory, styly, "--project", project, "--check");
             Assert.True(fixedNative.Code == 0, fixedNative.Output);
+
+            await File.WriteAllTextAsync(project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework><LangVersion>11</LangVersion></PropertyGroup></Project>");
+            await File.WriteAllTextAsync(file, array);
+            await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['C.cs']\n[checks]\nformatting = 'off'\nprefer_collection_expression = 'warning'\n");
+            var oldSdk = await Run(directory, "format", "style", project, "--no-restore", "--verify-no-changes", "--severity", "info", "--diagnostics", "IDE0300");
+            Assert.True(oldSdk.Code == 0, oldSdk.Output);
+            var oldNative = await Run(directory, styly, "--project", project, "--check");
+            Assert.True(oldNative.Code == 0, oldNative.Output);
+            Assert.Equal(array, await File.ReadAllTextAsync(file));
         }
         finally
         {

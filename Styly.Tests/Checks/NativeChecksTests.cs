@@ -122,6 +122,9 @@ public class NativeChecksTests
         Assert.Equal(CheckSeverity.Warning, defaults.Checks.Formatting);
         Assert.False(defaults.Checks.HasNativeChecks());
         var config = ConfigurationToml.Deserialize("[checks]\nformatting = 'off'\nignored_invocation_result = 'warning'\nnamespace_matches_folder = 'suggestion'\nnamespace_folder_root = 'Example'");
+        var fluent = ConfigurationToml.Deserialize("[checks]\nprefer_collection_expression_for_array_to_list = 'warning'");
+        Assert.True(fluent.Checks.HasNativeChecks());
+        Assert.Equal(CheckSeverity.Warning, fluent.Checks.PreferCollectionExpressionForArrayToList);
         Assert.Equal(CheckSeverity.Off, config.Checks.Formatting);
         Assert.Equal(CheckSeverity.Warning, config.Checks.IgnoredInvocationResult);
         Assert.Equal(CheckSeverity.Suggestion, config.Checks.NamespaceMatchesFolder);

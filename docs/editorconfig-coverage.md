@@ -61,17 +61,17 @@ I/O failures during writing can still leave partial changes. This compares compi
 diagnostics, not runtime behavior or analyzer results, and does not prove semantic
 equivalence. The default without `--project` remains the legacy ad hoc workspace
 and has no such guard. This opt-in supports a single selected project, not a
-solution, and does not run SDK analyzers or import EditorConfig policies. MSBuild evaluation can execute project-controlled build logic; use it
-only on trusted projects. Project context alone does not establish parity.
+solution, and does not run SDK analyzers or import EditorConfig policies. MSBuild
+evaluation can execute project-controlled build logic; use it only on trusted projects. Project context alone does not establish parity.
 
 ### Differential validation
 
 `EditorConfigDifferentialTests` runs the installed SDK's `dotnet format style`
 against isolated fixtures using a copy of this repository's `.editorconfig` and
 compares selected results with project-aware Styly checks. The first fixture is
-limited to an explicit `int[]` initializer and an already converted expression.
-It also verifies that the array is IDE0300, not IDE0305. IDE0305 is the separate
-fluent-collection rule. The separately enabled `checks.prefer_collection_expression_for_array_to_list`
+limited to explicit array and fluent `ToList` examples, their converted forms,
+and a C# 11 array case. It also verifies that the array is IDE0300, not IDE0305.
+IDE0305 is the separate fluent-collection rule. The separately enabled `checks.prefer_collection_expression_for_array_to_list`
 reports only a narrow subset of that rule and does not fix code. These fixtures
 are not evidence of parity for other collection cases or other policies.
 See the SDK rule descriptions for [IDE0300](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/style-rules/ide0300)
