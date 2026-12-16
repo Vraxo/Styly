@@ -86,7 +86,7 @@ public class CallChainPreserveTests : FormatterTestBase
         string first = await CodeFormatter.ReformatScriptAsync(input, options);
         string second = await CodeFormatter.ReformatScriptAsync(first, options);
         Assert.Equal(first, second);
-        Assert.Contains("""").Checks.Categories", first);
+        Assert.Contains(").Checks.Categories", first);
     }
 
     [Fact]
