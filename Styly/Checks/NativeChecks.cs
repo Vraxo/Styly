@@ -63,7 +63,7 @@ public static class NativeChecks
                 Add(findings, options.PreferCollectionExpressionForArrayToList, toList.GetFirstToken(), "Consider a collection expression instead of this array ToList chain; review allocation semantics.");
 
             if (options.PreferCollectionExpressionForEnumerableToArrayReturn != CheckSeverity.Off && node is InvocationExpressionSyntax toArray && IsEnumerableToArrayReturnCandidate(toArray, model))
-                Add(findings, options.PreferCollectionExpressionForEnumerableToArrayReturn, toArray.GetFirstToken(), "Consider a collection expression for this Enumerable.ToArray return; review enumeration, allocation and runtime type semantics.");
+                Add(findings, options.PreferCollectionExpressionForEnumerableToArrayReturn, ((MemberAccessExpressionSyntax)toArray.Expression).Name.Identifier, "Consider a collection expression for this Enumerable.ToArray return; review enumeration, allocation and runtime type semantics.");
 
             if (options.PreferAutoProperty != CheckSeverity.Off && node is PropertyDeclarationSyntax property && IsSimpleAutoPropertyCandidate(property, root, model))
                 Add(findings, options.PreferAutoProperty, property.Identifier, "Consider an auto-property; review field and serialization semantics first.");
