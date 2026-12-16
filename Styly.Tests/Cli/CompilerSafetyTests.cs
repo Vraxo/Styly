@@ -31,9 +31,8 @@ public class CompilerSafetyTests
         using AdhocWorkspace workspace = new();
         var a = workspace.AddProject("Library", LanguageNames.CSharp)
             .AddMetadataReference(MetadataReference.CreateFromFile(typeof(object).Assembly.Location));
-        var solution = a.Solution.AddProject("Consumer", "Consumer", LanguageNames.CSharp);
-        var b = solution.Projects.Single(p => p.Name == "Consumer");
-        solution = b.AddMetadataReference(MetadataReference.CreateFromFile(typeof(object).Assembly.Location)).Solution
+        var b = a.Solution.AddProject("Consumer", "Consumer", LanguageNames.CSharp);
+        var solution = b.AddMetadataReference(MetadataReference.CreateFromFile(typeof(object).Assembly.Location)).Solution
             .AddProjectReference(b.Id, new ProjectReference(a.Id));
         var library = solution.GetProject(a.Id)!.AddDocument("A.cs", "public class A { public int M() => 1; }");
         var consumer = library.Project.Solution.GetProject(b.Id)!.AddDocument("B.cs", "class B { int Read(A a) => a.M(); }");
