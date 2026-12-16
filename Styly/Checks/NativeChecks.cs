@@ -26,6 +26,9 @@ public static class NativeChecks
             if (options.PreferCollectionCountOverAny != CheckSeverity.Off && node is InvocationExpressionSyntax anyCall && IsAnyCandidate(anyCall, model))
                 Add(findings, options.PreferCollectionCountOverAny, anyCall.GetFirstToken(), "Consider the collection Count property instead of Enumerable.Any().", CheckCategory.Performance);
 
+            if (options.PreferXunitSinglePredicate != CheckSeverity.Off && node is InvocationExpressionSyntax single && IsXunitSingleWhereCandidate(single, model))
+                Add(findings, options.PreferXunitSinglePredicate, single.GetFirstToken(), "Consider the xUnit Assert.Single predicate overload instead of filtering with Enumerable.Where.");
+
             if (options.AvoidPrimaryConstructors != CheckSeverity.Off && node is TypeDeclarationSyntax type &&
                 type is ClassDeclarationSyntax or StructDeclarationSyntax && type.ParameterList is not null)
                 Add(findings, options.AvoidPrimaryConstructors, type.Identifier, "Avoid primary constructors.");
@@ -60,6 +63,26 @@ public static class NativeChecks
         }
         return findings.Select(f => f with { Severity = options.Categories.Apply(f.Severity, f.Category) })
             .Where(f => f.Severity != CheckSeverity.Off).ToArray();
+    }
+
+    private static bool IsXunitSingleWhereCandidate(InvocationExpressionSyntax node, SemanticModel model)
+    {
+        if (node.ArgumentList.Arguments.Count != 1 ||
+            node.ArgumentList.Arguments[0].Expression is not InvocationExpressionSyntax where ||
+            where.Expression is not MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Where" } ||
+            where.ArgumentList.Arguments.Count != 1 ||
+            where.ArgumentList.Arguments[0].Expression is not LambdaExpressionSyntax predicate ||
+            model.GetSymbolInfo(node).Symbol is not IMethodSymbol { Name: "Single", IsStatic: true } single ||
+            single.ContainingType.ToDisplayString() != "Xunit.Assert" ||
+            !single.ContainingAssembly.Name.StartsWith("xunit.", StringComparison.OrdinalIgnoreCase) ||
+            model.GetSymbolInfo(where).Symbol is not IMethodSymbol { ReducedFrom: { } original } ||
+            original.Name != "Where" || original.ContainingType.ToDisplayString() != "System.Linq.Enumerable" ||
+            model.GetTypeInfo(predicate).ConvertedType is not INamedTypeSymbol { DelegateInvokeMethod: { } invoke } ||
+            invoke.Parameters.Length != 1 || invoke.ReturnType.SpecialType != SpecialType.System_Boolean)
+            return false;
+        // Advisory only: overload resolution and evaluation semantics must be
+        // reviewed by the caller. Indexed predicates are intentionally excluded.
+        return true;
     }
 
     private static bool IsDeconstructCandidate(VariableDeclaratorSyntax variable, SemanticModel model)

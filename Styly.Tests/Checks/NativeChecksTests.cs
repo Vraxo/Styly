@@ -107,6 +107,22 @@ public class NativeChecksTests
     }
 
     [Fact]
+    public async Task XunitSinglePredicateCheckRequiresBoundXunitAndNonIndexedLinqWhere()
+    {
+        const string input = "using System.Linq; using Xunit; class C { void M(int[] xs) { Assert.Single(xs.Where(x => x > 0)); } }";
+        CheckOptions options = new() { PreferXunitSinglePredicate = CheckSeverity.Warning };
+        Assert.True(options.HasNativeChecks());
+        Assert.Contains("xUnit Assert.Single predicate", Assert.Single(await Analyze(input, options)).Message);
+        Assert.Empty(await Analyze(input, new CheckOptions()));
+        Assert.Empty(await Analyze("using System.Linq; using Xunit; class C { void M(int[] xs) { Assert.Single(xs.Where((x, i) => x > i)); } }", options));
+        Assert.Empty(await Analyze("using System.Linq; using System.Collections.Generic; namespace Xunit { public static class Assert { public static void Single<T>(IEnumerable<T> xs) {} } } class C { void M(int[] xs) { Xunit.Assert.Single(xs.Where(x => x > 0)); } }", options));
+        Assert.Empty(await Analyze("using Xunit; class C { void M(int[] xs) { Assert.Single(xs); } }", options));
+        var config = ConfigurationToml.Deserialize("[checks]\nprefer_xunit_single_predicate = 'warning'");
+        Assert.True(config.Checks.HasNativeChecks());
+        Assert.Equal(CheckSeverity.Warning, config.Checks.PreferXunitSinglePredicate);
+    }
+
+    [Fact]
     public async Task EnumerableToArrayReturnCheckIsOptInAndNarrow()
     {
         const string source = "using System.Collections.Generic; using System.Linq; class C { IReadOnlyList<int> M(IEnumerable<int> xs) { return xs.Where(x => x > 0).ToArray(); } }";
@@ -157,7 +173,8 @@ public class NativeChecksTests
     {
         using AdhocWorkspace workspace = new();
         var refs = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator)
-            .Where(File.Exists).Select(p => MetadataReference.CreateFromFile(p));
+            .Append(typeof(Xunit.Assert).Assembly.Location).Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(p => MetadataReference.CreateFromFile(p));
         var project = workspace.AddProject("Test", LanguageNames.CSharp).WithMetadataReferences(refs)
             .WithParseOptions(new CSharpParseOptions(languageVersion));
         var document = project.AddDocument("Test.cs", source);

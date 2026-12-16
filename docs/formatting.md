@@ -444,6 +444,10 @@ reports direct LINQ `ToArray()` returns converted to `IReadOnlyList<T>` in C# 12
 It is advisory only: changing to a collection expression can change enumeration,
 allocation, and runtime type. It does not cover other targets or fluent patterns.
 
+`checks.prefer_xunit_single_predicate` is an opt-in advisory check for a bound
+xUnit `Assert.Single` call filtering with LINQ `Where` and a non-indexed lambda.
+It does not rewrite code, replace xUnit analyzers, or cover all xUnit2031 cases.
+
 `format.modifiers.prefer_readonly_unmodified_private_integer_fields` is a separate,
 opt-in semantic subset of the readonly-field policy: it adds `readonly` to a
 single, explicitly private, literal-initialized `int` field in a non-partial,
