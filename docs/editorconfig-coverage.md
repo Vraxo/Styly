@@ -34,3 +34,13 @@ Native opt-in naming checks exist for interface prefixes and PascalCase type,
 method, property and event names under `[naming]`; see [formatting](formatting.md).
 These report only in `styly --check`, never rename symbols, and are not full
 replacements for EditorConfig's naming symbol/accessibility/modifier rules.
+
+### Collection-expression safety
+
+`format.collections.prefer_expression` is intentionally conservative: it only
+rewrites one-dimensional array creations assigned directly to a variable with
+the identical explicit array type, under C# 12 or later. It skips comments,
+explicit initializer sizes, inferred variables, other target types and collection
+constructors. This is **not** parity with the SDK collection-expression rule;
+project language-version and compilation context must also be loaded correctly
+before relying on project-wide semantic checks.
