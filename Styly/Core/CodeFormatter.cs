@@ -66,6 +66,18 @@ public static class CodeFormatter
         if (formatOptions.Expressions.PreferSimpleUsingStatement)
             root = new SimpleUsingRewriter().Visit(root)!;
         document = document.WithSyntaxRoot(root);
+        if (formatOptions.Expressions.PreferTupleSwapForIntegers || formatOptions.Expressions.PreferInlineIntegerOutVariable || formatOptions.Expressions.PreferIntegerSwitchExpression)
+        {
+            (SemanticModel model, SyntaxNode semanticRoot) = await GetContext(document);
+            root = new BlockStyleRewriter(model, formatOptions.Expressions).Visit(semanticRoot)!;
+            document = document.WithSyntaxRoot(root);
+        }
+        if (formatOptions.Expressions.PreferIntegerOrPattern || formatOptions.Expressions.PreferStaticMethodGroup)
+        {
+            (SemanticModel model, SyntaxNode semanticRoot) = await GetContext(document);
+            root = new PatternAndMethodGroupRewriter(model, formatOptions.Expressions).Visit(semanticRoot)!;
+            document = document.WithSyntaxRoot(root);
+        }
         if (formatOptions.Expressions.PreferIfOverBooleanConditionalAssignment || formatOptions.Expressions.PreferExplicitTupleElementNames ||
             formatOptions.Expressions.DiscardUnusedInvocationResults || formatOptions.Expressions.DiscardUnreadLocalAssignments ||
             formatOptions.Expressions.PreferNullConditionalForStringLength || formatOptions.Expressions.PreferIndexForLastStringCharacter ||
@@ -296,6 +308,8 @@ public static class CodeFormatter
 
         root = new TrailingTriviaTrimmer().Visit(root);
         root = new TokenSpacingCleanupRewriter().Visit(root);
+        if (options.Spacing.IndentLabelsOneLevelLess)
+            root = new LabelIndentRewriter().Visit(root);
         return options.Whitespace.LineEndings switch
         {
             LineEndingStyle.Lf => new LineEndingRewriter("\n").Visit(root),

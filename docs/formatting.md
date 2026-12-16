@@ -318,3 +318,14 @@ skips `nameof`, lambdas, comments and unresolved symbols. The opt-in
 `prefer_if_over_boolean_conditional_assignment` expands a conditional assignment
 only when its target and condition are non-ref Boolean locals or parameters and
 its branches are Boolean literals. Both are partial style implementations.
+
+Additional opt-in partial styles include `[format.spacing]`
+`indent_labels_one_level_less`, which outdents supported labels by four spaces,
+and `[format.expressions]` `prefer_static_method_group` (unambiguous exact
+static delegate targets), `prefer_inline_integer_out_variable` (single out-int
+call), `prefer_integer_switch_expression` (a literal case and default),
+`prefer_integer_or_pattern` (uncaptured integer-parameter equality tests), and
+`prefer_tuple_swap_for_integers` (uncaptured by-value integer variables). These
+skip comments/directives and many other valid cases. They do not infer language
+versions: tuple syntax and out-variable declarations require C# 7; switch
+expressions require C# 8; pattern `or` requires C# 9.
