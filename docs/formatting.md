@@ -251,7 +251,7 @@ implementations, and uses a simple capitalization check rather than Roslyn's
 full word-breaking rules. The old flat `[naming]` switches remain available.
 
 Additional opt-in expression controls are `prefer_null_check_over_object_type_check`
-(simple `x is object`), `prefer_if_over_boolean_conditional_return` (literal
+(simple `x is object` outside lambdas), `prefer_if_over_boolean_conditional_return` (identifier condition and literal
 Boolean branches only), `prefer_static_literal_local_functions` (parameterless
 literal-returning local functions), `prefer_static_literal_lambdas` (literal
 bodies assigned to explicit delegate variables), `prefer_coalesce_for_null_parameter`

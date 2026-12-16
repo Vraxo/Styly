@@ -9,7 +9,7 @@ internal sealed class AdditionalSyntacticStylesRewriter(ExpressionOptions option
     public override SyntaxNode? VisitIsPatternExpression(IsPatternExpressionSyntax node)
     {
         if (options.PreferNullCheckOverObjectTypeCheck && node.Expression is IdentifierNameSyntax &&
-            node.Pattern is TypePatternSyntax { Type: PredefinedTypeSyntax type } && type.Keyword.IsKind(SyntaxKind.ObjectKeyword) && Safe(node))
+            node.Pattern is TypePatternSyntax { Type: PredefinedTypeSyntax type } && type.Keyword.IsKind(SyntaxKind.ObjectKeyword) && Safe(node) && !InsideLambda(node))
             return SyntaxFactory.ParseExpression($"{node.Expression.WithoutTrivia()} is not null").WithTriviaFrom(node);
         return base.VisitIsPatternExpression(node);
     }
@@ -17,15 +17,15 @@ internal sealed class AdditionalSyntacticStylesRewriter(ExpressionOptions option
     public override SyntaxNode? VisitBinaryExpression(BinaryExpressionSyntax node)
     {
         if (options.PreferNullCheckOverObjectTypeCheck && node.IsKind(SyntaxKind.IsExpression) && node.Left is IdentifierNameSyntax &&
-            node.Right is PredefinedTypeSyntax type && type.Keyword.IsKind(SyntaxKind.ObjectKeyword) && Safe(node))
+            node.Right is PredefinedTypeSyntax type && type.Keyword.IsKind(SyntaxKind.ObjectKeyword) && Safe(node) && !InsideLambda(node))
             return SyntaxFactory.ParseExpression($"{node.Left.WithoutTrivia()} is not null").WithTriviaFrom(node);
         return base.VisitBinaryExpression(node);
     }
 
     public override SyntaxNode? VisitReturnStatement(ReturnStatementSyntax node)
     {
-        if (!options.PreferIfOverBooleanConditionalReturn||
-            node.Expression is not ConditionalExpressionSyntax conditional || node.Parent is not BlockSyntax || !Safe(node) ||
+        if (!options.PreferIfOverBooleanConditionalReturn ||
+            node.Expression is not ConditionalExpressionSyntax conditional || conditional.Condition is not IdentifierNameSyntax || node.Parent is not BlockSyntax || !Safe(node) ||
             !IsBooleanLiteral(conditional.WhenTrue) || !IsBooleanLiteral(conditional.WhenFalse))
             return base.VisitReturnStatement(node);
         return SyntaxFactory.IfStatement(conditional.Condition.WithoutTrivia(),
@@ -47,6 +47,7 @@ internal sealed class AdditionalSyntacticStylesRewriter(ExpressionOptions option
         return node.AddModifiers(SyntaxFactory.Token(SyntaxKind.StaticKeyword)).WithTriviaFrom(node);
     }
 
+    private static bool InsideLambda(SyntaxNode n) => n.Ancestors().Any(a => a is AnonymousFunctionExpressionSyntax);
     private static bool IsBooleanLiteral(ExpressionSyntax e) => e.IsKind(SyntaxKind.TrueLiteralExpression) || e.IsKind(SyntaxKind.FalseLiteralExpression);
     private static bool Safe(SyntaxNode n) => !n.ContainsDirectives && !n.DescendantTrivia().Any(t =>
         !t.IsKind(SyntaxKind.WhitespaceTrivia) && !t.IsKind(SyntaxKind.EndOfLineTrivia));

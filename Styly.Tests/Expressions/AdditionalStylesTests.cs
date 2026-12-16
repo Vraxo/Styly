@@ -21,6 +21,16 @@ public class AdditionalStylesTests
     }
 
     [Fact]
+    public void LeavesExpressionTreeTypeChecksAndScopedPatternConditionsAlone()
+    {
+        const string source = "using System; using System.Linq.Expressions; class C { Expression<Func<object, bool>> e = x => x is object; bool M(object o) { return o is int i ? true : false; } }";
+        FormatOptions o = new(); o.Expressions.PreferNullCheckOverObjectTypeCheck = true; o.Expressions.PreferIfOverBooleanConditionalReturn = true;
+        string text = CodeFormatter.Reformat(source, o);
+        Assert.Contains("x is object", text);
+        Assert.Contains("o is int i ? true : false", text);
+    }
+
+    [Fact]
     public void ConvertsBooleanLiteralConditionalReturns()
     {
         const string source = "class C { bool M(bool b) { return b ? true : false; } bool N(bool b) { return b ? /* keep */ true : false; } }";

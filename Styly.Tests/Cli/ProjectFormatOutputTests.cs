@@ -91,6 +91,10 @@ public sealed class ProjectFormatOutputTests
             await File.WriteAllTextAsync("Widget.cs", source);
             Assert.Equal(1, await Styly.Cli.Program.Main(["--check"]));
             Assert.Equal(source, await File.ReadAllTextAsync("Widget.cs"));
+            // The newer grouped rule must also be run by the CLI, independently of legacy switches.
+            await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']\n[naming.interfaces]\nseverity = 'suggestion'");
+            Assert.Equal(1, await Styly.Cli.Program.Main(["--check"]));
+            Assert.Equal(source, await File.ReadAllTextAsync("Widget.cs"));
             // Plain formatting does not turn opt-in naming checks into unsafe renames.
             Assert.Equal(0, await Styly.Cli.Program.Main([]));
             Assert.Equal(source, await File.ReadAllTextAsync("Widget.cs"));
