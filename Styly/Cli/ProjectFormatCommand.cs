@@ -39,8 +39,8 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         {
             if (settings.Project is not null)
             {
-                using var context = await ProjectSemanticContext.LoadAsync(settings.Project, filePaths, cancellationToken);
-                return await ProcessAllAsync(config, filePaths, context.Project, baseDir, settings.Verbose, settings.Check, cancellationToken, context.Documents);
+                using var projectContext = await ProjectSemanticContext.LoadAsync(settings.Project, filePaths, cancellationToken);
+                return await ProcessAllAsync(config, filePaths, projectContext.Project, baseDir, settings.Verbose, settings.Check, cancellationToken, projectContext.Documents);
             }
 
             using AdhocWorkspace workspace = CreateSemanticWorkspace();
