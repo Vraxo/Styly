@@ -35,12 +35,27 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         }
 
         AnsiConsole.MarkupLine($"Found [bold]{filePaths.Count}[/] files. Loading semantic context...");
-        using AdhocWorkspace workspace = CreateSemanticWorkspace();
-        Project project = workspace.CurrentSolution.GetProject(workspace.CurrentSolution.ProjectIds[0])!;
+        try
+        {
+            if (settings.Project is not null)
+            {
+                using var context = await ProjectSemanticContext.LoadAsync(settings.Project, filePaths, cancellationToken);
+                return await ProcessAllAsync(config, filePaths, context.Project, baseDir, settings.Verbose, settings.Check, cancellationToken, context.Documents);
+            }
 
-        int exitCode = await ProcessAllAsync(config, filePaths, project, baseDir, settings.Verbose, settings.Check, cancellationToken);
-
-        return exitCode;
+            using AdhocWorkspace workspace = CreateSemanticWorkspace();
+            Project project = workspace.CurrentSolution.GetProject(workspace.CurrentSolution.ProjectIds[0])!;
+            return await ProcessAllAsync(config, filePaths, project, baseDir, settings.Verbose, settings.Check, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            CliOutput.Error($"Could not load formatting context: {ex.Message}");
+            return 1;
+        }
     }
 
     private static bool FindAllMatchingFiles(StylyConfig config, string baseDir, out List<string> filePaths)
@@ -69,18 +84,20 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         return true;
     }
 
-    private static async Task<int> ProcessAllAsync(StylyConfig config, List<string> filePaths, Project project, string configDirectory, bool verbose, bool check, CancellationToken cancellationToken)
+    private static async Task<int> ProcessAllAsync(StylyConfig config, List<string> filePaths, Project project, string configDirectory, bool verbose, bool check, CancellationToken cancellationToken, Dictionary<DocumentId, string>? loadedDocuments = null)
     {
-        Dictionary<DocumentId, string> documentIds = [];
+        Dictionary<DocumentId, string> documentIds = loadedDocuments ?? [];
 
-        foreach (string path in filePaths)
+        if (loadedDocuments is null)
         {
-            var (content, encoding) = await SourceFile.ReadAsync(path, cancellationToken);
-            SourceText sourceText = SourceText.From(content, encoding);
-            Document document = project.AddDocument(Path.GetFileName(path), sourceText, filePath: path);
-            project = document.Project;
-
-            documentIds.Add(document.Id, path);
+            foreach (string path in filePaths)
+            {
+                var (content, encoding) = await SourceFile.ReadAsync(path, cancellationToken);
+                SourceText sourceText = SourceText.From(content, encoding);
+                Document document = project.AddDocument(Path.GetFileName(path), sourceText, filePath: path);
+                project = document.Project;
+                documentIds.Add(document.Id, path);
+            }
         }
 
         int failedCount = 0;
@@ -192,7 +209,8 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             {
                 if (!check)
                 {
-                    await File.WriteAllTextAsync(filePath, newText, (await document.GetTextAsync()).Encoding!);
+                    var (_, encoding) = await SourceFile.ReadAsync(filePath, CancellationToken.None);
+                    await File.WriteAllTextAsync(filePath, newText, encoding);
                 }
                 if (verbose)
                 {

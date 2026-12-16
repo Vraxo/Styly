@@ -44,3 +44,15 @@ explicit initializer sizes, inferred variables, other target types and collectio
 constructors. This is **not** parity with the SDK collection-expression rule;
 project language-version and compilation context must also be loaded correctly
 before relying on project-wide semantic checks.
+
+### Explicit project semantic context
+
+`styly --project path/to/project.csproj` loads the selected C# project with
+MSBuild and uses its documents, parse options and references for semantic rules.
+Restore the project first. All files selected by the TOML globs must occur exactly
+once in that project; workspace load diagnostics and unmatched files stop the
+operation before formatting. The default without `--project` remains the legacy
+ad hoc workspace. This opt-in supports a single selected project, not a solution
+or all target frameworks, and does not run SDK analyzers or import EditorConfig
+policies. MSBuild evaluation can execute project-controlled build logic; use it
+only on trusted projects. Project context alone does not establish parity.
