@@ -124,6 +124,10 @@ internal class InitializerRewriter : CSharpSyntaxRewriter
     private FormattingAction GetFormattingAction(CollectionExpressionSyntax node)
     {
         bool hasComments = InitializerFormatter.HasComments(node);
+        // Rebuilding bracket trivia can discard comments immediately after '['
+        // or before ']'. Keep these collections intact instead.
+        if (hasComments || node.ContainsDirectives)
+            return FormattingAction.None;
         bool wasSingleLine = node.HasAnnotations(LayoutAnnotator.SingleLineAnnotationKind);
         bool hasItems = node.Elements.Any();
 
