@@ -82,18 +82,20 @@ public class SolutionSemanticContextTests
     {
         ProcessStartInfo info = new("dotnet") { WorkingDirectory = directory, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (string argument in arguments) info.ArgumentList.Add(argument);
+        info.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        info.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
         using Process process = Process.Start(info)!;
         Task<string> stdout = process.StandardOutput.ReadToEndAsync();
         Task<string> stderr = process.StandardError.ReadToEndAsync();
         try
         {
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(45));
+            await Task.WhenAll(stdout, stderr).WaitAsync(TimeSpan.FromSeconds(10));
         }
         catch (TimeoutException)
         {
-            process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync();
-            throw new InvalidOperationException($"error: timed out running dotnet {string.Join(" ", arguments)}\nerror: {await stdout}\nerror: {await stderr}");
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            throw new InvalidOperationException($"error: timed out running dotnet {string.Join(" ", arguments)}");
         }
         return (process.ExitCode, await stdout + await stderr);
     }
