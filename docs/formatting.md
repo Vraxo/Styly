@@ -185,3 +185,24 @@ conversion requires semantic binding to the property's own implicit backing
 field and a setter or init accessor. Comments, directives, ref returns and
 other unsupported cases are skipped. These settings are independent of the
 SDK-backed EditorConfig command and do not import `.editorconfig` automatically.
+
+## Parentheses and simple using declarations
+
+```toml
+[format.parentheses]
+add_arithmetic_clarity = true
+add_relational_clarity = true
+add_other_binary_clarity = true
+remove_simple_operand_parentheses = true
+
+[format.expressions]
+prefer_simple_using_statement = true
+```
+
+All default to false. The parentheses options add parentheses around selected
+nested binary expressions or remove them from simple identifier and literal
+operands of binary expressions. They skip comments and directives and are not
+full equivalents of the EditorConfig rules. The using option only converts an
+empty using block that is the last statement in its enclosing block, so disposal
+remains at the end of that scope; other using statements are left unchanged.
+Using declarations require C# 8 or newer, which loose-file formatting cannot infer.

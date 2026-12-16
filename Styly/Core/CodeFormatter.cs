@@ -6,6 +6,8 @@ using Styly.Collections;
 using Styly.ControlFlow;
 using Styly.Expressions;
 using Styly.ExpressionBodies;
+using Styly.Parentheses;
+using Styly.UsingDeclarations;
 using Styly.Initializer;
 using Styly.JsInterop;
 using Styly.LogicalExpression;
@@ -47,6 +49,9 @@ public static class CodeFormatter
             root = new ControlFlowBraceRewriter().Visit(root)!;
         }
         root = new DeclarationBodyRewriter(formatOptions.ExpressionBodies).Visit(root)!;
+        root = new ParenthesesRewriter(formatOptions.Parentheses).Visit(root)!;
+        if (formatOptions.Expressions.PreferSimpleUsingStatement)
+            root = new SimpleUsingRewriter().Visit(root)!;
         root = ApplyBasicCleaning(root);
         document = document.WithSyntaxRoot(root);
         document = await ApplySemanticRewritersAsync(document, formatOptions);

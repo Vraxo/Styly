@@ -14,7 +14,7 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.cs]` | `csharp_style_prefer_primary_constructors` | `false:suggestion` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_indent_labels` | `one_less_than_current` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_using_directive_placement` | `outside_namespace:silent` | Not verified / no direct setting |
-| `[*.cs]` | `csharp_prefer_simple_using_statement` | `true:suggestion` | Not verified / no direct setting |
+| `[*.cs]` | `csharp_prefer_simple_using_statement` | `true:suggestion` | Native `format.expressions.prefer_simple_using_statement` (partial; opt-in) |
 | `[*.cs]` | `csharp_prefer_braces` | `true:silent` | Native `format.control_flow.braces` (partial; conservative skips) |
 | `[*.cs]` | `csharp_style_namespace_declarations` | `file_scoped:silent` | Namespace conversion (limited) |
 | `[*.cs]` | `csharp_style_prefer_method_group_conversion` | `true:silent` | Not verified / no direct setting |
@@ -121,10 +121,10 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.{cs,vb}]` | `dotnet_style_qualification_for_method` | `false:silent` | Native `format.qualification.omit_this_for_methods` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_qualification_for_property` | `false:silent` | Native `format.qualification.omit_this_for_properties` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_qualification_for_field` | `false:silent` | Native `format.qualification.omit_this_for_fields` (partial; opt-in) |
-| `[*.{cs,vb}]` | `dotnet_style_parentheses_in_other_operators` | `never_if_unnecessary:silent` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_style_parentheses_in_relational_binary_operators` | `always_for_clarity:silent` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_style_parentheses_in_other_binary_operators` | `always_for_clarity:silent` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_style_parentheses_in_arithmetic_binary_operators` | `always_for_clarity:silent` | Not verified / no direct setting |
+| `[*.{cs,vb}]` | `dotnet_style_parentheses_in_other_operators` | `never_if_unnecessary:silent` | Native `format.parentheses.remove_simple_operand_parentheses` (partial; opt-in) |
+| `[*.{cs,vb}]` | `dotnet_style_parentheses_in_relational_binary_operators` | `always_for_clarity:silent` | Native `format.parentheses.add_relational_clarity` (partial; opt-in) |
+| `[*.{cs,vb}]` | `dotnet_style_parentheses_in_other_binary_operators` | `always_for_clarity:silent` | Native `format.parentheses.add_other_binary_clarity` (partial; opt-in) |
+| `[*.{cs,vb}]` | `dotnet_style_parentheses_in_arithmetic_binary_operators` | `always_for_clarity:silent` | Native `format.parentheses.add_arithmetic_clarity` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_code_quality_unused_parameters` | `all:suggestion` | Not verified / no direct setting |
 | `[*.{cs,vb}]` | `dotnet_style_allow_statement_immediately_after_block_experimental` | `true:silent` | Not verified / no direct setting |
 | `[*.{cs,vb}]` | `dotnet_style_allow_multiple_blank_lines_experimental` | `true:silent` | Not verified / no direct setting |
