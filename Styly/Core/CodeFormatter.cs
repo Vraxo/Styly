@@ -48,6 +48,10 @@ public static class CodeFormatter
         {
             root = new ControlFlowBraceRewriter().Visit(root)!;
         }
+        if (formatOptions.Expressions.PreferExtendedPropertyPattern)
+            root = new ExtendedPropertyPatternRewriter().Visit(root)!;
+        if (formatOptions.Expressions.PreferSimplifiedInterpolation)
+            root = new SimplifiedInterpolationRewriter().Visit(root)!;
         root = new DeclarationBodyRewriter(formatOptions.ExpressionBodies).Visit(root)!;
         root = new ParenthesesRewriter(formatOptions.Parentheses).Visit(root)!;
         if (formatOptions.Expressions.PreferSimpleUsingStatement)
@@ -117,6 +121,12 @@ public static class CodeFormatter
         {
             (SemanticModel model, SyntaxNode root) = await GetContext(document);
             document = document.WithSyntaxRoot(new SimplePropertyAccessorRewriter(model).Visit(root)!);
+        }
+
+        if (options.Expressions.PreferImplicitLambdaParameters)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new ImplicitLambdaParameterRewriter(model).Visit(root)!);
         }
 
         if (options.ExpressionBodies.UseExpressionLambdas)

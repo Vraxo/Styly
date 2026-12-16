@@ -3,6 +3,9 @@ namespace Styly.Expressions;
 /// <summary>Conservative, opt-in expression simplifications.</summary>
 public sealed class ExpressionOptions
 {
+    public bool PreferExtendedPropertyPattern { get; set; }
+    public bool PreferSimplifiedInterpolation { get; set; }
+    public bool PreferImplicitLambdaParameters { get; set; }
     public bool PreferSimpleUsingStatement { get; set; }
     public bool PreferSimpleDefaultExpression { get; set; }
     public bool PreferNullPatternOverReferenceEquals { get; set; }

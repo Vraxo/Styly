@@ -39,7 +39,7 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.cs]` | `csharp_style_pattern_matching_over_is_with_cast_check` | `true:suggestion` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_style_pattern_matching_over_as_with_null_check` | `true:suggestion` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_style_prefer_not_pattern` | `true:suggestion` | Native `format.expressions.prefer_not_pattern` (partial; opt-in) |
-| `[*.cs]` | `csharp_style_prefer_extended_property_pattern` | `true:suggestion` | Not verified / no direct setting |
+| `[*.cs]` | `csharp_style_prefer_extended_property_pattern` | `true:suggestion` | Native `format.expressions.prefer_extended_property_pattern` (partial; opt-in) |
 | `[*.cs]` | `csharp_style_allow_blank_line_after_token_in_conditional_expression_experimental` | `true:silent` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_style_conditional_delegate_call` | `true:suggestion` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_style_throw_expression` | `true:suggestion` | Not verified / no direct setting |
@@ -49,7 +49,7 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.cs]` | `csharp_style_prefer_index_operator` | `true:suggestion` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_style_prefer_range_operator` | `true:suggestion` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_style_implicit_object_creation_when_type_is_apparent` | `true:suggestion` | Native `format.expressions.prefer_target_typed_new` (partial; opt-in) |
-| `[*.cs]` | `csharp_style_prefer_implicitly_typed_lambda_expression` | `true:suggestion` | Not verified / no direct setting |
+| `[*.cs]` | `csharp_style_prefer_implicitly_typed_lambda_expression` | `true:suggestion` | Native `format.expressions.prefer_implicit_lambda_parameters` (partial; opt-in) |
 | `[*.cs]` | `csharp_style_prefer_tuple_swap` | `true:suggestion` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_style_prefer_unbound_generic_type_in_nameof` | `true:suggestion` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_style_prefer_utf8_string_literals` | `true:suggestion` | Not verified / no direct setting |
@@ -114,7 +114,7 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.{cs,vb}]` | `dotnet_style_prefer_inferred_tuple_names` | `true:suggestion` | Native `format.expressions.prefer_inferred_tuple_names` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_inferred_anonymous_type_member_names` | `true:suggestion` | Native `format.expressions.prefer_inferred_anonymous_type_member_names` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_compound_assignment` | `true:suggestion` | Native `format.expressions.prefer_compound_assignment` (partial; opt-in) |
-| `[*.{cs,vb}]` | `dotnet_style_prefer_simplified_interpolation` | `true:suggestion` | Not verified / no direct setting |
+| `[*.{cs,vb}]` | `dotnet_style_prefer_simplified_interpolation` | `true:suggestion` | Native `format.expressions.prefer_simplified_interpolation` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_collection_expression` | `when_types_loosely_match:suggestion` | Collection expressions (partial, opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_namespace_match_folder` | `true:suggestion` | Not verified / no direct setting |
 | `[*.{cs,vb}]` | `dotnet_style_qualification_for_event` | `false:silent` | Native `format.qualification.omit_this_for_events` (partial; opt-in) |

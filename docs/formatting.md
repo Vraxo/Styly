@@ -206,3 +206,12 @@ full equivalents of the EditorConfig rules. The using option only converts an
 empty using block that is the last statement in its enclosing block, so disposal
 remains at the end of that scope; other using statements are left unchanged.
 Using declarations require C# 8 or newer, which loose-file formatting cannot infer.
+
+The opt-in expression settings `prefer_extended_property_pattern`,
+`prefer_implicit_lambda_parameters`, and `prefer_simplified_interpolation`
+handle only narrow subsets: a single nested property pattern; explicitly typed
+parameters exactly matching a declared delegate variable; and `ToString()` on
+string literals inside interpolations, respectively. Comments and directives
+are skipped. Expression-tree lambda targets and nullable string variables are
+not rewritten. Extended property patterns require C# 10 or newer; Styly's
+loose-file formatter cannot infer the project's language version.
