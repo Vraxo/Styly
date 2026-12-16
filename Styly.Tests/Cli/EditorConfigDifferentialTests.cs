@@ -134,6 +134,42 @@ public class EditorConfigDifferentialTests
     }
 
     [Fact]
+    public async Task EnumSwitchAdvisoriesAgreeWithSdkOnSelectedCases()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"styly-switch-differential-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            string configuration = Path.GetFileName(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..")));
+            string framework = Path.GetFileName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
+            string repository = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+            string styly = Path.Combine(repository, "Styly", "bin", configuration, framework, "Styly.dll");
+            string project = Path.Combine(directory, "fixture.csproj");
+            string source = Path.Combine(directory, "C.cs");
+            await File.WriteAllTextAsync(project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>");
+            await File.WriteAllTextAsync(Path.Combine(directory, ".editorconfig"), "root = true\n" + await File.ReadAllTextAsync(Path.Combine(repository, ".editorconfig")));
+            await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['C.cs']\n[checks]\nformatting = 'off'\nrequire_default_enum_switch_case = 'warning'\nmissing_enum_switch_expression_arms = 'warning'\n");
+            const string input = "enum E { A, B } class C { void M(E e) { switch (e) { case E.A: break; case E.B: break; } } int N(E e) => e switch { E.A => 1, _ => 2 }; }";
+            await File.WriteAllTextAsync(source, input);
+            var restore = await Run(directory, "restore", project);
+            Assert.True(restore.Code == 0, restore.Output);
+            var sdk = await Run(directory, "format", "style", project, "--no-restore", "--verify-no-changes", "--severity", "info", "--diagnostics", "IDE0010", "IDE0072");
+            Assert.NotEqual(0, sdk.Code);
+            Assert.Contains("IDE0010", sdk.Output);
+            Assert.Contains("IDE0072", sdk.Output);
+            var native = await Run(directory, styly, "--project", project, "--check");
+            Assert.NotEqual(0, native.Code);
+            Assert.Contains("default case to this enum switch", native.Output);
+            Assert.Contains("missing enum switch expression arms", native.Output);
+            Assert.Equal(input, await File.ReadAllTextAsync(source));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task MixedOperatorParenthesesMatchSdkOnSelectedCases()
     {
         string directory = Path.Combine(Path.GetTempPath(), $"styly-parens-differential-{Guid.NewGuid():N}");
