@@ -120,7 +120,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
 
         string changedLabel = check ? "would change" : "changed";
         AnsiConsole.WriteLine($"Done. {filePaths.Count} files checked, {changedCount} {changedLabel}, {unchangedCount} unchanged, {failedCount} failed.");
-        if (check && (config.Naming.CheckInterfacePrefix || config.Naming.CheckTypesPascalCase || config.Naming.CheckMembersPascalCase))
+        if (check && config.Naming.HasEnabledRules())
             AnsiConsole.WriteLine($"{namingCount} naming finding(s). Naming checks do not rename symbols.");
         if (failedCount > 0 && !verbose)
         {
@@ -152,13 +152,13 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         try
         {
             string originalText = (await document.GetTextAsync()).ToString();
-            if (check && (naming.CheckInterfacePrefix || naming.CheckTypesPascalCase || naming.CheckMembersPascalCase))
+            if (check && naming.HasEnabledRules())
             {
                 SyntaxNode root = await document.GetSyntaxRootAsync() ?? throw new InvalidOperationException("Could not get syntax root.");
                 IReadOnlyList<NamingFinding> findings = NamingChecks.Analyze(root, naming);
                 namingCount = findings.Count;
                 foreach (NamingFinding finding in findings)
-                    CliOutput.Error($"{filePath}({finding.Line},{finding.Column}): {finding.Message} ({finding.Name})");
+                    CliOutput.Error($"{filePath}({finding.Line},{finding.Column}): {finding.Severity.ToString().ToLowerInvariant()}: {finding.Message} ({finding.Name})");
             }
             Document formattedDoc = await CodeFormatter.ReformatAsync(document, options);
             string newText = (await formattedDoc.GetTextAsync()).ToString();

@@ -215,3 +215,37 @@ string literals inside interpolations, respectively. Comments and directives
 are skipped. Expression-tree lambda targets and nullable string variables are
 not rewritten. Extended property patterns require C# 10 or newer; Styly's
 loose-file formatter cannot infer the project's language version.
+
+### Configurable naming rules
+
+The optional `[naming.interfaces]`, `[naming.types]`, and `[naming.members]`
+tables independently configure syntax-only checks. Each has `severity` (`off`,
+`suggestion`, `warning`, or `error`), `include_classes`, `include_structs`,
+`include_interfaces`, `include_enums`, `include_methods`, `include_properties`,
+`include_events`, and six `include_*` accessibility switches: `public`,
+`internal`, `private`, `protected`, `protected_internal`, and
+`private_protected`. `required_modifiers` is a list of C# modifier keywords;
+`required_prefix`, `required_suffix`, `word_separator`, and `capitalization`
+(`pascal_case`, `camel_case`, `upper_case`, `lower_case`, `any`) configure the
+style. Each group starts with the corresponding kinds selected, all six
+accessibilities enabled and severity `off`. Interfaces default to prefix `I`.
+
+For example:
+
+```toml
+[naming.interfaces]
+severity = "suggestion"
+required_prefix = "I"
+capitalization = "pascal_case"
+include_private = false
+
+[naming.members]
+severity = "warning"
+required_modifiers = ["static"]
+```
+
+These checks run only with `styly --check`; every finding makes check fail,
+regardless of its displayed severity. They do not rename or support VB and do
+not import EditorConfig. Matching is syntax-based, excludes explicit interface
+implementations, and uses a simple capitalization check rather than Roslyn's
+full word-breaking rules. The old flat `[naming]` switches remain available.

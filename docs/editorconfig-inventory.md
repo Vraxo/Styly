@@ -65,32 +65,32 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.cs]` | `csharp_style_unused_value_expression_statement_preference` | `discard_variable:silent` | Not verified / no direct setting |
 | `[*.cs]` | `dotnet_diagnostic.IDE0055.severity` | `suggestion` | Not verified / no direct setting |
 | `[*.cs]` | `dotnet_diagnostic.IDE0058.severity` | `none` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_rule.interface_should_be_begins_with_i.severity` | `suggestion` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_rule.interface_should_be_begins_with_i.symbols` | `interface` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_rule.interface_should_be_begins_with_i.style` | `begins_with_i` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_rule.types_should_be_pascal_case.severity` | `suggestion` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_rule.types_should_be_pascal_case.symbols` | `types` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_rule.types_should_be_pascal_case.style` | `pascal_case` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_rule.non_field_members_should_be_pascal_case.severity` | `suggestion` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_rule.non_field_members_should_be_pascal_case.symbols` | `non_field_members` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_rule.non_field_members_should_be_pascal_case.style` | `pascal_case` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_symbols.interface.applicable_kinds` | `interface` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_symbols.interface.applicable_accessibilities` | `public, internal, private, protected, protected_internal, private_protected` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_symbols.interface.required_modifiers` | `` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_symbols.types.applicable_kinds` | `class, struct, interface, enum` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_symbols.types.applicable_accessibilities` | `public, internal, private, protected, protected_internal, private_protected` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_symbols.types.required_modifiers` | `` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_symbols.non_field_members.applicable_kinds` | `property, event, method` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_symbols.non_field_members.applicable_accessibilities` | `public, internal, private, protected, protected_internal, private_protected` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_symbols.non_field_members.required_modifiers` | `` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_style.begins_with_i.required_prefix` | `I` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_style.begins_with_i.required_suffix` | `` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_style.begins_with_i.word_separator` | `` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_style.begins_with_i.capitalization` | `pascal_case` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_style.pascal_case.required_prefix` | `` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_style.pascal_case.required_suffix` | `` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_style.pascal_case.word_separator` | `` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_naming_style.pascal_case.capitalization` | `pascal_case` | Not verified / no direct setting |
+| `[*.{cs,vb}]` | `dotnet_naming_rule.interface_should_be_begins_with_i.severity` | `suggestion` | Native `naming.interfaces` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_rule.interface_should_be_begins_with_i.symbols` | `interface` | Native `naming.interfaces` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_rule.interface_should_be_begins_with_i.style` | `begins_with_i` | Native `naming.interfaces` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_rule.types_should_be_pascal_case.severity` | `suggestion` | Native `naming.types` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_rule.types_should_be_pascal_case.symbols` | `types` | Native `naming.types` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_rule.types_should_be_pascal_case.style` | `pascal_case` | Native `naming.types` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_rule.non_field_members_should_be_pascal_case.severity` | `suggestion` | Native `naming.members` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_rule.non_field_members_should_be_pascal_case.symbols` | `non_field_members` | Native `naming.members` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_rule.non_field_members_should_be_pascal_case.style` | `pascal_case` | Native `naming.members` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_symbols.interface.applicable_kinds` | `interface` | Native `naming.interfaces` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_symbols.interface.applicable_accessibilities` | `public, internal, private, protected, protected_internal, private_protected` | Native `naming.interfaces` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_symbols.interface.required_modifiers` | `` | Native `naming.interfaces` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_symbols.types.applicable_kinds` | `class, struct, interface, enum` | Native `naming.types` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_symbols.types.applicable_accessibilities` | `public, internal, private, protected, protected_internal, private_protected` | Native `naming.types` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_symbols.types.required_modifiers` | `` | Native `naming.types` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_symbols.non_field_members.applicable_kinds` | `property, event, method` | Native `naming.members` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_symbols.non_field_members.applicable_accessibilities` | `public, internal, private, protected, protected_internal, private_protected` | Native `naming.members` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_symbols.non_field_members.required_modifiers` | `` | Native `naming.members` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_style.begins_with_i.required_prefix` | `I` | Native `naming.interfaces` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_style.begins_with_i.required_suffix` | `` | Native `naming.interfaces` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_style.begins_with_i.word_separator` | `` | Native `naming.interfaces` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_style.begins_with_i.capitalization` | `pascal_case` | Native `naming.interfaces` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_style.pascal_case.required_prefix` | `` | Native `naming.types` / `naming.members` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_style.pascal_case.required_suffix` | `` | Native `naming.types` / `naming.members` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_style.pascal_case.word_separator` | `` | Native `naming.types` / `naming.members` (partial C# naming check; no VB or renames) |
+| `[*.{cs,vb}]` | `dotnet_naming_style.pascal_case.capitalization` | `pascal_case` | Native `naming.types` / `naming.members` (partial C# naming check; no VB or renames) |
 | `[*.{cs,vb}]` | `dotnet_diagnostic.IDE0305.severity` | `warning` | Not verified / no direct setting |
 | `[*.{cs,vb}]` | `dotnet_style_operator_placement_when_wrapping` | `beginning_of_line` | Not verified / no direct setting |
 | `[*.{cs,vb}]` | `tab_width` | `4` | Not verified / no direct setting |
