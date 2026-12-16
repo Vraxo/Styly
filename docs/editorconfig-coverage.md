@@ -77,7 +77,9 @@ IDE0305 is the separate fluent-collection rule. A separate fixture compares
 IDE0044 against a simple read-only private integer field and a mutated field. The separately enabled `checks.prefer_collection_expression_for_array_to_list`
 reports only a narrow subset of that rule and does not fix code. The separate
 `checks.prefer_collection_expression_for_enumerable_to_array_return` reports
-another narrow LINQ return pattern; it is also advisory, not a safe automatic fix. These fixtures
+another narrow LINQ return pattern; it is also advisory, not a safe automatic fix.
+An isolated SDK comparison checks a direct LINQ `ToArray` return converted to
+`IReadOnlyList<int>`; it does not establish parity for other target types. These fixtures
 are not evidence of parity for other collection cases or other policies.
 See the SDK rule descriptions for [IDE0300](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/style-rules/ide0300)
 and [IDE0305](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/style-rules/ide0305).

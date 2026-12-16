@@ -60,6 +60,17 @@ public class EditorConfigDifferentialTests
             var fixedNative = await Run(directory, styly, "--project", project, "--check");
             Assert.True(fixedNative.Code == 0, fixedNative.Output);
 
+            const string toArray = "using System.Collections.Generic; using System.Linq; class C { IReadOnlyList<int> M(IEnumerable<int> xs) { return xs.Where(x => x > 0).ToArray(); } }";
+            await File.WriteAllTextAsync(file, toArray);
+            await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['C.cs']\n[checks]\nformatting = 'off'\nprefer_collection_expression_for_enumerable_to_array_return = 'warning'\n");
+            var arrayReturnSdk = await Run(directory, "format", "style", project, "--no-restore", "--verify-no-changes", "--severity", "info", "--diagnostics", "IDE0305");
+            Assert.NotEqual(0, arrayReturnSdk.Code);
+            Assert.Contains("IDE0305", arrayReturnSdk.Output);
+            var arrayReturnNative = await Run(directory, styly, "--project", project, "--check");
+            Assert.NotEqual(0, arrayReturnNative.Code);
+            Assert.Contains("Enumerable.ToArray return", arrayReturnNative.Output);
+            Assert.Equal(toArray, await File.ReadAllTextAsync(file));
+
             await File.WriteAllTextAsync(project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework><LangVersion>11</LangVersion></PropertyGroup></Project>");
             await File.WriteAllTextAsync(file, array);
             await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['C.cs']\n[checks]\nformatting = 'off'\nprefer_collection_expression = 'warning'\n");

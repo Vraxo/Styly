@@ -73,7 +73,7 @@ jobs:
         run: |
           python3 .github/scripts/audit_editorconfig_migration.py \
             --styly Styly/bin/Debug/net11.0/Styly.dll --output "$RUNNER_TEMP/styly-audit"
-          python3 -c 'import json, os; p=json.load(open(os.environ["RUNNER_TEMP"] + "/styly-audit/report.json")); print("::notice::Sample audit SDK before=" + str(p["before"]["sdk"]["diagnostic_lines_by_rule"]) + ", after=" + str(p["after"]["sdk"]["diagnostic_lines_by_rule"]) + "; Styly residual files=" + str(p["after"]["styly"]["formatting_changes"]) + "; not parity")'
+          python3 -c 'import json, os; p=json.load(open(os.environ["RUNNER_TEMP"] + "/styly-audit/report.json")); print("::notice::Sample audit SDK before=" + str(p["before"]["sdk"]["diagnostic_lines_by_rule"]) + ", after=" + str(p["after"]["sdk"]["diagnostic_lines_by_rule"]) + "; Styly residual files=" + str(p["after"]["styly"]["formatting_changes"]) + ", native findings=" + str(p["after"]["styly"]["native_findings"]) + "; not parity")'
           {
             echo '### Migration audit (sample only; not parity)'
             echo '```json'
