@@ -66,6 +66,18 @@ public static class CodeFormatter
         if (formatOptions.Expressions.PreferSimpleUsingStatement)
             root = new SimpleUsingRewriter().Visit(root)!;
         document = document.WithSyntaxRoot(root);
+        if (formatOptions.Expressions.PreferIsPatternOverStringCast || formatOptions.Expressions.PreferIsPatternOverStringAsNullCheck)
+        {
+            (SemanticModel model, SyntaxNode semanticRoot) = await GetContext(document);
+            root = new PatternCastRewriter(model, formatOptions.Expressions).Visit(semanticRoot)!;
+            document = document.WithSyntaxRoot(root);
+        }
+        if (formatOptions.Expressions.PreferIntegerFieldObjectInitializer || formatOptions.Expressions.PreferListIntegerCollectionInitializer)
+        {
+            (SemanticModel model, SyntaxNode semanticRoot) = await GetContext(document);
+            root = new InitializerMergeRewriter(model, formatOptions.Expressions).Visit(semanticRoot)!;
+            document = document.WithSyntaxRoot(root);
+        }
         if (formatOptions.Expressions.PreferTupleSwapForIntegers || formatOptions.Expressions.PreferInlineIntegerOutVariable || formatOptions.Expressions.PreferIntegerSwitchExpression)
         {
             (SemanticModel model, SyntaxNode semanticRoot) = await GetContext(document);

@@ -36,8 +36,8 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.cs]` | `csharp_style_var_elsewhere` | `false:none` | Variable type rewriting (partial, opt-in) |
 | `[*.cs]` | `csharp_style_prefer_switch_expression` | `true:suggestion` | Native `format.expressions.prefer_integer_switch_expression` (partial; opt-in) |
 | `[*.cs]` | `csharp_style_prefer_pattern_matching` | `true:silent` | Native `format.expressions.prefer_integer_or_pattern` (partial; opt-in) |
-| `[*.cs]` | `csharp_style_pattern_matching_over_is_with_cast_check` | `true:suggestion` | Not verified / no direct setting |
-| `[*.cs]` | `csharp_style_pattern_matching_over_as_with_null_check` | `true:suggestion` | Not verified / no direct setting |
+| `[*.cs]` | `csharp_style_pattern_matching_over_is_with_cast_check` | `true:suggestion` | Native `format.expressions.prefer_is_pattern_over_string_cast` (partial; opt-in) |
+| `[*.cs]` | `csharp_style_pattern_matching_over_as_with_null_check` | `true:suggestion` | Native `format.expressions.prefer_is_pattern_over_string_as_null_check` (partial; opt-in) |
 | `[*.cs]` | `csharp_style_prefer_not_pattern` | `true:suggestion` | Native `format.expressions.prefer_not_pattern` (partial; opt-in) |
 | `[*.cs]` | `csharp_style_prefer_extended_property_pattern` | `true:suggestion` | Native `format.expressions.prefer_extended_property_pattern` (partial; opt-in) |
 | `[*.cs]` | `csharp_style_allow_blank_line_after_token_in_conditional_expression_experimental` | `true:silent` | Native `format.whitespace.preserve_blank_lines_after_conditional_tokens` (partial; opt-in) |
@@ -97,7 +97,7 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.{cs,vb}]` | `indent_size` | `4` | Not verified / no direct setting |
 | `[*.{cs,vb}]` | `end_of_line` | `crlf` | Native `format.whitespace.line_endings` (trivia only) |
 | `[*.{cs,vb}]` | `dotnet_style_coalesce_expression` | `true:suggestion` | Native `format.expressions.prefer_coalesce_for_null_parameter` (partial; opt-in) |
-| `[*.{cs,vb}]` | `dotnet_style_collection_initializer` | `true:warning` | Not verified / no direct setting |
+| `[*.{cs,vb}]` | `dotnet_style_collection_initializer` | `true:warning` | Native `format.expressions.prefer_list_integer_collection_initializer` (partial; opt-in) |
 | `[*.{cs,vb}]` | `csharp_style_prefer_collection_expression` | `true:warning` | Collection expressions (partial, opt-in) |
 | `[*.{cs,vb}]` | `dotnet_analyzer_diagnostic.category-Style.severity` | `warning` | Not verified / no direct setting |
 | `[*.{cs,vb}]` | `dotnet_analyzer_diagnostic.category-Performance.severity` | `warning` | Not verified / no direct setting |
@@ -106,7 +106,7 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.{cs,vb}]` | `dotnet_style_null_propagation` | `true:suggestion` | Native `format.expressions.prefer_null_conditional_for_string_length` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_is_null_check_over_reference_equality_method` | `true:suggestion` | Native `format.expressions.prefer_null_pattern_over_reference_equals` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_auto_properties` | `true:silent` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_style_object_initializer` | `true:suggestion` | Not verified / no direct setting |
+| `[*.{cs,vb}]` | `dotnet_style_object_initializer` | `true:suggestion` | Native `format.expressions.prefer_integer_field_object_initializer` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_simplified_boolean_expressions` | `true:suggestion` | Native `format.expressions.prefer_simplified_boolean_expressions` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_conditional_expression_over_assignment` | `false:silent` | Native `format.expressions.prefer_if_over_boolean_conditional_assignment` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_conditional_expression_over_return` | `false:silent` | Native `format.expressions.prefer_if_over_boolean_conditional_return` (partial; opt-in) |

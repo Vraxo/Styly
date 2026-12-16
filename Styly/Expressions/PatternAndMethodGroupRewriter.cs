@@ -30,7 +30,7 @@ internal sealed class PatternAndMethodGroupRewriter(SemanticModel model, Express
             model.GetSymbolInfo(argument).Symbol is not IParameterSymbol lambdaParameter ||
             !SymbolEqualityComparer.Default.Equals(lambdaParameter, model.GetDeclaredSymbol(node.Parameter)) ||
             model.GetSymbolInfo(invocation).Symbol is not IMethodSymbol { IsStatic: true, IsGenericMethod: false, ReturnsByRef: false, ReturnsByRefReadonly: false, Parameters.Length: 1 } method ||
-            method.Parameters[0].RefKind != RefKind.None || method.ContainingType.GetMembers(method.Name).OfType<IMethodSymbol>().Count() != 1 ||
+            method.Parameters[0].RefKind != RefKind.None || method.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "System.Diagnostics.ConditionalAttribute") || method.ContainingType.GetMembers(method.Name).OfType<IMethodSymbol>().Count() != 1 ||
             !SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(typeName).Symbol, method.ContainingType) ||
             model.GetTypeInfo(node).ConvertedType is not INamedTypeSymbol { TypeKind: TypeKind.Delegate, DelegateInvokeMethod: { Parameters.Length: 1 } invoke } ||
             invoke.Parameters[0].RefKind != RefKind.None || !SymbolEqualityComparer.IncludeNullability.Equals(invoke.Parameters[0].Type, method.Parameters[0].Type) ||

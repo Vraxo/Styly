@@ -63,6 +63,15 @@ public class BlockStyleTests
     }
 
     [Fact]
+    public void DoesNotConvertConditionalMethodsToDelegates()
+    {
+        const string source = "using System; using System.Diagnostics; class C { [Conditional(\"DEBUG\")] public static void M(int x) {} Action<int> f = x => C.M(x); }";
+        FormatOptions o = new(); o.Expressions.PreferStaticMethodGroup = true;
+        string text = CodeFormatter.Reformat(source, o);
+        Assert.Contains("x => C.M(x)", text);
+    }
+
+    [Fact]
     public void RulesAreOptInAndConfigurable()
     {
         Assert.False(ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Expressions.PreferIntegerSwitchExpression);

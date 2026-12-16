@@ -329,3 +329,17 @@ call), `prefer_integer_switch_expression` (a literal case and default),
 skip comments/directives and many other valid cases. They do not infer language
 versions: tuple syntax and out-variable declarations require C# 7; switch
 expressions require C# 8; pattern `or` requires C# 9.
+
+The opt-in expression controls `prefer_is_pattern_over_string_cast` and
+`prefer_is_pattern_over_string_as_null_check` combine conservative tests and
+casts of uncaptured by-value `object` parameters into string declaration
+patterns. They check local-variable uses and name collisions and skip comments,
+directives and unsupported scope patterns. `prefer_integer_field_object_initializer`
+merges a literal integer field assignment into an immediately preceding
+parameterless construction; `prefer_list_integer_collection_initializer`
+merges one literal integer `List<int>.Add` into its construction. Both require
+resolved symbols, matching local types and an uncaptured safe method, and skip
+properties, volatile fields, comments, directives and other cases. These are
+partial style implementations, not full EditorConfig parity. Object and
+collection initializers change when the local receives the new object; Styly
+limits the rewrite to avoid user callbacks between construction and assignment.

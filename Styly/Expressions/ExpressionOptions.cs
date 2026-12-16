@@ -3,6 +3,10 @@ namespace Styly.Expressions;
 /// <summary>Conservative, opt-in expression simplifications.</summary>
 public sealed class ExpressionOptions
 {
+    public bool PreferIsPatternOverStringCast { get; set; }
+    public bool PreferIsPatternOverStringAsNullCheck { get; set; }
+    public bool PreferIntegerFieldObjectInitializer { get; set; }
+    public bool PreferListIntegerCollectionInitializer { get; set; }
     public bool PreferIntegerOrPattern { get; set; }
     public bool PreferStaticMethodGroup { get; set; }
     public bool PreferTupleSwapForIntegers { get; set; }
