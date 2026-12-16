@@ -120,6 +120,24 @@ public class NativeChecksTests
     }
 
     [Fact]
+    public async Task XunitCancellationCheckRequiresBoundTestAndOmittedOptionalToken()
+    {
+        const string prefix = "using System.Threading; using System.Threading.Tasks; using Xunit; class C { static Task Work(CancellationToken token = default) => Task.CompletedTask; ";
+        const string positive = prefix + "[Fact] async Task Test() { await Work(); } }";
+        CheckOptions options = new() { PreferXunitTestCancellationToken = CheckSeverity.Warning };
+        Assert.True(options.HasNativeChecks());
+        Assert.Contains("test cancellation token", Assert.Single(await Analyze(positive, options)).Message);
+        Assert.Empty(await Analyze(positive, new CheckOptions()));
+        Assert.Empty(await Analyze(prefix + "[Fact] async Task Test() { await Work(CancellationToken.None); } }", options));
+        Assert.Empty(await Analyze(prefix + "async Task Test() { await Work(); } }", options));
+        Assert.Empty(await Analyze(prefix + "[Fact] async Task Test() { System.Func<Task> f = async () => await Work(); await f(); } }", options));
+        Assert.Empty(await Analyze("using System.Threading; using System.Threading.Tasks; namespace Xunit { class FactAttribute : System.Attribute {} } class C { static Task Work(CancellationToken token = default) => Task.CompletedTask; [Xunit.Fact] async Task Test() { await Work(); } }", options));
+        var configured = ConfigurationToml.Deserialize("[checks]\nprefer_xunit_test_cancellation_token = 'warning'");
+        Assert.True(configured.Checks.HasNativeChecks());
+        Assert.Equal(CheckSeverity.Warning, configured.Checks.PreferXunitTestCancellationToken);
+    }
+
+    [Fact]
     public async Task XunitSinglePredicateCheckRequiresBoundXunitAndNonIndexedLinqWhere()
     {
         const string input = "using System.Linq; using Xunit; class C { void M(int[] xs) { Assert.Single(xs.Where(x => x > 0)); } }";

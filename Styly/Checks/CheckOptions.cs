@@ -9,6 +9,7 @@ public sealed class CheckOptions
     public CheckSeverity PreferUtf8StringLiteral { get; set; }
     public CheckSeverity PreferCollectionCountOverAny { get; set; }
     public CheckSeverity PreferXunitSinglePredicate { get; set; }
+    public CheckSeverity PreferXunitTestCancellationToken { get; set; }
     public CheckSeverity Formatting { get; set; } = CheckSeverity.Warning;
     public CheckSeverity AvoidPrimaryConstructors { get; set; }
     public CheckSeverity PreferTopLevelEntryPoint { get; set; }
@@ -24,7 +25,7 @@ public sealed class CheckOptions
     public CheckSeverity UnusedPrivateStaticParameter { get; set; }
 
     public bool HasNativeChecks() => PreferDeconstructedTuple != CheckSeverity.Off || PreferLocalFunction != CheckSeverity.Off ||
-        PreferUtf8StringLiteral != CheckSeverity.Off || PreferCollectionCountOverAny != CheckSeverity.Off || PreferXunitSinglePredicate != CheckSeverity.Off || AvoidPrimaryConstructors != CheckSeverity.Off || PreferTopLevelEntryPoint != CheckSeverity.Off ||
+        PreferUtf8StringLiteral != CheckSeverity.Off || PreferCollectionCountOverAny != CheckSeverity.Off || PreferXunitSinglePredicate != CheckSeverity.Off || PreferXunitTestCancellationToken != CheckSeverity.Off || AvoidPrimaryConstructors != CheckSeverity.Off || PreferTopLevelEntryPoint != CheckSeverity.Off ||
         PreferDedicatedLock != CheckSeverity.Off || IgnoredInvocationResult != CheckSeverity.Off || PreferCollectionExpression != CheckSeverity.Off || PreferCollectionExpressionForArrayToList != CheckSeverity.Off || PreferCollectionExpressionForEnumerableToArrayReturn != CheckSeverity.Off ||
         PreferAutoProperty != CheckSeverity.Off || PreferConditionalDelegateInvocation != CheckSeverity.Off || NamespaceMatchesFolder != CheckSeverity.Off ||
         UnusedPrivateStaticParameter != CheckSeverity.Off;

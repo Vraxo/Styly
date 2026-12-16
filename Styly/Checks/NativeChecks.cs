@@ -1,6 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace Styly.Checks;
 
@@ -28,6 +29,9 @@ public static class NativeChecks
 
             if (options.PreferXunitSinglePredicate != CheckSeverity.Off && node is InvocationExpressionSyntax single && IsXunitSingleWhereCandidate(single, model))
                 Add(findings, options.PreferXunitSinglePredicate, single.GetFirstToken(), "Consider the xUnit Assert.Single predicate overload instead of filtering with Enumerable.Where.");
+
+            if (options.PreferXunitTestCancellationToken != CheckSeverity.Off && node is InvocationExpressionSyntax cancellationCall && IsXunitCancellationCandidate(cancellationCall, model))
+                Add(findings, options.PreferXunitTestCancellationToken, cancellationCall.GetFirstToken(), "Consider passing the current xUnit test cancellation token to this invocation.");
 
             if (options.AvoidPrimaryConstructors != CheckSeverity.Off && node is TypeDeclarationSyntax type &&
                 type is ClassDeclarationSyntax or StructDeclarationSyntax && type.ParameterList is not null)
@@ -63,6 +67,35 @@ public static class NativeChecks
         }
         return findings.Select(f => f with { Severity = options.Categories.Apply(f.Severity, f.Category) })
             .Where(f => f.Severity != CheckSeverity.Off).ToArray();
+    }
+
+    private static bool IsXunitCancellationCandidate(InvocationExpressionSyntax node, SemanticModel model)
+    {
+        // Limit the check to direct calls in a bound xUnit test method. Calls in
+        // nested lambdas/local functions may execute outside the test lifetime.
+        MethodDeclarationSyntax? test = null;
+        foreach (SyntaxNode ancestor in node.Ancestors())
+        {
+            if (ancestor is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)
+                return false;
+            if (ancestor is MethodDeclarationSyntax method)
+            {
+                test = method;
+                break;
+            }
+        }
+        if (test is null || model.GetDeclaredSymbol(test) is not IMethodSymbol methodSymbol ||
+            !methodSymbol.GetAttributes().Any(attribute => attribute.AttributeClass is { } type &&
+                type.ToDisplayString() is "Xunit.FactAttribute" or "Xunit.TheoryAttribute" &&
+                type.ContainingAssembly.Name.StartsWith("xunit.", StringComparison.OrdinalIgnoreCase)) ||
+            model.GetOperation(node) is not IInvocationOperation operation)
+            return false;
+
+        // Only flag an omitted optional CancellationToken on the bound overload;
+        // do not guess at overloads or overwrite an explicitly supplied token.
+        return operation.Arguments.Any(argument => argument.ArgumentKind == ArgumentKind.DefaultValue &&
+            argument.Parameter is { IsOptional: true } parameter &&
+            parameter.Type.ToDisplayString() == "System.Threading.CancellationToken");
     }
 
     private static bool IsXunitSingleWhereCandidate(InvocationExpressionSyntax node, SemanticModel model)

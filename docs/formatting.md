@@ -452,6 +452,10 @@ allocation, and runtime type. It does not cover other targets or fluent patterns
 `checks.prefer_xunit_single_predicate` is an opt-in advisory check for a bound
 xUnit `Assert.Single` call filtering with LINQ `Where` and a non-indexed lambda.
 It does not rewrite code, replace xUnit analyzers, or cover all xUnit2031 cases.
+`checks.prefer_xunit_test_cancellation_token` separately reports direct calls in
+bound xUnit fact or theory methods when the selected overload has an omitted
+optional `CancellationToken`. It skips explicitly supplied tokens and nested
+functions, does not change source, and does not cover every xUnit1051 case.
 
 `format.modifiers.prefer_readonly_unmodified_private_integer_fields` is a separate,
 opt-in semantic subset of the readonly-field policy: it adds `readonly` to a
