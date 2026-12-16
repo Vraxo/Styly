@@ -24,7 +24,7 @@ internal sealed class ImplicitLambdaParameterRewriter(SemanticModel model) : CSh
                 !SymbolEqualityComparer.IncludeNullability.Equals(model.GetTypeInfo(parameter.Type).Type, invoke.Parameters[i].Type))
                 return base.VisitParenthesizedLambdaExpression(node);
         }
-        var parameters = node.ParameterList.Parameters.Select(p => p.WithType(null).WithIdentifier(p.Identifier.WithoutLeadingTrivia()));
+        var parameters = node.ParameterList.Parameters.Select(p => p.WithType(null).WithIdentifier(p.Identifier.WithLeadingTrivia(default(SyntaxTriviaList))));
         return node.WithParameterList(node.ParameterList.WithParameters(SyntaxFactory.SeparatedList(parameters)))
             .NormalizeWhitespace().WithTriviaFrom(node);
     }

@@ -19,7 +19,7 @@ internal sealed class ExtendedPropertyPatternRewriter : CSharpSyntaxRewriter
 
         // Parse a fresh property pattern so Roslyn constructs its extended member path.
         string text = $"{{ {outer.Identifier.Text}.{inner.Identifier.Text}: {nested.Pattern.WithoutTrivia()} }}";
-        if (SyntaxFactory.ParsePattern(text) is not RecursivePatternSyntax { PropertyPatternClause.Subpatterns.Count: 1 } parsed || parsed.ContainsDiagnostics)
+        if (SyntaxFactory.ParseExpression($"__value is {text}") is not IsPatternExpressionSyntax { Pattern: RecursivePatternSyntax { PropertyPatternClause.Subpatterns.Count: 1 } parsed } || parsed.ContainsDiagnostics)
             return visited;
         return parsed.PropertyPatternClause!.Subpatterns[0].WithTriviaFrom(visited);
     }
