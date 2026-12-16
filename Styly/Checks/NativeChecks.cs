@@ -36,6 +36,9 @@ public static class NativeChecks
             if (options.MissingEnumSwitchCases != CheckSeverity.Off && node is SwitchStatementSyntax switchStatement && HasMissingEnumSwitchCases(switchStatement, model))
                 Add(findings, options.MissingEnumSwitchCases, switchStatement.SwitchKeyword, "Consider explicitly handling the missing enum switch cases.");
 
+            if (options.RequireDefaultEnumSwitchCase != CheckSeverity.Off && node is SwitchStatementSyntax defaultSwitch && HasNoDefaultEnumSwitchCase(defaultSwitch, model))
+                Add(findings, options.RequireDefaultEnumSwitchCase, defaultSwitch.SwitchKeyword, "Consider adding a default case to this enum switch.");
+
             if (options.MissingEnumSwitchExpressionArms != CheckSeverity.Off && node is SwitchExpressionSyntax switchExpression && HasMissingEnumSwitchArms(switchExpression, model))
                 Add(findings, options.MissingEnumSwitchExpressionArms, switchExpression.SwitchKeyword, "Consider explicitly handling the missing enum switch expression arms.");
 
@@ -73,6 +76,15 @@ public static class NativeChecks
         }
         return findings.Select(f => f with { Severity = options.Categories.Apply(f.Severity, f.Category) })
             .Where(f => f.Severity != CheckSeverity.Off).ToArray();
+    }
+
+    private static bool HasNoDefaultEnumSwitchCase(SwitchStatementSyntax node, SemanticModel model)
+    {
+        if (model.GetTypeInfo(node.Expression).Type is not INamedTypeSymbol { TypeKind: TypeKind.Enum } type ||
+            type.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == "System.FlagsAttribute"))
+            return false;
+        var labels = node.Sections.SelectMany(section => section.Labels).ToArray();
+        return labels.All(label => label is CaseSwitchLabelSyntax);
     }
 
     private static bool HasMissingEnumSwitchCases(SwitchStatementSyntax node, SemanticModel model)

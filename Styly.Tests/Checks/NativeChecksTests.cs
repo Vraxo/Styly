@@ -139,6 +139,18 @@ public class NativeChecksTests
     }
 
     [Fact]
+    public async Task EnumSwitchDefaultAdvisoryIsSeparatelyConfigurable()
+    {
+        CheckOptions options = new() { RequireDefaultEnumSwitchCase = CheckSeverity.Warning };
+        const string missing = "enum E { A, B } class C { void M(E e) { switch (e) { case E.A: break; case E.B: break; } } }";
+        Assert.Contains("default case", Assert.Single(await Analyze(missing, options)).Message);
+        Assert.Empty(await Analyze(missing, new CheckOptions()));
+        Assert.Empty(await Analyze("enum E { A, B } class C { void M(E e) { switch (e) { case E.A: break; default: break; } } }", options));
+        Assert.Empty(await Analyze("class C { void M(int e) { switch (e) { case 1: break; } } }", options));
+        Assert.Equal(CheckSeverity.Warning, ConfigurationToml.Deserialize("[checks]\nrequire_default_enum_switch_case = 'warning'").Checks.RequireDefaultEnumSwitchCase);
+    }
+
+    [Fact]
     public async Task XunitCancellationCheckRequiresBoundTestAndOmittedOptionalToken()
     {
         const string prefix = "using System.Threading; using System.Threading.Tasks; using Xunit; class C { static Task Work(CancellationToken token = default) => Task.CompletedTask; ";

@@ -461,7 +461,9 @@ functions, does not change source, and does not cover every xUnit1051 case.
 individually report missing named values in straightforward, non-flags enum
 switches and switch expressions. They handle constant labels/arms and default or
 discard arms, skip guards and other patterns, and never insert cases. They are
-not complete replacements for the SDK switch diagnostics.
+not complete replacements for the SDK switch diagnostics. Separately,
+`checks.require_default_enum_switch_case` reports non-flags enum switch statements
+with only constant labels and no default case, even if all named values are covered.
 
 `format.modifiers.prefer_readonly_unmodified_private_integer_fields` is a separate,
 opt-in semantic subset of the readonly-field policy: it adds `readonly` to a
