@@ -12,6 +12,9 @@ line_endings = 'crlf'
 [format.control_flow]
 braces = 'always'
 
+[format.expression_bodies]
+use_block_methods = true
+
 [format.modifiers]
 prefer_readonly_unmodified_private_integer_fields = true
 
