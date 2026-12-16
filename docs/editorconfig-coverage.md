@@ -91,7 +91,7 @@ The **CI** workflow, when manually dispatched, copies tracked files into a
 temporary directory, restores the copied solution, and compares
 SDK verification with `styly --solution --check` using
 `.github/editorconfig-migration-audit.toml`. It records both logs and a JSON
-summary as an artifact. It checks three explicitly selected C# files and verifies
+summary as an artifact. It checks six explicitly selected C# files and verifies
 that neither initial check modifies them. It then formats the disposable copy with
 Styly and reruns both checks, recording the SDK rule counts and any remaining
 Styly changes. The audit fails if a tool does not complete normally; differences

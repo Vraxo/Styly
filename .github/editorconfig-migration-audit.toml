@@ -4,6 +4,9 @@ include = [
   'Styly/Checks/NativeChecks.cs',
   'Styly/Modifier/PrivateReadonlyFieldRewriter.cs',
   'Styly.Tests/Checks/NativeChecksTests.cs',
+  'Styly/Cli/ProjectFormatCommand.cs',
+  'Styly/Core/CodeFormatter.cs',
+  'Styly.Tests/Cli/ProjectSemanticContextTests.cs',
 ]
 
 [format.whitespace]

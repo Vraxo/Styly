@@ -16,6 +16,9 @@ SAMPLE = (
     'Styly/Checks/NativeChecks.cs',
     'Styly/Modifier/PrivateReadonlyFieldRewriter.cs',
     'Styly.Tests/Checks/NativeChecksTests.cs',
+    'Styly/Cli/ProjectFormatCommand.cs',
+    'Styly/Core/CodeFormatter.cs',
+    'Styly.Tests/Cli/ProjectSemanticContextTests.cs',
 )
 SUMMARY = re.compile(r'Done\. (\d+) files checked, (\d+) would change, (\d+) unchanged, (\d+) failed\.')
 FORMAT_SUMMARY = re.compile(r'Done\. (\d+) files checked, (\d+) changed, (\d+) unchanged, (\d+) failed\.')
@@ -96,9 +99,9 @@ def main():
         if code:
             raise RuntimeError(f'Snapshot restore failed (exit {code}); see restore.log')
         sdk_code, sdk_log = run(['dotnet', 'format', 'Styly.slnx', '--no-restore', '--verify-no-changes',
-                                 '--severity', 'info', '--include', *SAMPLE], snapshot, 240)
+                                 '--severity', 'info', '--include', *SAMPLE], snapshot, 360)
         (output / 'sdk.log').write_text(sdk_log, encoding='utf-8')
-        native_code, native_log = run(['dotnet', str(styly), '--solution', 'Styly.slnx', '--check'], snapshot, 300)
+        native_code, native_log = run(['dotnet', str(styly), '--solution', 'Styly.slnx', '--check'], snapshot, 600)
         (output / 'styly.log').write_text(native_log, encoding='utf-8')
         for name, original in originals.items():
             if (snapshot / name).read_bytes() != original:
@@ -107,13 +110,13 @@ def main():
         native_before = styly_result(native_code, native_log)
         # Only after both checks have been verified read-only, format the
         # disposable copy and repeat both checks against the resulting files.
-        format_code, format_log = run(['dotnet', str(styly), '--solution', 'Styly.slnx'], snapshot, 300)
+        format_code, format_log = run(['dotnet', str(styly), '--solution', 'Styly.slnx'], snapshot, 600)
         (output / 'styly-format.log').write_text(format_log, encoding='utf-8')
         formatted = format_result(format_code, format_log)
         sdk_after_code, sdk_after_log = run(['dotnet', 'format', 'Styly.slnx', '--no-restore', '--verify-no-changes',
-                                             '--severity', 'info', '--include', *SAMPLE], snapshot, 240)
+                                             '--severity', 'info', '--include', *SAMPLE], snapshot, 360)
         (output / 'sdk-after.log').write_text(sdk_after_log, encoding='utf-8')
-        native_after_code, native_after_log = run(['dotnet', str(styly), '--solution', 'Styly.slnx', '--check'], snapshot, 300)
+        native_after_code, native_after_log = run(['dotnet', str(styly), '--solution', 'Styly.slnx', '--check'], snapshot, 600)
         (output / 'styly-after.log').write_text(native_after_log, encoding='utf-8')
         native_after = styly_result(native_after_code, native_after_log)
         first_pass = {name: (snapshot / name).read_bytes() for name in SAMPLE}
@@ -138,7 +141,7 @@ def main():
                 source_line = lines[line_no - 1]
                 start = max(0, column - 41)
                 excerpts.append(f'{match.group(4)} {relative}:{line_no}:{column}: ' + repr(source_line[start:column + 39]))
-        second_code, second_log = run(['dotnet', str(styly), '--solution', 'Styly.slnx'], snapshot, 300)
+        second_code, second_log = run(['dotnet', str(styly), '--solution', 'Styly.slnx'], snapshot, 600)
         (output / 'styly-second-format.log').write_text(second_log, encoding='utf-8')
         second = format_result(second_code, second_log)
         diffs = []
@@ -159,7 +162,7 @@ def main():
         notice('Second pass diff: ', '\n'.join(diff.splitlines()[:100])[:12000])
         notice('SDK after Styly: ', '\n'.join(line for line in sdk_after_log.splitlines()
                                                 if SDK_DIAGNOSTIC.search(line))[:10000])
-        report = {'scope': 'three selected C# files only; not repository-wide parity', 'sample': SAMPLE,
+        report = {'scope': f'{len(SAMPLE)} selected C# files only; not repository-wide parity', 'sample': SAMPLE,
                   'before': {'sdk': sdk_before, 'styly': native_before}, 'styly_format': formatted,
                   'after': {'sdk': sdk_result(sdk_after_code, sdk_after_log), 'styly': native_after},
                   'second_styly_format': second,

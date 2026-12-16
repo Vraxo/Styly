@@ -2,6 +2,7 @@
 import importlib.util
 import tomllib
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name('audit_editorconfig_migration.py')
@@ -16,6 +17,7 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(tuple(profile['include']), audit.SAMPLE)
         self.assertTrue(all((audit.ROOT / name).is_file() for name in audit.SAMPLE))
 
+    @patch.object(audit, "SAMPLE", ("a", "b", "c"))
     def test_native_check_distinguishes_findings_from_failed_runs(self):
         result = audit.styly_result(1, 'Done. 3 files checked, 2 would change, 1 unchanged, 0 failed.\n1 native check finding(s).')
         self.assertEqual(result['formatting_changes'], 2)
@@ -27,6 +29,7 @@ class AuditTests(unittest.TestCase):
             with self.subTest(code=code, output=output), self.assertRaises(RuntimeError):
                 audit.styly_result(code, output)
 
+    @patch.object(audit, "SAMPLE", ("a", "b", "c"))
     def test_format_requires_a_complete_successful_batch(self):
         self.assertEqual(audit.format_result(0, 'Done. 3 files checked, 2 changed, 1 unchanged, 0 failed.')['files_changed'], 2)
         for code, output in [(1, 'Done. 3 files checked, 2 changed, 1 unchanged, 0 failed.'),
