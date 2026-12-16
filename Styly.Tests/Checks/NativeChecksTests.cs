@@ -10,7 +10,7 @@ public class NativeChecksTests
     [Fact]
     public async Task ReportsEnabledChecksWithSeverityAndSkipsDisabledChecks()
     {
-        const string source = "using System; class C(int x) { private readonly object gate = new(); private int field; public int P { get { return field; } set { field = value; } } private static void M(int unused, int used) { Console.WriteLine(used); } void N(Action a) { lock (gate) { } if (a is not null) a(); int[] values = new int[] { 1, 2 }; Console.ReadLine(); } }";
+        const string source = "using System; class C(int x) { private readonly object gate = new(); private int _field; public int P { get { return _field; } set { _field = value; } } private static void M(int unused, int used) { Console.WriteLine(used); } void N(Action a) { lock (gate) { } if (a is not null) a(); int[] values = new int[] { 1, 2 }; Console.ReadLine(); } }";
         CheckOptions options = new()
         {
             AvoidPrimaryConstructors = CheckSeverity.Warning,
@@ -35,7 +35,7 @@ public class NativeChecksTests
     [Fact]
     public async Task DoesNotReportEscapingFieldsVoidCallsOrUsedParameters()
     {
-        const string source = "using System; class C { private readonly object gate = new(); private int field; public int P { get { return field; } set { field = value; } } void N() { lock (gate) {} Console.WriteLine(gate); Console.WriteLine(field); Console.WriteLine(1); object x = new int[] { 1 }; } private static void M(int used) => Console.WriteLine(used); }";
+        const string source = "using System; class C { private readonly object gate = new(); private int _field; public int P { get { return _field; } set { _field = value; } } void N() { lock (gate) {} Console.WriteLine(gate); Console.WriteLine(_field); Console.WriteLine(1); object x = new int[] { 1 }; } private static void M(int used) => Console.WriteLine(used); }";
         CheckOptions options = new() { PreferDedicatedLock = CheckSeverity.Warning, IgnoredInvocationResult = CheckSeverity.Warning, PreferCollectionExpression = CheckSeverity.Warning, PreferAutoProperty = CheckSeverity.Warning, UnusedPrivateStaticParameter = CheckSeverity.Warning };
         Assert.Empty(await Analyze(source, options));
     }

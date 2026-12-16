@@ -144,7 +144,9 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             .Where(path => !string.IsNullOrEmpty(path) && File.Exists(path))
             .Select(path => MetadataReference.CreateFromFile(path));
 
-        _ = workspace.AddProject("StylyContext", LanguageNames.CSharp).WithMetadataReferences(references);
+        Project project = workspace.AddProject("StylyContext", LanguageNames.CSharp).WithMetadataReferences(references);
+        if (!workspace.TryApplyChanges(project.Solution))
+            throw new InvalidOperationException("Could not configure semantic workspace references.");
 
         return workspace;
     }
