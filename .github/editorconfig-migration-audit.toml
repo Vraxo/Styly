@@ -11,6 +11,7 @@ include = [
 
 [format.whitespace]
 line_endings = 'crlf'
+compact_collection_expression_spacing = true
 
 [format.control_flow]
 braces = 'always'

@@ -329,6 +329,8 @@ public static class CodeFormatter
         root = new TrailingTriviaTrimmer().Visit(root);
         root = new TokenSpacingCleanupRewriter().Visit(root);
         root = new PatternSpacingRewriter().Visit(root);
+        if (options.Whitespace.CompactCollectionExpressionSpacing)
+            root = new CollectionSpacingRewriter().Visit(root);
         if (options.Spacing.IndentLabelsOneLevelLess)
             root = new LabelIndentRewriter().Visit(root);
         return options.Whitespace.LineEndings switch

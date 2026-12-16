@@ -435,6 +435,11 @@ files. This is a C# formatting subset, not full EditorConfig indentation support
 Operator placement applies only to multiline logical `&&`, `||`, `and`, and
 `or` chains without comments or directives; other operators are unchanged.
 
+`[format.whitespace] compact_collection_expression_spacing = true` removes
+single-line spaces just inside collection-expression brackets and inserts one
+space after spread `..` operators. It defaults to false. Gaps containing
+comments or line breaks are not changed; other bracketed constructs are unaffected.
+
 `checks.prefer_collection_expression_for_array_to_list` reports a narrow C# 12+
 case of IDE0305: an explicitly typed `List<int>` initialized directly from an
 `int[]` creation followed by LINQ `ToList()`. It does not rewrite code, cover
