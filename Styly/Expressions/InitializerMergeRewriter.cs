@@ -48,14 +48,14 @@ internal sealed class InitializerMergeRewriter(SemanticModel model, ExpressionOp
         }
         else if (options.PreferListIntegerCollectionInitializer && type.MetadataName == "List`1" && type.ContainingNamespace.ToDisplayString() == "System.Collections.Generic" &&
             type.TypeArguments.Length == 1 && type.TypeArguments[0].SpecialType == SpecialType.System_Int32 &&
-            expressionStatement.Expression is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax receiver, Name.Identifier.ValueText: "Add" }, ArgumentList.Arguments.Count: 1 } invocation &&
-            invocation.ArgumentList.Arguments[0] is { RefKindKeyword.RawKind: 0, NameColon: null, Expression: LiteralExpressionSyntax value } &&
-            SymbolEqualityComparer.Default.Equals(local, model.GetSymbolInfo(receiver).Symbol) && model.GetConstantValue(value) is { HasValue: true, Value: int } &&
+            expressionStatement.Expression is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax listReceiver, Name.Identifier.ValueText: "Add" }, ArgumentList.Arguments.Count: 1 } invocation &&
+            invocation.ArgumentList.Arguments[0] is { RefKindKeyword.RawKind: 0, NameColon: null, Expression: LiteralExpressionSyntax listValue } &&
+            SymbolEqualityComparer.Default.Equals(local, model.GetSymbolInfo(listReceiver).Symbol) && model.GetConstantValue(listValue) is { HasValue: true, Value: int } &&
             model.GetSymbolInfo(invocation).Symbol is IMethodSymbol { Name: "Add", IsStatic: false, Parameters.Length: 1, ReturnsVoid: true } method &&
             SymbolEqualityComparer.Default.Equals(method.ContainingType, type) && method.Parameters[0].Type.SpecialType == SpecialType.System_Int32)
         {
             kind = SyntaxKind.CollectionInitializerExpression;
-            item = value.WithoutTrivia();
+            item = listValue.WithoutTrivia();
         }
         if (item is null) return false;
         var initialized = creation.WithInitializer(SyntaxFactory.InitializerExpression(kind, SyntaxFactory.SingletonSeparatedList(item)));
