@@ -5,6 +5,7 @@ using Styly.CallChain;
 using Styly.Collections;
 using Styly.ControlFlow;
 using Styly.Expressions;
+using Styly.ExpressionBodies;
 using Styly.Initializer;
 using Styly.JsInterop;
 using Styly.LogicalExpression;
@@ -37,10 +38,15 @@ public static class CodeFormatter
             throw new InvalidOperationException($"Syntax error at {firstError.Location.GetLineSpan().StartLinePosition}: {firstError.GetMessage()}");
         }
 
+        if (formatOptions.Expressions.PreferInferredTupleNames || formatOptions.Expressions.PreferInferredAnonymousTypeMemberNames)
+        {
+            root = new InferredNameRewriter(formatOptions.Expressions).Visit(root)!;
+        }
         if (formatOptions.ControlFlow.Braces == BraceStyle.Always)
         {
             root = new ControlFlowBraceRewriter().Visit(root)!;
         }
+        root = new DeclarationBodyRewriter(formatOptions.ExpressionBodies).Visit(root)!;
         root = ApplyBasicCleaning(root);
         document = document.WithSyntaxRoot(root);
         document = await ApplySemanticRewritersAsync(document, formatOptions);
@@ -102,6 +108,18 @@ public static class CodeFormatter
             document = document.WithSyntaxRoot(new CollectionExpressionRewriter(model).Visit(root));
         }
 
+        if (options.ExpressionBodies.PreferSimplePropertyAccessors)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new SimplePropertyAccessorRewriter(model).Visit(root)!);
+        }
+
+        if (options.ExpressionBodies.UseExpressionLambdas)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new LambdaBodyRewriter(model).Visit(root)!);
+        }
+
         if (options.Expressions.PreferSimpleDefaultExpression)
         {
             (SemanticModel model, SyntaxNode root) = await GetContext(document);
@@ -131,6 +149,18 @@ public static class CodeFormatter
         {
             (SemanticModel model, SyntaxNode root) = await GetContext(document);
             document = document.WithSyntaxRoot(new PredefinedTypeRewriter(model, options.PredefinedTypes).Visit(root)!);
+        }
+
+        if (options.Expressions.PreferTargetTypedNew)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new TargetTypedNewRewriter(model).Visit(root)!);
+        }
+
+        if (options.Expressions.PreferCompoundAssignment)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new CompoundAssignmentRewriter(model).Visit(root)!);
         }
 
         if (options.Modifiers.MakeStaticWhenPossible)

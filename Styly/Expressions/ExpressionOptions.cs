@@ -7,4 +7,8 @@ public sealed class ExpressionOptions
     public bool PreferNullPatternOverReferenceEquals { get; set; }
     public bool PreferSimplifiedBooleanExpressions { get; set; }
     public bool PreferNotPattern { get; set; }
+    public bool PreferTargetTypedNew { get; set; }
+    public bool PreferCompoundAssignment { get; set; }
+    public bool PreferInferredTupleNames { get; set; }
+    public bool PreferInferredAnonymousTypeMemberNames { get; set; }
 }

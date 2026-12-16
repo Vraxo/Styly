@@ -1,0 +1,83 @@
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Styly.Cli;
+using Styly.Core;
+
+namespace Styly.Tests.ExpressionBodies;
+
+public class ExpressionBodyTests
+{
+    [Fact]
+    public void ConvertsSupportedDeclarationsAndIsIdempotent()
+    {
+        const string source = "class C { int x; C() => x = 1; int M() => x; static C operator +(C a, C b) => a; int P { get { return x; } } int this[int i] { get { return i; } } int Q { get { return x; } set { x = value; } } void F() { int L() => 1; } }";
+        FormatOptions o = new();
+        o.ExpressionBodies.UseBlockMethods = true;
+        o.ExpressionBodies.UseBlockConstructors = true;
+        o.ExpressionBodies.UseBlockOperators = true;
+        o.ExpressionBodies.UseBlockLocalFunctions = true;
+        o.ExpressionBodies.UseExpressionProperties = true;
+        o.ExpressionBodies.UseExpressionIndexers = true;
+        o.ExpressionBodies.UseExpressionAccessors = true;
+        string result = CodeFormatter.Reformat(source, o);
+        var root = CSharpSyntaxTree.ParseText(result).GetRoot();
+        Assert.NotNull(root.DescendantNodes().OfType<ConstructorDeclarationSyntax>().Single().Body);
+        Assert.NotNull(root.DescendantNodes().OfType<MethodDeclarationSyntax>().First().Body);
+        Assert.NotNull(root.DescendantNodes().OfType<OperatorDeclarationSyntax>().Single().Body);
+        Assert.NotNull(root.DescendantNodes().OfType<LocalFunctionStatementSyntax>().Single().Body);
+        Assert.NotNull(root.DescendantNodes().OfType<PropertyDeclarationSyntax>().First().ExpressionBody);
+        Assert.NotNull(root.DescendantNodes().OfType<IndexerDeclarationSyntax>().Single().ExpressionBody);
+        Assert.Equal(2, root.DescendantNodes().OfType<AccessorDeclarationSyntax>().Count(a => a.ExpressionBody is not null));
+        Assert.Equal(result, CodeFormatter.Reformat(result, o));
+    }
+
+    [Fact]
+    public void SkipsCommentsAsyncVoidAndRefCases()
+    {
+        const string source = "class C { int x; void M() => F(); void F() {} int P { get { return /*keep*/ x; } } ref int R => ref x; }";
+        FormatOptions o = new();
+        o.ExpressionBodies.UseBlockMethods = true;
+        o.ExpressionBodies.UseExpressionProperties = true;
+        string result = CodeFormatter.Reformat(source, o);
+        var root = CSharpSyntaxTree.ParseText(result).GetRoot();
+        Assert.NotNull(root.DescendantNodes().OfType<MethodDeclarationSyntax>().First().ExpressionBody);
+        Assert.NotNull(root.DescendantNodes().OfType<PropertyDeclarationSyntax>().First().AccessorList);
+        Assert.Contains("/*keep*/", result);
+    }
+
+    [Fact]
+    public void LambdaConversionRequiresExplicitDelegateTargetAndSkipsExpressionTrees()
+    {
+        const string source = "using System; using System.Linq.Expressions; class C { Func<int,int> f = x => { return x + 1; }; Expression<Func<int,int>> e = x => { return x + 1; }; }";
+        FormatOptions o = new();
+        o.ExpressionBodies.UseExpressionLambdas = true;
+        string result = CodeFormatter.Reformat(source, o);
+        var lambdas = CSharpSyntaxTree.ParseText(result).GetRoot().DescendantNodes().OfType<SimpleLambdaExpressionSyntax>().ToArray();
+        Assert.NotNull(lambdas[0].ExpressionBody);
+        Assert.NotNull(lambdas[1].Block);
+        Assert.Equal(result, CodeFormatter.Reformat(result, o));
+    }
+
+    [Fact]
+    public void SimplifiesOnlyImplicitBackingFieldGetters()
+    {
+        const string source = "class C { int value; int P { get { return field; } set { field = value + 1; } } int Q { get { return value; } set { this.value = value; } } }";
+        FormatOptions o = new();
+        o.ExpressionBodies.PreferSimplePropertyAccessors = true;
+        string result = CodeFormatter.Reformat(source, o);
+        var properties = CSharpSyntaxTree.ParseText(result).GetRoot().DescendantNodes().OfType<PropertyDeclarationSyntax>().ToArray();
+        Assert.Null(properties[0].AccessorList!.Accessors[0].Body);
+        Assert.NotNull(properties[1].AccessorList!.Accessors[0].Body);
+        Assert.Equal(result, CodeFormatter.Reformat(result, o));
+    }
+
+    [Fact]
+    public void OptionsAreOptInAndReadFromToml()
+    {
+        var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
+        Assert.False(defaults.Format.ExpressionBodies.UseBlockMethods);
+        var config = ConfigurationToml.Deserialize("[format.expression_bodies]\nuse_block_methods = true\nprefer_simple_property_accessors = true");
+        Assert.True(config.Format.ExpressionBodies.UseBlockMethods);
+        Assert.True(config.Format.ExpressionBodies.PreferSimplePropertyAccessors);
+    }
+}

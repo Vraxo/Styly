@@ -60,6 +60,10 @@ prefer_simple_default_expression = true # default: false
 prefer_null_pattern_over_reference_equals = true # default: false
 prefer_simplified_boolean_expressions = true # default: false
 prefer_not_pattern = true # default: false
+prefer_target_typed_new = true # default: false
+prefer_compound_assignment = true # default: false
+prefer_inferred_tuple_names = true # default: false
+prefer_inferred_anonymous_type_member_names = true # default: false
 
 [format.whitespace]
 line_endings = "crlf" # "formatter_default" (default), "lf", or "crlf"
@@ -137,3 +141,47 @@ Styly's simple PascalCase check requires an uppercase first character and no
 underscores; it is not identical to Roslyn's naming rules. It doesn't evaluate
 EditorConfig accessibilities, required modifiers, symbol kinds outside this list,
 project-level symbol identity or automatic naming fixes. All checks are opt-in.
+
+The inferred-name rules remove a redundant explicit name only when the value is
+the same simple identifier. Tuple names with collisions, reserved names, comments
+or directives are skipped; tuples with unaccounted-for inferred sibling names
+are left alone. Tuple name inference requires C# 7.1 or newer. These
+opt-in rules are intentionally narrower than the SDK analyzers.
+
+The opt-in `prefer_target_typed_new` rule converts an explicit construction
+only in a variable declaration with an exactly matching, resolved declared type
+and constructor. It skips `var`, conversions, comments and unsupported cases.
+Target-typed `new` requires C# 9 or newer; the loose-file formatter cannot infer
+the project's language version.
+
+The opt-in compound-assignment rule handles a narrow subset such as
+`int x; x = x + y` when both operands resolve to the same integral type and
+`x` is a local or parameter. Fields, properties, overloaded operators, comments,
+unresolved types and other cases are skipped.
+
+## Declaration and lambda bodies
+
+```toml
+[format.expression_bodies]
+use_block_methods = true
+use_block_constructors = true
+use_block_operators = true
+use_block_local_functions = true
+use_expression_properties = true
+use_expression_indexers = true
+use_expression_accessors = true
+use_expression_lambdas = true
+prefer_simple_property_accessors = true
+```
+
+All default to false. These options implement conservative subsets of the
+corresponding EditorConfig styles, not full parity. Block conversion handles
+value-returning, non-async methods and local functions, operators, and
+constructors. Expression properties and indexers require a single getter
+return; expression accessors cover simple property/indexer getters and setters.
+Lambda conversion requires an explicitly declared delegate variable and a
+single return; expression trees are excluded. Simple property accessor
+conversion requires semantic binding to the property's own implicit backing
+field and a setter or init accessor. Comments, directives, ref returns and
+other unsupported cases are skipped. These settings are independent of the
+SDK-backed EditorConfig command and do not import `.editorconfig` automatically.

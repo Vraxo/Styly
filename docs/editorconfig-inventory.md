@@ -20,15 +20,15 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.cs]` | `csharp_style_prefer_method_group_conversion` | `true:silent` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_style_prefer_top_level_statements` | `true:silent` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_prefer_system_threading_lock` | `true:suggestion` | Not verified / no direct setting |
-| `[*.cs]` | `csharp_style_expression_bodied_methods` | `false:silent` | Not verified / no direct setting |
-| `[*.cs]` | `csharp_style_expression_bodied_constructors` | `false:silent` | Not verified / no direct setting |
-| `[*.cs]` | `csharp_style_expression_bodied_operators` | `false:silent` | Not verified / no direct setting |
-| `[*.cs]` | `csharp_style_expression_bodied_properties` | `true:silent` | Not verified / no direct setting |
-| `[*.cs]` | `csharp_style_expression_bodied_indexers` | `true:silent` | Not verified / no direct setting |
-| `[*.cs]` | `csharp_style_expression_bodied_accessors` | `true:silent` | Not verified / no direct setting |
-| `[*.cs]` | `csharp_style_expression_bodied_lambdas` | `true:silent` | Not verified / no direct setting |
-| `[*.cs]` | `csharp_style_expression_bodied_local_functions` | `false:silent` | Not verified / no direct setting |
-| `[*.cs]` | `csharp_style_prefer_simple_property_accessors` | `true:suggestion` | Not verified / no direct setting |
+| `[*.cs]` | `csharp_style_expression_bodied_methods` | `false:silent` | Native `format.expression_bodies.use_block_methods` (partial; opt-in) |
+| `[*.cs]` | `csharp_style_expression_bodied_constructors` | `false:silent` | Native `format.expression_bodies.use_block_constructors` (partial; opt-in) |
+| `[*.cs]` | `csharp_style_expression_bodied_operators` | `false:silent` | Native `format.expression_bodies.use_block_operators` (partial; opt-in) |
+| `[*.cs]` | `csharp_style_expression_bodied_properties` | `true:silent` | Native `format.expression_bodies.use_expression_properties` (partial; opt-in) |
+| `[*.cs]` | `csharp_style_expression_bodied_indexers` | `true:silent` | Native `format.expression_bodies.use_expression_indexers` (partial; opt-in) |
+| `[*.cs]` | `csharp_style_expression_bodied_accessors` | `true:silent` | Native `format.expression_bodies.use_expression_accessors` (partial; opt-in) |
+| `[*.cs]` | `csharp_style_expression_bodied_lambdas` | `true:silent` | Native `format.expression_bodies.use_expression_lambdas` (partial; opt-in) |
+| `[*.cs]` | `csharp_style_expression_bodied_local_functions` | `false:silent` | Native `format.expression_bodies.use_block_local_functions` (partial; opt-in) |
+| `[*.cs]` | `csharp_style_prefer_simple_property_accessors` | `true:suggestion` | Native `format.expression_bodies.prefer_simple_property_accessors` (partial; semantic binding required) |
 | `[*.cs]` | `csharp_style_inlined_variable_declaration` | `true:suggestion` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_style_deconstructed_variable_declaration` | `true:suggestion` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_style_var_for_built_in_types` | `false:none` | Variable type rewriting (partial, opt-in) |
@@ -48,7 +48,7 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.cs]` | `csharp_style_prefer_local_over_anonymous_function` | `true:suggestion` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_style_prefer_index_operator` | `true:suggestion` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_style_prefer_range_operator` | `true:suggestion` | Not verified / no direct setting |
-| `[*.cs]` | `csharp_style_implicit_object_creation_when_type_is_apparent` | `true:suggestion` | Not verified / no direct setting |
+| `[*.cs]` | `csharp_style_implicit_object_creation_when_type_is_apparent` | `true:suggestion` | Native `format.expressions.prefer_target_typed_new` (partial; opt-in) |
 | `[*.cs]` | `csharp_style_prefer_implicitly_typed_lambda_expression` | `true:suggestion` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_style_prefer_tuple_swap` | `true:suggestion` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_style_prefer_unbound_generic_type_in_nameof` | `true:suggestion` | Not verified / no direct setting |
@@ -111,9 +111,9 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.{cs,vb}]` | `dotnet_style_prefer_conditional_expression_over_assignment` | `false:silent` | Not verified / no direct setting |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_conditional_expression_over_return` | `false:silent` | Not verified / no direct setting |
 | `[*.{cs,vb}]` | `dotnet_style_explicit_tuple_names` | `true:suggestion` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_style_prefer_inferred_tuple_names` | `true:suggestion` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_style_prefer_inferred_anonymous_type_member_names` | `true:suggestion` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_style_prefer_compound_assignment` | `true:suggestion` | Not verified / no direct setting |
+| `[*.{cs,vb}]` | `dotnet_style_prefer_inferred_tuple_names` | `true:suggestion` | Native `format.expressions.prefer_inferred_tuple_names` (partial; opt-in) |
+| `[*.{cs,vb}]` | `dotnet_style_prefer_inferred_anonymous_type_member_names` | `true:suggestion` | Native `format.expressions.prefer_inferred_anonymous_type_member_names` (partial; opt-in) |
+| `[*.{cs,vb}]` | `dotnet_style_prefer_compound_assignment` | `true:suggestion` | Native `format.expressions.prefer_compound_assignment` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_simplified_interpolation` | `true:suggestion` | Not verified / no direct setting |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_collection_expression` | `when_types_loosely_match:suggestion` | Collection expressions (partial, opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_namespace_match_folder` | `true:suggestion` | Not verified / no direct setting |
