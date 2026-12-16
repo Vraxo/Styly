@@ -1,0 +1,95 @@
+"""Read-only, small-sample migration audit; not a parity or replacement test."""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PROFILE = ROOT / '.github/editorconfig-migration-audit.toml'
+SAMPLE = (
+    'Styly/Checks/NativeChecks.cs',
+    'Styly/Modifier/PrivateReadonlyFieldRewriter.cs',
+    'Styly.Tests/Checks/NativeChecksTests.cs',
+)
+SUMMARY = re.compile(r'Done\. (\d+) files checked, (\d+) would change, (\d+) unchanged, (\d+) failed\.')
+SDK_DIAGNOSTIC = re.compile(r'\b(?:error|warning)\s+(?:WHITESPACE|[A-Z]+\d+)\s*:', re.I)
+
+
+def styly_result(code, output):
+    match = SUMMARY.search(output)
+    if not match:
+        raise RuntimeError('Styly did not produce a parseable check summary')
+    checked, changed, unchanged, failed = map(int, match.groups())
+    if checked != len(SAMPLE) or failed or checked != changed + unchanged or code not in (0, 1):
+        raise RuntimeError(f'Styly audit incomplete: {match.group(0)} (exit {code})')
+    if code == 0 and changed:
+        raise RuntimeError('Styly returned success despite formatting changes')
+    return {'exit_code': code, 'files_checked': checked, 'formatting_changes': changed,
+            'unchanged': unchanged, 'failed': failed}
+
+
+def sdk_result(code, output):
+    findings = len(SDK_DIAGNOSTIC.findall(output))
+    if code not in (0, 2) or (code != 0 and findings == 0) or (code == 0 and findings):
+        raise RuntimeError(f'SDK format did not complete normally (exit {code}, diagnostic lines {findings})')
+    return {'exit_code': code, 'diagnostic_lines': findings}
+
+
+def run(args, cwd, timeout):
+    env = dict(os.environ, MSBUILDDISABLENODEREUSE='1', DOTNET_CLI_USE_MSBUILD_SERVER='0', DOTNET_NOLOGO='1')
+    result = subprocess.run(args, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, errors='replace', timeout=timeout, check=False)
+    return result.returncode, result.stdout
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', required=True, help='Directory for audit logs and JSON summary')
+    parser.add_argument('--styly', required=True, help='Built Styly.dll from this checkout')
+    args = parser.parse_args()
+    output = Path(args.output).resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    styly = Path(args.styly).resolve(strict=True)
+    # Only tracked files are copied. Neither formatter operates in the checkout.
+    tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).split(b'\0')
+    with tempfile.TemporaryDirectory(prefix='styly-migration-audit-') as temporary:
+        snapshot = Path(temporary)
+        for entry in filter(None, tracked):
+            relative = Path(os.fsdecode(entry))
+            source = ROOT / relative
+            if source.is_symlink() or not source.is_file():
+                raise RuntimeError(f'Unsupported tracked file in snapshot: {relative}')
+            target = snapshot / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+        shutil.copyfile(PROFILE, snapshot / '.styly.toml')
+        for relative in SAMPLE:
+            if not (snapshot / relative).is_file():
+                raise RuntimeError(f'Missing sample file: {relative}')
+        originals = {name: (snapshot / name).read_bytes() for name in SAMPLE}
+        code, restore_log = run(['dotnet', 'restore', 'Styly.slnx'], snapshot, 180)
+        (output / 'restore.log').write_text(restore_log, encoding='utf-8')
+        if code:
+            raise RuntimeError(f'Snapshot restore failed (exit {code}); see restore.log')
+        sdk_code, sdk_log = run(['dotnet', 'format', 'Styly.slnx', '--no-restore', '--verify-no-changes',
+                                 '--severity', 'info', '--include', *SAMPLE], snapshot, 240)
+        (output / 'sdk.log').write_text(sdk_log, encoding='utf-8')
+        native_code, native_log = run(['dotnet', str(styly), '--solution', 'Styly.slnx', '--check'], snapshot, 300)
+        (output / 'styly.log').write_text(native_log, encoding='utf-8')
+        for name, original in originals.items():
+            if (snapshot / name).read_bytes() != original:
+                raise RuntimeError(f'Check unexpectedly modified {name}')
+        report = {'scope': 'three selected C# files only; not repository-wide parity', 'sample': SAMPLE,
+                  'sdk': sdk_result(sdk_code, sdk_log), 'styly': styly_result(native_code, native_log),
+                  'note': 'SDK diagnostic lines and Styly changed files/findings are not comparable counts.'}
+        text = json.dumps(report, indent=2) + '\n'
+        (output / 'report.json').write_text(text, encoding='utf-8')
+        print(text)
+
+
+if __name__ == '__main__':
+    main()

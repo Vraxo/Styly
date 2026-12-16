@@ -79,3 +79,17 @@ reports only a narrow subset of that rule and does not fix code. These fixtures
 are not evidence of parity for other collection cases or other policies.
 See the SDK rule descriptions for [IDE0300](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/style-rules/ide0300)
 and [IDE0305](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/style-rules/ide0305).
+
+
+### Repository sample audit
+
+The **CI** workflow, when manually dispatched, copies tracked files into a
+temporary directory, restores the copied solution, and compares
+SDK verification with `styly --solution --check` using
+`.github/editorconfig-migration-audit.toml`. It records both logs and a JSON
+summary as an artifact. It checks three explicitly selected C# files and verifies
+that neither check modifies them. The audit fails if either tool does not complete
+normally; differences between the tools do not fail the workflow. SDK diagnostic
+line counts and Styly's changed-file counts measure different things and must not
+be compared as a parity percentage. The profile is deliberately incomplete, is
+not a repository `.styly.toml`, and does not justify removing `.editorconfig`.

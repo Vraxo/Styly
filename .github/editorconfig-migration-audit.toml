@@ -1,0 +1,21 @@
+# Diagnostic audit profile ONLY. This is not a replacement for .editorconfig.
+# A small, fixed selection keeps the solution-wide compiler guard tractable.
+include = [
+  'Styly/Checks/NativeChecks.cs',
+  'Styly/Modifier/PrivateReadonlyFieldRewriter.cs',
+  'Styly.Tests/Checks/NativeChecksTests.cs',
+]
+
+[format.whitespace]
+line_endings = 'crlf'
+
+[format.control_flow]
+braces = 'always'
+
+[format.modifiers]
+prefer_readonly_unmodified_private_integer_fields = true
+
+[checks]
+formatting = 'warning'
+prefer_collection_expression = 'warning'
+prefer_collection_expression_for_array_to_list = 'warning'
