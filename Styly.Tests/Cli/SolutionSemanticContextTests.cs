@@ -32,7 +32,7 @@ public class SolutionSemanticContextTests
             await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['src/**/*.cs']\nexclude = ['**/obj/**', '**/bin/**']\n");
             await File.WriteAllTextAsync(solution, "<Solution><Project Path=\"src/lib/lib.csproj\" /><Project Path=\"src/app/app.csproj\" /></Solution>");
             var restore = await Run(directory, "restore", solution);
-            Assert.True(restore.Code == 0, restore.Output);
+            Assert.True(restore.Code == 0, "error: " + restore.Output.Replace("\n", "\nerror: "));
 
             var check = await Run(directory, styly, "--solution", solution, "--check");
             Assert.NotEqual(0, check.Code);
@@ -40,11 +40,11 @@ public class SolutionSemanticContextTests
             Assert.Equal(libSource, await File.ReadAllTextAsync(libFile));
             Assert.Equal(appSource, await File.ReadAllTextAsync(appFile));
             var format = await Run(directory, styly, "--solution", solution);
-            Assert.True(format.Code == 0, format.Output);
+            Assert.True(format.Code == 0, "error: " + format.Output.Replace("\n", "\nerror: "));
             Assert.NotEqual(libSource, await File.ReadAllTextAsync(libFile));
             Assert.NotEqual(appSource, await File.ReadAllTextAsync(appFile));
             var clean = await Run(directory, styly, "--solution", solution, "--check");
-            Assert.True(clean.Code == 0, clean.Output);
+            Assert.True(clean.Code == 0, "error: " + clean.Output.Replace("\n", "\nerror: "));
 
             string libBefore = await File.ReadAllTextAsync(libFile);
             string appBefore = await File.ReadAllTextAsync(appFile);
@@ -66,7 +66,7 @@ public class SolutionSemanticContextTests
             Assert.Equal(appBefore, await File.ReadAllTextAsync(appFile));
             File.Delete(outside);
 
-            await File.WriteAllTextAsync(libProject, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFrameworks>net11.0;net10.0</TargetFrameworks></PropertyGroup></Project>");
+            await File.WriteAllTextAsync(libProject, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFrameworks>net11.0;net11.0</TargetFrameworks></PropertyGroup></Project>");
             var multiTarget = await Run(directory, styly, "--solution", solution);
             Assert.NotEqual(0, multiTarget.Code);
             Assert.Equal(libBefore, await File.ReadAllTextAsync(libFile));
@@ -85,7 +85,16 @@ public class SolutionSemanticContextTests
         using Process process = Process.Start(info)!;
         Task<string> stdout = process.StandardOutput.ReadToEndAsync();
         Task<string> stderr = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
+        try
+        {
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(45));
+        }
+        catch (TimeoutException)
+        {
+            process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync();
+            throw new InvalidOperationException($"error: timed out running dotnet {string.Join(" ", arguments)}\nerror: {await stdout}\nerror: {await stderr}");
+        }
         return (process.ExitCode, await stdout + await stderr);
     }
 }
