@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 import json
+import difflib
 import os
 import re
 import shutil
@@ -114,10 +115,29 @@ def main():
         (output / 'sdk-after.log').write_text(sdk_after_log, encoding='utf-8')
         native_after_code, native_after_log = run(['dotnet', str(styly), '--solution', 'Styly.slnx', '--check'], snapshot, 300)
         (output / 'styly-after.log').write_text(native_after_log, encoding='utf-8')
+        native_after = styly_result(native_after_code, native_after_log)
+        first_pass = {name: (snapshot / name).read_bytes() for name in SAMPLE}
+        second_code, second_log = run(['dotnet', str(styly), '--solution', 'Styly.slnx'], snapshot, 300)
+        (output / 'styly-second-format.log').write_text(second_log, encoding='utf-8')
+        second = format_result(second_code, second_log)
+        diffs = []
+        for name, before in first_pass.items():
+            after = (snapshot / name).read_bytes()
+            if before != after:
+                diffs.extend(difflib.unified_diff(before.decode('utf-8-sig').splitlines(keepends=True),
+                                                  after.decode('utf-8-sig').splitlines(keepends=True),
+                                                  fromfile=name + ' (first pass)', tofile=name + ' (second pass)'))
+        diff = ''.join(diffs)
+        (output / 'styly-second-pass.diff').write_text(diff, encoding='utf-8')
+        # These annotations are deliberately bounded; the complete logs and diff are artifacts.
+        for line in (line for line in sdk_after_log.splitlines() if SDK_DIAGNOSTIC.search(line)):
+            print('::notice::SDK after Styly: ' + line.replace('%', '%25')[:900])
+        for line in diff.splitlines()[:80]:
+            print('::notice::Second pass diff: ' + line.replace('%', '%25')[:900])
         report = {'scope': 'three selected C# files only; not repository-wide parity', 'sample': SAMPLE,
                   'before': {'sdk': sdk_before, 'styly': native_before}, 'styly_format': formatted,
-                  'after': {'sdk': sdk_result(sdk_after_code, sdk_after_log),
-                            'styly': styly_result(native_after_code, native_after_log)},
+                  'after': {'sdk': sdk_result(sdk_after_code, sdk_after_log), 'styly': native_after},
+                  'second_styly_format': second,
                   'note': 'SDK diagnostic lines and Styly changed files/findings are not comparable counts.'}
         text = json.dumps(report, indent=2) + '\n'
         (output / 'report.json').write_text(text, encoding='utf-8')
