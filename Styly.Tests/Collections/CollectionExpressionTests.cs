@@ -17,6 +17,14 @@ public class CollectionExpressionTests
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
         Assert.Equal(2, root.DescendantNodes().OfType<CollectionExpressionSyntax>().Count());
         Assert.Equal(3, root.DescendantNodes().OfType<ArrayCreationExpressionSyntax>().Count());
+
+    }
+
+    [Fact]
+    public void ConvertedArraysAreIdempotent()
+    {
+        FormatOptions options = new() { Collections = new() { PreferExpression = true } };
+        string result = CodeFormatter.Reformat("class C { int[] a = new int[] { 1, 2 }; }", options);
         Assert.Equal(result, CodeFormatter.Reformat(result, options));
     }
 
