@@ -88,14 +88,15 @@ public static class NativeChecks
     private static bool IsDeconstructCandidate(VariableDeclaratorSyntax variable, SemanticModel model)
     {
         if (variable.Parent is not VariableDeclarationSyntax { Variables.Count: 1, Parent: LocalDeclarationStatementSyntax } ||
-            variable.Initializer?.Value is not TupleExpressionSyntax { Arguments.Count: 2 } ||
+            variable.Initializer?.Value is not (TupleExpressionSyntax { Arguments.Count: 2 } or AwaitExpressionSyntax { Expression: InvocationExpressionSyntax }) ||
             model.GetDeclaredSymbol(variable) is not ILocalSymbol { Type: INamedTypeSymbol { IsTupleType: true } } local ||
             variable.FirstAncestorOrSelf<MethodDeclarationSyntax>() is not MethodDeclarationSyntax method) return false;
         var uses = method.DescendantNodes().OfType<IdentifierNameSyntax>()
             .Where(n => SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(n).Symbol, local)).ToArray();
         return uses.Length > 0 && uses.All(n => n.Parent is MemberAccessExpressionSyntax access && access.Expression == n &&
             model.GetSymbolInfo(access).Symbol is IFieldSymbol { CorrespondingTupleField: not null } &&
-            access.Parent is not (AssignmentExpressionSyntax or ArgumentSyntax) &&
+            access.Parent is not AssignmentExpressionSyntax &&
+            (access.Parent is not ArgumentSyntax argument || argument.RefKindKeyword.IsKind(SyntaxKind.None)) &&
             !access.Ancestors().Any(a => a is InvocationExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.ValueText: "nameof" } }));
     }
 

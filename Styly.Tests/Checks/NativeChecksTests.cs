@@ -77,6 +77,19 @@ public class NativeChecksTests
     }
 
     [Fact]
+    public async Task DeconstructionAdvisorySupportsAwaitedTupleAndOrdinaryArgumentReads()
+    {
+        const string prefix = "using System; using System.Threading.Tasks; class C { Task<(int Code, string Output)> Run() => Task.FromResult((1, \"ok\")); ";
+        const string positive = prefix + "async Task M() { var result = await Run(); Console.WriteLine(result.Code); Console.WriteLine(result.Output); } }";
+        CheckOptions options = new() { PreferDeconstructedTuple = CheckSeverity.Warning };
+        Assert.Single(await Analyze(positive, options));
+        Assert.Empty(await Analyze(positive, new CheckOptions()));
+        Assert.Empty(await Analyze(prefix + "async Task M() { var result = await Run(); result.Code = 2; } }", options));
+        Assert.Empty(await Analyze(prefix + "void N(ref int x) {} async Task M() { var result = await Run(); N(ref result.Code); } }", options));
+        Assert.Empty(await Analyze(prefix + "async Task M() { var result = await Run(); Console.WriteLine(result); } }", options));
+    }
+
+    [Fact]
     public async Task CategoryOverridesApplyOnlyToIndividuallyEnabledChecks()
     {
         const string source = "using System.Collections.Generic; using System.Linq; class C { bool M(List<int> xs) => xs.Any(); }";
