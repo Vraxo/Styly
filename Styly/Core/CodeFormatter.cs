@@ -5,6 +5,9 @@ using Styly.CallChain;
 using Styly.Collections;
 using Styly.ControlFlow;
 using Styly.Expressions;
+using Styly.ExpressionBodies;
+using Styly.Parentheses;
+using Styly.UsingDeclarations;
 using Styly.Initializer;
 using Styly.JsInterop;
 using Styly.LogicalExpression;
@@ -27,6 +30,7 @@ public static class CodeFormatter
 {
     public static async Task<Document> ReformatAsync(Document document, FormatOptions formatOptions)
     {
+        IndentationRewriter.Validate(formatOptions.Whitespace);
         SyntaxNode root = await document.GetSyntaxRootAsync() ?? throw new InvalidOperationException("Could not get syntax root.");
 
         IEnumerable<Diagnostic> diagnostics = root.GetDiagnostics();
@@ -37,16 +41,73 @@ public static class CodeFormatter
             throw new InvalidOperationException($"Syntax error at {firstError.Location.GetLineSpan().StartLinePosition}: {firstError.GetMessage()}");
         }
 
+        if (formatOptions.Whitespace.HasPreservation())
+            root = TriviaPreservation.Capture(root, formatOptions.Whitespace);
+
+        if (formatOptions.Expressions.PreferInferredTupleNames || formatOptions.Expressions.PreferInferredAnonymousTypeMemberNames)
+        {
+            root = new InferredNameRewriter(formatOptions.Expressions).Visit(root)!;
+        }
         if (formatOptions.ControlFlow.Braces == BraceStyle.Always)
         {
             root = new ControlFlowBraceRewriter().Visit(root)!;
+        }
+        if (formatOptions.Usings.MoveGlobalQualifiedOutsideNamespace)
+            root = new GlobalUsingPlacementRewriter().Visit(root)!;
+        root = new AdditionalSyntacticStylesRewriter(formatOptions.Expressions).Visit(root)!;
+        if (formatOptions.Expressions.PreferThrowExpressionForLiteralReturn)
+            root = new ThrowExpressionRewriter().Visit(root)!;
+        root = new ConservativeModifierRewriter(formatOptions.Modifiers).Visit(root)!;
+        if (formatOptions.Expressions.PreferExtendedPropertyPattern)
+            root = new ExtendedPropertyPatternRewriter().Visit(root)!;
+        if (formatOptions.Expressions.PreferSimplifiedInterpolation)
+            root = new SimplifiedInterpolationRewriter().Visit(root)!;
+        root = new DeclarationBodyRewriter(formatOptions.ExpressionBodies).Visit(root)!;
+        root = new ParenthesesRewriter(formatOptions.Parentheses).Visit(root)!;
+        if (formatOptions.Expressions.PreferSimpleUsingStatement)
+            root = new SimpleUsingRewriter().Visit(root)!;
+        document = document.WithSyntaxRoot(root);
+        if (formatOptions.Expressions.PreferIsPatternOverStringCast || formatOptions.Expressions.PreferIsPatternOverStringAsNullCheck)
+        {
+            (SemanticModel model, SyntaxNode semanticRoot) = await GetContext(document);
+            root = new PatternCastRewriter(model, formatOptions.Expressions).Visit(semanticRoot)!;
+            document = document.WithSyntaxRoot(root);
+        }
+        if (formatOptions.Expressions.PreferIntegerFieldObjectInitializer || formatOptions.Expressions.PreferListIntegerCollectionInitializer)
+        {
+            (SemanticModel model, SyntaxNode semanticRoot) = await GetContext(document);
+            root = new InitializerMergeRewriter(model, formatOptions.Expressions).Visit(semanticRoot)!;
+            document = document.WithSyntaxRoot(root);
+        }
+        if (formatOptions.Expressions.PreferTupleSwapForIntegers || formatOptions.Expressions.PreferInlineIntegerOutVariable || formatOptions.Expressions.PreferIntegerSwitchExpression)
+        {
+            (SemanticModel model, SyntaxNode semanticRoot) = await GetContext(document);
+            root = new BlockStyleRewriter(model, formatOptions.Expressions).Visit(semanticRoot)!;
+            document = document.WithSyntaxRoot(root);
+        }
+        if (formatOptions.Expressions.PreferIntegerOrPattern || formatOptions.Expressions.PreferStaticMethodGroup)
+        {
+            (SemanticModel model, SyntaxNode semanticRoot) = await GetContext(document);
+            root = new PatternAndMethodGroupRewriter(model, formatOptions.Expressions).Visit(semanticRoot)!;
+            document = document.WithSyntaxRoot(root);
+        }
+        if (formatOptions.Expressions.PreferIfOverBooleanConditionalAssignment || formatOptions.Expressions.PreferExplicitTupleElementNames ||
+            formatOptions.Expressions.DiscardUnusedInvocationResults || formatOptions.Expressions.DiscardUnreadLocalAssignments ||
+            formatOptions.Expressions.PreferNullConditionalForStringLength || formatOptions.Expressions.PreferIndexForLastStringCharacter ||
+            formatOptions.Expressions.PreferRangeForLiteralSubstring)
+        {
+            (SemanticModel model, SyntaxNode semanticRoot) = await GetContext(document);
+            root = new ConservativeSemanticRewriter(model, formatOptions.Expressions).Visit(semanticRoot)!;
         }
         root = ApplyBasicCleaning(root);
         document = document.WithSyntaxRoot(root);
         document = await ApplySemanticRewritersAsync(document, formatOptions);
         root = await document.GetSyntaxRootAsync() ?? throw new InvalidOperationException();
         root = ApplySyntacticRewriters(root, formatOptions);
+        if (formatOptions.Whitespace.HasPreservation())
+            root = TriviaPreservation.Restore(root!, formatOptions.Whitespace);
 
+        root = IndentationRewriter.Apply(root!, formatOptions.Whitespace);
         return document.WithSyntaxRoot(root);
     }
 
@@ -102,6 +163,30 @@ public static class CodeFormatter
             document = document.WithSyntaxRoot(new CollectionExpressionRewriter(model).Visit(root));
         }
 
+        if (options.ExpressionBodies.PreferSimplePropertyAccessors)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new SimplePropertyAccessorRewriter(model).Visit(root)!);
+        }
+
+        if (options.Expressions.PreferStaticLiteralLambdas || options.Expressions.PreferCoalesceForNullParameter || options.Expressions.PreferUnboundGenericInNameof)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new AdditionalSemanticStylesRewriter(model, options.Expressions).Visit(root)!);
+        }
+
+        if (options.Expressions.PreferImplicitLambdaParameters)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new ImplicitLambdaParameterRewriter(model).Visit(root)!);
+        }
+
+        if (options.ExpressionBodies.UseExpressionLambdas)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new LambdaBodyRewriter(model).Visit(root)!);
+        }
+
         if (options.Expressions.PreferSimpleDefaultExpression)
         {
             (SemanticModel model, SyntaxNode root) = await GetContext(document);
@@ -131,6 +216,18 @@ public static class CodeFormatter
         {
             (SemanticModel model, SyntaxNode root) = await GetContext(document);
             document = document.WithSyntaxRoot(new PredefinedTypeRewriter(model, options.PredefinedTypes).Visit(root)!);
+        }
+
+        if (options.Expressions.PreferTargetTypedNew)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new TargetTypedNewRewriter(model).Visit(root)!);
+        }
+
+        if (options.Expressions.PreferCompoundAssignment)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new CompoundAssignmentRewriter(model).Visit(root)!);
         }
 
         if (options.Modifiers.MakeStaticWhenPossible)
@@ -225,6 +322,8 @@ public static class CodeFormatter
 
         root = new TrailingTriviaTrimmer().Visit(root);
         root = new TokenSpacingCleanupRewriter().Visit(root);
+        if (options.Spacing.IndentLabelsOneLevelLess)
+            root = new LabelIndentRewriter().Visit(root);
         return options.Whitespace.LineEndings switch
         {
             LineEndingStyle.Lf => new LineEndingRewriter("\n").Visit(root),

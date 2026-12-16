@@ -39,12 +39,16 @@ internal class LogicalExpressionRewriter : CSharpSyntaxRewriter
             : FormatChain(node);
     }
 
-    private static SyntaxNode FormatChain(SyntaxNode root)
+    private SyntaxNode FormatChain(SyntaxNode root)
     {
+        // Do not move or discard comments/directives while wrapping operators.
+        if (root.ContainsDirectives || root.DescendantTrivia().Any(t =>
+            !t.IsKind(SyntaxKind.WhitespaceTrivia) && !t.IsKind(SyntaxKind.EndOfLineTrivia)))
+            return root;
         SyntaxTriviaList parentIndent = GetParentIndentation(root);
         SyntaxTriviaList itemIndent = parentIndent.Add(SyntaxFactory.Whitespace(new string (' ', IndentSize)));
         // Delegate the actual token wrapping to the specialized visitor
-        return new LogicalTriviaApplier(itemIndent).Visit(root);
+        return new LogicalTriviaApplier(itemIndent, _options.OperatorPlacement).Visit(root);
     }
 
     private static bool IsLogical(SyntaxKind kind)

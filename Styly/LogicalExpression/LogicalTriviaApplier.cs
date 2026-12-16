@@ -7,10 +7,12 @@ namespace Styly.LogicalExpression;
 internal class LogicalTriviaApplier : CSharpSyntaxRewriter
 {
     private readonly SyntaxTriviaList _indent;
+    private readonly OperatorPlacement _placement;
     private readonly SyntaxTrivia _newline = SyntaxFactory.CarriageReturnLineFeed;
-    public LogicalTriviaApplier(SyntaxTriviaList indent)
+    public LogicalTriviaApplier(SyntaxTriviaList indent, OperatorPlacement placement)
     {
         _indent = indent;
+        _placement = placement;
     }
 
     public override SyntaxToken VisitToken(SyntaxToken token)
@@ -28,9 +30,9 @@ internal class LogicalTriviaApplier : CSharpSyntaxRewriter
 
     private SyntaxToken NameMe(SyntaxToken token)
     {
-        return token
-            .WithLeadingTrivia(SyntaxFactory.TriviaList(_newline).AddRange(_indent))
-            .WithTrailingTrivia(SyntaxFactory.Space);
+        return _placement == OperatorPlacement.EndOfLine
+            ? token.WithLeadingTrivia(SyntaxFactory.Space).WithTrailingTrivia(SyntaxFactory.TriviaList(_newline).AddRange(_indent))
+            : token.WithLeadingTrivia(SyntaxFactory.TriviaList(_newline).AddRange(_indent)).WithTrailingTrivia(SyntaxFactory.Space);
     }
 
     private static bool IsLogicalOperator(SyntaxToken token)

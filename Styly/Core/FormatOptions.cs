@@ -2,6 +2,8 @@ using Styly.CallChain;
 using Styly.Collections;
 using Styly.ControlFlow;
 using Styly.Expressions;
+using Styly.ExpressionBodies;
+using Styly.Parentheses;
 using Styly.Initializer;
 using Styly.JsInterop;
 using Styly.LogicalExpression;
@@ -28,6 +30,8 @@ public class FormatOptions
     public InitializerOptions Initializers { get; set; } = new();
     public PredefinedTypeOptions PredefinedTypes { get; set; } = new();
     public QualificationOptions Qualification { get; set; } = new();
+    public ExpressionBodyOptions ExpressionBodies { get; set; } = new();
+    public ParenthesesOptions Parentheses { get; set; } = new();
     public ExpressionOptions Expressions { get; set; } = new();
     public WhitespaceOptions Whitespace { get; set; } = new();
     public ControlFlowOptions ControlFlow { get; set; } = new();

@@ -91,8 +91,59 @@ public sealed class ProjectFormatOutputTests
             await File.WriteAllTextAsync("Widget.cs", source);
             Assert.Equal(1, await Styly.Cli.Program.Main(["--check"]));
             Assert.Equal(source, await File.ReadAllTextAsync("Widget.cs"));
+            // The newer grouped rule must also be run by the CLI, independently of legacy switches.
+            await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']\n[naming.interfaces]\nseverity = 'suggestion'");
+            Assert.Equal(1, await Styly.Cli.Program.Main(["--check"]));
+            Assert.Equal(source, await File.ReadAllTextAsync("Widget.cs"));
             // Plain formatting does not turn opt-in naming checks into unsafe renames.
             Assert.Equal(0, await Styly.Cli.Program.Main([]));
+            Assert.Equal(source, await File.ReadAllTextAsync("Widget.cs"));
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(previousDirectory);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task IndividualNativeChecksRunWithoutWritingAndFormattingCanBeDisabled()
+    {
+        string previousDirectory = Directory.GetCurrentDirectory();
+        string directory = Path.Combine(Path.GetTempPath(), $"styly-native-check-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Directory.SetCurrentDirectory(directory);
+            const string source = "class C { int M() => 1; void N() { M(); } }";
+            await File.WriteAllTextAsync("C.cs", source);
+            await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']\n[checks]\nformatting = 'off'\nignored_invocation_result = 'warning'");
+            Assert.Equal(1, await Styly.Cli.Program.Main(["--check"]));
+            Assert.Equal(source, await File.ReadAllTextAsync("C.cs"));
+            await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']\n[checks]\nformatting = 'off'\nignored_invocation_result = 'off'");
+            Assert.Equal(0, await Styly.Cli.Program.Main(["--check"]));
+            Assert.Equal(source, await File.ReadAllTextAsync("C.cs"));
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(previousDirectory);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task NamingCategoryCanSuppressEnabledNamingChecks()
+    {
+        string previousDirectory = Directory.GetCurrentDirectory();
+        string directory = Path.Combine(Path.GetTempPath(), $"styly-naming-category-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Directory.SetCurrentDirectory(directory);
+            await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']\n[naming]\ncheck_interface_prefix = true\n[checks.categories]\nnaming = 'off'");
+            string source = CodeFormatter.Reformat("interface Widget {}", new FormatOptions());
+            await File.WriteAllTextAsync("Widget.cs", source);
+            Assert.Equal(0, await Styly.Cli.Program.Main(["--check"]));
             Assert.Equal(source, await File.ReadAllTextAsync("Widget.cs"));
         }
         finally

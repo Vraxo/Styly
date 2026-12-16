@@ -1,9 +1,10 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace Styly.Naming;
 
-public sealed record NamingFinding(string Name, string Message, int Line, int Column);
+public sealed record NamingFinding(string Name, string Message, int Line, int Column, NamingSeverity Severity = NamingSeverity.Suggestion);
 
 /// <summary>Conservative syntax-only naming checks; never renames declarations.</summary>
 public static class NamingChecks
@@ -45,6 +46,7 @@ public static class NamingChecks
                     break;
             }
         }
+        ConfigurableNamingChecks.Analyze(root, options, findings);
         return findings;
     }
 
