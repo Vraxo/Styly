@@ -60,11 +60,32 @@ internal class LayoutAnnotator : CSharpSyntaxRewriter
 
     public override SyntaxNode? VisitMemberAccessExpression(MemberAccessExpressionSyntax node)
     {
-        // Annotate the root of a call chain if it is currently multi-line.
-        // This allows 'Preserve' mode to restore the layout after NormalizeWhitespace flattens it.
-        return node.Parent is MemberAccessExpressionSyntax || IsSingleLine(node)
+        // A multiline argument or raw string does not make the chain itself
+        // multiline. Only preserve line breaks between a receiver and its dot.
+        return node.Parent is MemberAccessExpressionSyntax || !HasWrappedChainLink(node)
             ? base.VisitMemberAccessExpression(node)
             : base.VisitMemberAccessExpression(node)!.WithAdditionalAnnotations(new SyntaxAnnotation(MultiLineCallChainAnnotationKind));
+    }
+
+    private static bool HasWrappedChainLink(ExpressionSyntax expression)
+    {
+        while (true)
+        {
+            if (expression is InvocationExpressionSyntax invocation)
+            {
+                expression = invocation.Expression;
+                continue;
+            }
+            if (expression is not MemberAccessExpressionSyntax member)
+                return false;
+
+            SyntaxToken dot = member.OperatorToken;
+            SyntaxToken previous = dot.GetPreviousToken();
+            if (previous.RawKind != 0 &&
+                previous.GetLocation().GetLineSpan().EndLinePosition.Line < dot.GetLocation().GetLineSpan().StartLinePosition.Line)
+                return true;
+            expression = member.Expression;
+        }
     }
 
     public override SyntaxNode? VisitInitializerExpression(InitializerExpressionSyntax node)
