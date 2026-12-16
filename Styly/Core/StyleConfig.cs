@@ -1,9 +1,11 @@
 using Styly.Naming;
+using Styly.Checks;
 
 namespace Styly.Core;
 
 public class StylyConfig
 {
+    public CheckOptions Checks { get; set; } = new();
     public NamingOptions Naming { get; set; } = new();
     public DiagnosticOptions Diagnostics { get; set; } = new();
     public FormatOptions Format { get; set; } = new();

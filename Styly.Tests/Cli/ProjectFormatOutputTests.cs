@@ -106,5 +106,30 @@ public sealed class ProjectFormatOutputTests
         }
     }
 
+    [Fact]
+    public async Task IndividualNativeChecksRunWithoutWritingAndFormattingCanBeDisabled()
+    {
+        string previousDirectory = Directory.GetCurrentDirectory();
+        string directory = Path.Combine(Path.GetTempPath(), $"styly-native-check-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Directory.SetCurrentDirectory(directory);
+            const string source = "class C { int M() => 1; void N() { M(); } }";
+            await File.WriteAllTextAsync("C.cs", source);
+            await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']\n[checks]\nformatting = 'off'\nignored_invocation_result = 'warning'");
+            Assert.Equal(1, await Styly.Cli.Program.Main(["--check"]));
+            Assert.Equal(source, await File.ReadAllTextAsync("C.cs"));
+            await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']\n[checks]\nformatting = 'off'\nignored_invocation_result = 'off'");
+            Assert.Equal(0, await Styly.Cli.Program.Main(["--check"]));
+            Assert.Equal(source, await File.ReadAllTextAsync("C.cs"));
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(previousDirectory);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static string StripAnsi(string text) => Regex.Replace(text, @"\x1B\[[0-9;]*m", "");
 }

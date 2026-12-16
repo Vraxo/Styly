@@ -1,0 +1,91 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Styly.Checks;
+using Styly.Cli;
+
+namespace Styly.Tests.Checks;
+
+public class NativeChecksTests
+{
+    [Fact]
+    public async Task ReportsEnabledChecksWithSeverityAndSkipsDisabledChecks()
+    {
+        const string source = "using System; class C(int x) { private readonly object gate = new(); private int field; public int P { get { return field; } set { field = value; } } private static void M(int unused, int used) { Console.WriteLine(used); } void N(Action a) { lock (gate) { } if (a is not null) a(); int[] values = new int[] { 1, 2 }; Console.ReadLine(); } }";
+        CheckOptions options = new()
+        {
+            AvoidPrimaryConstructors = CheckSeverity.Warning,
+            PreferDedicatedLock = CheckSeverity.Suggestion,
+            IgnoredInvocationResult = CheckSeverity.Warning,
+            PreferCollectionExpression = CheckSeverity.Warning,
+            PreferAutoProperty = CheckSeverity.Suggestion,
+            PreferConditionalDelegateInvocation = CheckSeverity.Warning,
+            UnusedPrivateStaticParameter = CheckSeverity.Error
+        };
+        var findings = await Analyze(source, options);
+        Assert.Contains(findings, f => f.Message.Contains("primary constructors") && f.Severity == CheckSeverity.Warning);
+        Assert.Contains(findings, f => f.Message.Contains("dedicated System.Threading.Lock") && f.Severity == CheckSeverity.Suggestion);
+        Assert.Contains(findings, f => f.Message.Contains("Invocation result") && f.Severity == CheckSeverity.Warning);
+        Assert.Contains(findings, f => f.Message.Contains("collection expression"));
+        Assert.Contains(findings, f => f.Message.Contains("auto-property"));
+        Assert.Contains(findings, f => f.Message.Contains("conditional delegate"));
+        Assert.Single(findings.Where(f => f.Message.Contains("parameter is unused") && f.Severity == CheckSeverity.Error));
+        Assert.Empty(await Analyze(source, new CheckOptions()));
+    }
+
+    [Fact]
+    public async Task DoesNotReportEscapingFieldsVoidCallsOrUsedParameters()
+    {
+        const string source = "using System; class C { private readonly object gate = new(); private int field; public int P { get { return field; } set { field = value; } } void N() { lock (gate) {} Console.WriteLine(gate); Console.WriteLine(field); Console.WriteLine(1); object x = new int[] { 1 }; } private static void M(int used) => Console.WriteLine(used); }";
+        CheckOptions options = new() { PreferDedicatedLock = CheckSeverity.Warning, IgnoredInvocationResult = CheckSeverity.Warning, PreferCollectionExpression = CheckSeverity.Warning, PreferAutoProperty = CheckSeverity.Warning, UnusedPrivateStaticParameter = CheckSeverity.Warning };
+        Assert.Empty(await Analyze(source, options));
+    }
+
+    [Fact]
+    public async Task ReportsSimpleProgramEntryPointOnly()
+    {
+        CheckOptions options = new() { PreferTopLevelEntryPoint = CheckSeverity.Suggestion };
+        var findings = await Analyze("class Program { static void Main() { System.Console.WriteLine(1); } }", options);
+        Assert.Single(findings);
+        Assert.Contains("top-level", findings[0].Message);
+        Assert.Empty(await Analyze("class Program { static void Main() {} static int x; }", options));
+    }
+
+    [Fact]
+    public async Task NamespaceFolderCheckUsesConfiguredRootAndSkipsInvalidPaths()
+    {
+        string baseDirectory = Path.Combine(Path.GetTempPath(), "styly-check-project");
+        CheckOptions options = new() { NamespaceMatchesFolder = CheckSeverity.Suggestion, NamespaceFolderRoot = "Example" };
+        var findings = await Analyze("namespace Wrong { class C {} }", options, Path.Combine(baseDirectory, "Services", "C.cs"), baseDirectory);
+        Assert.Single(findings);
+        Assert.Contains("Example.Services", findings[0].Message);
+        Assert.Empty(await Analyze("namespace Example.Services { class C {} }", options, Path.Combine(baseDirectory, "Services", "C.cs"), baseDirectory));
+        Assert.Empty(await Analyze("namespace Wrong { class C {} }", options, Path.Combine(baseDirectory, "bad-name", "C.cs"), baseDirectory));
+        options.NamespaceFolderRoot = "";
+        await Assert.ThrowsAsync<InvalidDataException>(() => Analyze("namespace Wrong { class C {} }", options, Path.Combine(baseDirectory, "Services", "C.cs"), baseDirectory));
+    }
+
+    [Fact]
+    public void ChecksRoundTripAndDefaultOffExceptFormatting()
+    {
+        var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
+        Assert.Equal(CheckSeverity.Warning, defaults.Checks.Formatting);
+        Assert.False(defaults.Checks.HasNativeChecks());
+        var config = ConfigurationToml.Deserialize("[checks]\nformatting = 'off'\nignored_invocation_result = 'warning'\nnamespace_matches_folder = 'suggestion'\nnamespace_folder_root = 'Example'");
+        Assert.Equal(CheckSeverity.Off, config.Checks.Formatting);
+        Assert.Equal(CheckSeverity.Warning, config.Checks.IgnoredInvocationResult);
+        Assert.Equal(CheckSeverity.Suggestion, config.Checks.NamespaceMatchesFolder);
+        Assert.Equal("Example", config.Checks.NamespaceFolderRoot);
+    }
+
+    private static async Task<IReadOnlyList<NativeFinding>> Analyze(string source, CheckOptions options, string? path = null, string? directory = null)
+    {
+        using AdhocWorkspace workspace = new();
+        var refs = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator)
+            .Where(File.Exists).Select(p => MetadataReference.CreateFromFile(p));
+        var project = workspace.AddProject("Test", LanguageNames.CSharp).WithMetadataReferences(refs);
+        var document = project.AddDocument("Test.cs", source);
+        var root = await document.GetSyntaxRootAsync() ?? throw new InvalidOperationException();
+        var model = await document.GetSemanticModelAsync() ?? throw new InvalidOperationException();
+        return NativeChecks.Analyze(root, model, options, path ?? Path.Combine(Path.GetTempPath(), "Test.cs"), directory ?? Path.GetTempPath());
+    }
+}

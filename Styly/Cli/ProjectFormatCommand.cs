@@ -4,6 +4,7 @@ using Microsoft.Extensions.FileSystemGlobbing;
 using Spectre.Console;
 using Spectre.Console.Cli;
 using Styly.Core;
+using Styly.Checks;
 using Styly.Naming;
 
 namespace Styly.Cli;
@@ -37,7 +38,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         using AdhocWorkspace workspace = CreateSemanticWorkspace();
         Project project = workspace.CurrentSolution.GetProject(workspace.CurrentSolution.ProjectIds[0])!;
 
-        int exitCode = await ProcessAllAsync(config, filePaths, project, settings.Verbose, settings.Check, cancellationToken);
+        int exitCode = await ProcessAllAsync(config, filePaths, project, baseDir, settings.Verbose, settings.Check, cancellationToken);
 
         return exitCode;
     }
@@ -68,7 +69,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         return true;
     }
 
-    private static async Task<int> ProcessAllAsync(StylyConfig config, List<string> filePaths, Project project, bool verbose, bool check, CancellationToken cancellationToken)
+    private static async Task<int> ProcessAllAsync(StylyConfig config, List<string> filePaths, Project project, string configDirectory, bool verbose, bool check, CancellationToken cancellationToken)
     {
         Dictionary<DocumentId, string> documentIds = [];
 
@@ -85,6 +86,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         int changedCount = 0;
         int unchangedCount = 0;
         int namingCount = 0;
+        int nativeCount = 0;
 
         async Task FormatFilesAsync()
         {
@@ -93,8 +95,9 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
                 cancellationToken.ThrowIfCancellationRequested();
 
                 Document doc = project.GetDocument(entry.Key)!;
-                (FormatResult result, int namingFindings) = await ProcessDocument(doc, config.Format, config.Naming, entry.Value, verbose, check);
+                (FormatResult result, int namingFindings, int nativeFindings) = await ProcessDocument(doc, config.Format, config.Naming, config.Checks, entry.Value, configDirectory, verbose, check);
                 namingCount += namingFindings;
+                nativeCount += nativeFindings;
                 switch (result)
                 {
                     case FormatResult.Changed: changedCount++; break;
@@ -118,15 +121,19 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             await AnsiConsole.Status().StartAsync("Formatting files...", async _ => await FormatFilesAsync());
         }
 
-        string changedLabel = check ? "would change" : "changed";
+        string changedLabel = check ? config.Checks.Formatting == CheckSeverity.Off ? "formatting changes ignored" : "would change" : "changed";
         AnsiConsole.WriteLine($"Done. {filePaths.Count} files checked, {changedCount} {changedLabel}, {unchangedCount} unchanged, {failedCount} failed.");
+        if (check && changedCount > 0 && config.Checks.Formatting != CheckSeverity.Off)
+            AnsiConsole.WriteLine($"Formatting severity: {config.Checks.Formatting.ToString().ToLowerInvariant()}.");
         if (check && config.Naming.HasEnabledRules())
             AnsiConsole.WriteLine($"{namingCount} naming finding(s). Naming checks do not rename symbols.");
+        if (check && config.Checks.HasNativeChecks())
+            AnsiConsole.WriteLine($"{nativeCount} native check finding(s). These checks do not modify source.");
         if (failedCount > 0 && !verbose)
         {
             CliOutput.Error("Run styly --verbose for exception details.");
         }
-        return failedCount > 0 || (check && (changedCount > 0 || namingCount > 0)) ? 1 : 0;
+        return failedCount > 0 || (check && (changedCount > 0 && config.Checks.Formatting != CheckSeverity.Off || namingCount > 0 || nativeCount > 0)) ? 1 : 0;
     }
 
     private static AdhocWorkspace CreateSemanticWorkspace()
@@ -144,10 +151,11 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
 
     private enum FormatResult { Changed, Unchanged, Failed }
 
-    private static async Task<(FormatResult Result, int NamingFindings)> ProcessDocument(Document document, FormatOptions options, NamingOptions naming, string filePath, bool verbose, bool check)
+    private static async Task<(FormatResult Result, int NamingFindings, int NativeFindings)> ProcessDocument(Document document, FormatOptions options, NamingOptions naming, CheckOptions checks, string filePath, string configDirectory, bool verbose, bool check)
     {
         string fileName = Path.GetFileName(filePath);
         int namingCount = 0;
+        int nativeCount = 0;
 
         try
         {
@@ -159,6 +167,15 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
                 namingCount = findings.Count;
                 foreach (NamingFinding finding in findings)
                     CliOutput.Error($"{filePath}({finding.Line},{finding.Column}): {finding.Severity.ToString().ToLowerInvariant()}: {finding.Message} ({finding.Name})");
+            }
+            if (check && checks.HasNativeChecks())
+            {
+                SyntaxNode root = await document.GetSyntaxRootAsync() ?? throw new InvalidOperationException("Could not get syntax root.");
+                SemanticModel model = await document.GetSemanticModelAsync() ?? throw new InvalidOperationException("Could not get semantic model.");
+                IReadOnlyList<NativeFinding> findings = NativeChecks.Analyze(root, model, checks, filePath, configDirectory);
+                nativeCount = findings.Count;
+                foreach (NativeFinding finding in findings)
+                    CliOutput.Error($"{filePath}({finding.Line},{finding.Column}): {finding.Severity.ToString().ToLowerInvariant()}: {finding.Message}");
             }
             Document formattedDoc = await CodeFormatter.ReformatAsync(document, options);
             string newText = (await formattedDoc.GetTextAsync()).ToString();
@@ -174,14 +191,14 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
                     string label = check ? "Would format" : "Formatted";
                     AnsiConsole.MarkupLine($"  [green]{label}:[/] {Markup.Escape(fileName)}");
                 }
-                return (FormatResult.Changed, namingCount);
+                return (FormatResult.Changed, namingCount, nativeCount);
             }
             if (verbose)
             {
                 AnsiConsole.MarkupLine($"  [dim]Unchanged:[/] {Markup.Escape(fileName)}");
             }
 
-            return (FormatResult.Unchanged, namingCount);
+            return (FormatResult.Unchanged, namingCount, nativeCount);
         }
         catch (Exception ex)
         {
@@ -190,7 +207,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             {
                 CliOutput.Error($"  Exception details for {filePath}:{Environment.NewLine}{ex}");
             }
-            return (FormatResult.Failed, namingCount);
+            return (FormatResult.Failed, namingCount, nativeCount);
         }
     }
 

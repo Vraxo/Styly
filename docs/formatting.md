@@ -343,3 +343,42 @@ properties, volatile fields, comments, directives and other cases. These are
 partial style implementations, not full EditorConfig parity. Object and
 collection initializers change when the local receives the new object; Styly
 limits the rewrite to avoid user callbacks between construction and assignment.
+
+## Individual native checks
+
+`styly --check` can report additional C# findings without modifying source. Each
+setting in `[checks]` accepts `off`, `suggestion`, `warning`, or `error`; the
+reported severity is informational and **every enabled finding makes check
+return 1**, including suggestions. All are off by default except `formatting`,
+which defaults to `warning` and retains the existing nonzero exit on formatting
+changes. Setting `formatting = "off"` ignores formatting differences for the
+check exit status; it does not prevent ordinary `styly` from formatting files.
+
+```toml
+[checks]
+formatting = "warning"
+avoid_primary_constructors = "suggestion"
+prefer_top_level_entry_point = "suggestion"
+prefer_dedicated_lock = "suggestion"
+ignored_invocation_result = "warning"
+prefer_collection_expression = "warning"
+prefer_auto_property = "suggestion"
+prefer_conditional_delegate_invocation = "suggestion"
+namespace_matches_folder = "suggestion"
+namespace_folder_root = "Example"
+unused_private_static_parameter = "suggestion"
+```
+
+These are deliberately narrow checks, not full Roslyn diagnostic replacements.
+Top-level checks cover simple global `Program.Main` declarations; lock checks
+cover private readonly object fields used only as locks in the current file;
+collection checks cover explicit integer array initializers; auto-property checks
+cover simple private-field getters/setters in a non-partial class; delegate checks
+cover uncaptured by-value parameters; unused-parameter checks cover private
+static methods. Namespace checks compare a single namespace with the configured
+root plus the directory relative to `.styly.toml`, skip invalid directory names,
+and require a nonempty valid `namespace_folder_root`. They do not infer a
+project's root namespace. A finding does **not** guarantee a safe refactoring;
+no fixes are applied. These checks are independent of `.editorconfig`, do not
+support VB or project-wide analyzer coverage, and do not replace `styly check`
+(the separate SDK diagnostic command).
