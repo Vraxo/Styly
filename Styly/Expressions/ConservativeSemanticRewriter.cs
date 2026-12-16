@@ -9,7 +9,13 @@ internal sealed class ConservativeSemanticRewriter(SemanticModel model, Expressi
 {
     public override SyntaxNode? VisitExpressionStatement(ExpressionStatementSyntax node)
     {
-        if (!Safe(node) || model.LookupSymbols(node.SpanStart, name: "_").Length != 0) return base.VisitExpressionStatement(node);
+        // A later local named `_` can also change how a newly inserted discard binds.
+        // Conservatively skip the entire enclosing function when any such token exists.
+        SyntaxNode scope = node.Ancestors().FirstOrDefault(n => n is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax)
+            ?? node.SyntaxTree.GetRoot();
+        if (!Safe(node) || model.LookupSymbols(node.SpanStart, name: "_").Length != 0 ||
+            scope.DescendantTokens().Any(t => t.IsKind(SyntaxKind.IdentifierToken) && t.ValueText == "_"))
+            return base.VisitExpressionStatement(node);
         InvocationExpressionSyntax? invocation = null;
         if (options.DiscardUnusedInvocationResults && node.Expression is InvocationExpressionSyntax call)
             invocation = call;

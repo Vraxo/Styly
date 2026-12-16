@@ -279,7 +279,7 @@ corresponding EditorConfig rules, not full replacements:
   identifier-conditioned if/throw followed by a literal return.
   `discard_unused_invocation_results` discards resolved non-void method calls;
   `discard_unread_local_assignments` handles only unread integer locals assigned
-  an integer-returning call. Both skip scopes where `_` resolves to a symbol.
+  an integer-returning call. Both skip scopes containing an `_` identifier or where `_` resolves to a symbol.
 - `prefer_null_conditional_for_string_length` rewrites a null test of an
   uncaptured by-value string parameter to `?.Length`; `prefer_index_for_last_string_character`
   handles that kind of parameter indexed by its length minus one.

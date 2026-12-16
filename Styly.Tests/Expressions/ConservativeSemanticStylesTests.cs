@@ -11,7 +11,7 @@ public class ConservativeSemanticStylesTests
     [Fact]
     public void DiscardsUnusedResultsAndUnreadLocalAssignmentsButNotShadowedDiscard()
     {
-        const string source = "class C { int M() => 1; void A() { M(); int x; x = M(); } void B() { int _ = 0; M(); } void D() { int x; x = M(); System.Console.WriteLine(x); } }";
+        const string source = "class C { int M() => 1; void A() { M(); int x; x = M(); } void B() { int _ = 0; M(); } void D() { int x; x = M(); System.Console.WriteLine(x); } void E() { M(); int _ = 0; } }";
         FormatOptions o = new(); o.Expressions.DiscardUnusedInvocationResults = true; o.Expressions.DiscardUnreadLocalAssignments = true;
         string text = CodeFormatter.Reformat(source, o);
         var root = CSharpSyntaxTree.ParseText(text).GetRoot();
