@@ -27,8 +27,9 @@ internal class NamespaceRewriter : CSharpSyntaxRewriter
             FileScopedNamespaceDeclarationSyntax fileScopedNamespace = SyntaxFactory.FileScopedNamespaceDeclaration(node.AttributeLists, node.Modifiers, node.Name.WithoutTrailingTrivia(), node.Externs, node.Usings, unindentedMembers).WithLeadingTrivia(node.GetLeadingTrivia());
 
             fileScopedNamespace = fileScopedNamespace.WithNamespaceKeyword(node.NamespaceKeyword.WithTrailingTrivia(SyntaxFactory.Space));
-            // Add a blank line after the semicolon to separate it from the first member.
-            SyntaxToken semicolon = SyntaxFactory.Token(SyntaxKind.SemicolonToken).WithTrailingTrivia(SyntaxFactory.CarriageReturnLineFeed, SyntaxFactory.CarriageReturnLineFeed);
+            // Match the normalizer's single LF; structural spacing adds the
+            // separator just as it does on subsequent formatting passes.
+            SyntaxToken semicolon = SyntaxFactory.Token(SyntaxKind.SemicolonToken).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n"));
 
             fileScopedNamespace = fileScopedNamespace.WithSemicolonToken(semicolon);
 
