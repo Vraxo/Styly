@@ -54,6 +54,16 @@ public class ProjectSemanticContextTests
             Assert.Equal(earlierFile, await File.ReadAllTextAsync(earlierPath));
             File.Delete(earlierPath);
 
+            await File.WriteAllTextAsync(project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>");
+            await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['*.cs']");
+            await File.WriteAllTextAsync(earlierPath, earlierFile);
+            await File.WriteAllTextAsync(source, "class C{}");
+            var validBatch = await Run(directory, styly, "--project", project);
+            Assert.True(validBatch.Code == 0, validBatch.Output);
+            Assert.NotEqual(earlierFile, await File.ReadAllTextAsync(earlierPath));
+            Assert.NotEqual("class C{}", await File.ReadAllTextAsync(source));
+            File.Delete(earlierPath);
+
             string library = Path.Combine(directory, "lib");
             Directory.CreateDirectory(library);
             await File.WriteAllTextAsync(Path.Combine(library, "lib.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>");
