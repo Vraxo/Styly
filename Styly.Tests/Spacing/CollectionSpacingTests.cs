@@ -1,4 +1,6 @@
+using Microsoft.CodeAnalysis.CSharp;
 using Styly.Cli;
+using Styly.Spacing;
 using Styly.Core;
 
 namespace Styly.Tests.Spacing;
@@ -31,5 +33,13 @@ public class CollectionSpacingTests
         string result = await CodeFormatter.ReformatScriptAsync(source, options);
         Assert.Contains("/* comment */", result);
         Assert.Equal(result, await CodeFormatter.ReformatScriptAsync(result, options));
+    }
+    [Fact]
+    public void CompactRewriterDoesNotRemoveMultilineOrCommentGaps()
+    {
+        const string source = "class C { int[] M(int[] xs) => [\n /* before */ ..\n xs /* after */\n]; }";
+        var root = CSharpSyntaxTree.ParseText(source).GetRoot();
+        string result = new CollectionSpacingRewriter().Visit(root)!.ToFullString();
+        Assert.Equal(source, result);
     }
 }

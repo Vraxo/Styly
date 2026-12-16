@@ -113,14 +113,17 @@ def main():
         format_code, format_log = run(['dotnet', str(styly), '--solution', 'Styly.slnx'], snapshot, 600)
         (output / 'styly-format.log').write_text(format_log, encoding='utf-8')
         formatted = format_result(format_code, format_log)
+        first_pass = {name: (snapshot / name).read_bytes() for name in SAMPLE}
         sdk_after_code, sdk_after_log = run(['dotnet', 'format', 'Styly.slnx', '--no-restore', '--verify-no-changes',
                                              '--severity', 'info', '--include', *SAMPLE], snapshot, 360)
         (output / 'sdk-after.log').write_text(sdk_after_log, encoding='utf-8')
         native_after_code, native_after_log = run(['dotnet', str(styly), '--solution', 'Styly.slnx', '--check'], snapshot, 600)
         (output / 'styly-after.log').write_text(native_after_log, encoding='utf-8')
         native_after = styly_result(native_after_code, native_after_log)
-        first_pass = {name: (snapshot / name).read_bytes() for name in SAMPLE}
-        # Make the SDK's line/column whitespace findings actionable even where
+        for name, original in first_pass.items():
+            if (snapshot / name).read_bytes() != original:
+                raise RuntimeError(f'Post-format check unexpectedly modified {name}')
+        # Make the SDK's line/column findings actionable even where
         # workflow artifacts cannot be downloaded. Restrict reads to the sample.
         diagnostic_location = re.compile(r'^(.*?)\((\d+),(\d+)\):\s+(?:warning|error)\s+(WHITESPACE|[A-Z]+\d+):', re.I)
         excerpts = []
