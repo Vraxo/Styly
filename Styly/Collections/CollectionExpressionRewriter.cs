@@ -37,6 +37,10 @@ internal sealed class CollectionExpressionRewriter(SemanticModel semanticModel) 
                 node.Initializer.Expressions.Select(e => SyntaxFactory.ExpressionElement(e.WithoutLeadingTrivia().WithoutTrailingTrivia())),
                 Enumerable.Range(0, Math.Max(0, node.Initializer.Expressions.Count - 1))
                     .Select(_ => SyntaxFactory.Token(SyntaxKind.CommaToken).WithTrailingTrivia(SyntaxFactory.Space)));
-        return SyntaxFactory.CollectionExpression(elements).WithTriviaFrom(node);
+        var expression = SyntaxFactory.CollectionExpression(elements);
+        if (elements.Count > 0)
+            expression = expression.WithOpenBracketToken(expression.OpenBracketToken.WithTrailingTrivia(SyntaxFactory.Space))
+                .WithCloseBracketToken(expression.CloseBracketToken.WithLeadingTrivia(SyntaxFactory.Space));
+        return expression.WithTriviaFrom(node);
     }
 }
