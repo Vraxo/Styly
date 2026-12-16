@@ -46,8 +46,27 @@ public static class ConfigurationToml
                 throw new InvalidDataException("'diagnostics' must be a table.");
             NormalizeDiagnosticSettings(diagnosticTable);
         }
+        ApplyNamingRuleDefaults(normalized);
         ConvertEnumValues(normalized, typeof(StylyConfig), toNames: false);
         return TomlSerializer.Deserialize<StylyConfig>(TomlSerializer.Serialize(normalized), Options) ?? new();
+    }
+
+    // Nested TOML tables are materialized as new objects by Tomlyn, which would
+    // otherwise discard the per-rule scope and prefix defaults on NamingOptions.
+    private static void ApplyNamingRuleDefaults(TomlTable table)
+    {
+        if (!table.TryGetValue("naming", out object? namingValue) || namingValue is not TomlTable naming)
+            return;
+        TomlTable defaults = TomlSerializer.Deserialize<TomlTable>(TomlSerializer.Serialize(new StylyConfig(), Options))!;
+        TomlTable defaultNaming = (TomlTable)defaults["naming"]!;
+        foreach (string name in new[] { "interfaces", "types", "members" })
+        {
+            if (!naming.TryGetValue(name, out object? value) || value is not TomlTable rule)
+                continue;
+            TomlTable defaultRule = (TomlTable)defaultNaming[name]!;
+            foreach (var entry in defaultRule)
+                if (!rule.ContainsKey(entry.Key)) rule.Add(entry.Key, entry.Value!);
+        }
     }
 
     private static readonly IReadOnlyDictionary<string, (string Group, string Key)> LegacyDiagnostics =

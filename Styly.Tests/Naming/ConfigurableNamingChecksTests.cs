@@ -62,6 +62,9 @@ public class ConfigurableNamingChecksTests
         Assert.Equal(NamingSeverity.Off, defaults.Naming.Types.Severity);
         var config = ConfigurationToml.Deserialize("[naming.interfaces]\nseverity = 'suggestion'\nrequired_prefix = 'IX'\nrequired_suffix = 'Api'\nword_separator = '_'\ncapitalization = 'camel_case'\ninclude_internal = false\nrequired_modifiers = ['static']");
         Assert.Equal(NamingSeverity.Suggestion, config.Naming.Interfaces.Severity);
+        Assert.True(config.Naming.Interfaces.IncludeInterfaces);
+        Assert.True(config.Naming.Interfaces.IncludePublic);
+        Assert.True(config.Naming.Types.IncludeClasses);
         Assert.Equal(NamingCapitalization.CamelCase, config.Naming.Interfaces.Capitalization);
         Assert.Equal("IX", config.Naming.Interfaces.RequiredPrefix);
         Assert.Equal("Api", config.Naming.Interfaces.RequiredSuffix);
