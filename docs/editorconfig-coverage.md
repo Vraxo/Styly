@@ -1,0 +1,36 @@
+# EditorConfig support
+
+Styly is moving toward native `.styly.toml`-configured checks and fixes. This is
+incremental: most settings in the inventory do not yet have native equivalents.
+Styly currently has two distinct approaches:
+
+- Project formatting (`styly`) uses Styly's C# rewriters and `.styly.toml`.
+  It does not translate `.editorconfig` rules into Styly options.
+- `styly editorconfig [project-or-solution]` delegates to the installed SDK's
+  `dotnet format --verify-no-changes`, including whitespace, style, and analyzer
+  fixes. Add `--fix` to remove `--verify-no-changes` and apply fixes in place.
+  Both operations pass through the SDK's output and exit code. A compatible SDK,
+  project, analyzers and applicable code-fix providers are required.
+
+The SDK reads the target's applicable `.editorconfig` files and analyzer settings.
+This is **not full coverage of every EditorConfig key**: `dotnet format` can only
+verify or apply changes for diagnostics for which it has applicable fix providers,
+subject to the SDK version, severity, project settings, suppressions and scope.
+The command requests fixes at `info` severity or higher; disabled or silent
+diagnostics may therefore be omitted.
+It is not a complete diagnostic or naming audit. It does not guarantee safe
+renames, API compatibility, runtime behavior, or VB support for every rule.
+`--fix` may modify many files using project-supplied analyzers. Start with a clean
+working tree, inspect the diff, and run tests. SDK workspace loading and restore
+may execute project build targets or access package feeds, even in check mode.
+The verify mode avoids source edits by format, but is not a sandbox for build targets.
+
+This command does not consult the `[diagnostics]` settings in `.styly.toml`, nor
+does it change the behavior or allowlist of `styly check` and `styly fix`. Normal
+SDK EditorConfig precedence, diagnostic severities and suppressions still apply.
+It does not make EditorConfig-only settings configurable via `.styly.toml`.
+
+Native opt-in naming checks exist for interface prefixes and PascalCase type,
+method, property and event names under `[naming]`; see [formatting](formatting.md).
+These report only in `styly --check`, never rename symbols, and are not full
+replacements for EditorConfig's naming symbol/accessibility/modifier rules.

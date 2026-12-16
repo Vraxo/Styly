@@ -12,14 +12,20 @@ public static class SdkDiagnostics
         "-p:EnableNETAnalyzers=true", "-p:AnalysisLevel=latest-all"
     ];
 
-    public static IReadOnlyList<string> FixArguments(string path) =>
+    public static IReadOnlyList<string> FixArguments(string path, IEnumerable<string>? ruleIds = null) =>
     [
         "format", "analyzers", path, "--diagnostics",
-        .. SupportedDiagnostics.Rules.Values.Where(rule => rule.OfferSdkFix).Select(rule => rule.Id),
+        .. (ruleIds ?? SupportedDiagnostics.FixableRuleIds),
         "--severity", "info", "--verbosity", "minimal"
     ];
 
-    public static async Task<SdkResult> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken)
+    public static Task<SdkResult> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken) =>
+        RunCoreAsync(arguments, cancellationToken, enableLatestAnalyzers: true);
+
+    public static Task<SdkResult> RunEditorConfigAsync(IEnumerable<string> arguments, CancellationToken cancellationToken) =>
+        RunCoreAsync(arguments, cancellationToken, enableLatestAnalyzers: false);
+
+    private static async Task<SdkResult> RunCoreAsync(IEnumerable<string> arguments, CancellationToken cancellationToken, bool enableLatestAnalyzers)
     {
         ProcessStartInfo info = new("dotnet")
         {
@@ -27,10 +33,13 @@ public static class SdkDiagnostics
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        // SDK analyzers/code fixes ship with the SDK; no new analyzer package is added.
-        // Environment properties also reach dotnet format's workspace evaluation.
-        info.Environment["EnableNETAnalyzers"] = "true";
-        info.Environment["AnalysisLevel"] = "latest-all";
+        // Existing diagnostic commands explicitly request latest SDK analysis.
+        // The EditorConfig command respects the target project's own settings instead.
+        if (enableLatestAnalyzers)
+        {
+            info.Environment["EnableNETAnalyzers"] = "true";
+            info.Environment["AnalysisLevel"] = "latest-all";
+        }
         foreach (string argument in arguments)
         {
             info.ArgumentList.Add(argument);

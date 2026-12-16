@@ -1,0 +1,139 @@
+# Project formatting output
+
+Run `styly` in a directory with a `.styly.toml` file (or beneath one) to format
+matching files. In an interactive terminal, Styly shows a spinner while formatting.
+Redirected output and verbose mode use a plain status line instead. Styly prints errors and a summary of checked, changed, unchanged,
+and failed files. Use `styly --verbose` (or `-v`) to list changed and unchanged
+files and print full exception details, including stack
+traces, for failures. Exception details can contain local paths or other sensitive
+information; review them before sharing. The single-file `styly format <file>` command
+continues to report whether that file was changed.
+
+## Record primary-constructor parameters
+
+Control line wrapping for parameter lists on `record` and `record struct`
+declarations:
+
+```toml
+[format.record_parameters]
+style = "preserve" # "preserve", "single_line", or "multi_line"
+```
+
+The default, `"preserve"`, retains whether the list was single- or multiline;
+multiline lists are normalized to one parameter per line. `"single_line"`
+compacts a list and `"multi_line"` expands it. Existing numeric settings remain
+supported (0, 1, and 2 respectively). Empty lists are left alone. Lists containing comments or directives
+are not explicitly rewrapped, to avoid moving them. This setting does not affect
+method parameters, class constructors, or invocation arguments.
+
+## Named enum settings
+
+`styly init` writes enum settings as descriptive snake_case strings, such as
+`namespace = "file"`, `sort = "none"`, and `style = "multi_line"`. Existing
+configuration files using numbers continue to work. Invalid enum names or numbers
+are reported as errors rather than silently choosing a behavior.
+
+## Native check and control-flow braces
+
+`styly --check` runs Styly's configured formatter without writing files. It
+returns 1 if any file would change or formatting fails, and 0 if all checked
+files are unchanged. Combine it with `--verbose` to list files. Unlike the
+optional SDK-backed command, this operation uses Styly's own formatting and
+`.styly.toml`, not `.editorconfig` or `dotnet format`.
+
+```toml
+[format.control_flow]
+braces = "always" # "preserve" (default) or "always"
+```
+
+`always` adds braces to supported `if`, `else`, loop, `using`, and `lock` bodies.
+Else-if chains remain chains. Comments, directives, labels and empty statements
+are conservatively skipped rather than moved. It never removes existing braces.
+This is an incremental native equivalent of the prefer-braces style, not full
+parity with every EditorConfig case.
+
+## Native expression and line-ending controls
+
+```toml
+[format.expressions]
+prefer_simple_default_expression = true # default: false
+prefer_null_pattern_over_reference_equals = true # default: false
+prefer_simplified_boolean_expressions = true # default: false
+prefer_not_pattern = true # default: false
+
+[format.whitespace]
+line_endings = "crlf" # "formatter_default" (default), "lf", or "crlf"
+```
+
+The opt-in default-expression rule converts `default(T)` to `default` only in
+variable declarations with the same explicit type. It skips `var`, arguments,
+conversions, comments and unresolved types. The target project must support C#
+7.1 or newer; Styly's loose-file formatter does not infer the project's language
+version. It deliberately covers fewer cases than the SDK analyzer.
+
+Line-ending normalization changes C# end-of-line trivia, including directive
+trivia, after formatting. It does not rewrite text inside string literals,
+multiline comments or disabled preprocessor text, so such files can still contain
+mixed line endings. The default retains Styly's earlier formatting behavior.
+
+The opt-in null-pattern rule replaces semantically verified
+`System.Object.ReferenceEquals(value, null)` with `(value is null)`. It leaves
+unknown or dynamic bindings, named arguments, comments, and ambiguous cases
+untouched. As with other semantic rewrites, review the diff and test the result.
+
+The opt-in boolean rule simplifies comparisons against `true` or `false` only
+when the other operand is known to be non-nullable `bool`; comments and
+unresolved or nullable types are skipped. The opt-in not-pattern rule converts
+`!(value is pattern)` to `(value is not pattern)` when it can do so without
+moving comments or changing pattern-variable bindings. Compound and existing
+`not` patterns are also skipped. `not` patterns require
+C# 9 or newer; the loose-file formatter does not infer project language versions.
+
+## Member qualification
+
+```toml
+[format.qualification]
+omit_this_for_fields = true      # defaults: false
+omit_this_for_properties = true
+omit_this_for_methods = true
+omit_this_for_events = true
+```
+
+These opt-in settings remove `this.` only if Roslyn resolves the unqualified
+expression to the same symbol. Shadowing, unresolved or ambiguous bindings,
+comments and directives cause the rewrite to be skipped. In loose-file mode,
+project references may not be available, so semantic rewrites may be skipped.
+This is not a complete equivalent of every SDK qualification case.
+
+## Predefined type keywords
+
+```toml
+[format.predefined_types]
+prefer_keywords_in_declarations = true # default: false
+prefer_keywords_in_member_access = true # default: false
+```
+
+These opt-in settings use keywords such as `int` in supported declarations and
+`int.Parse` in supported static member access. They require semantic resolution
+of the framework type; unknown types, comments and `nameof` member access are
+left unchanged. Nullable and complex declaration types are also left unchanged.
+This is a conservative subset, not full EditorConfig parity.
+
+## Native naming checks
+
+```toml
+[naming]
+check_interface_prefix = true  # default: false
+interface_prefix = "I"          # nonempty when the prefix check is enabled
+check_types_pascal_case = true  # default: false
+check_members_pascal_case = true # default: false
+```
+
+`styly --check` reports naming findings with file, line and column and returns
+1 when any are found. Plain `styly` does not run these checks. Styly never
+renames symbols. These syntax-only checks cover interface prefixes, class,
+struct, record, interface and enum names, and method, property and event names.
+Styly's simple PascalCase check requires an uppercase first character and no
+underscores; it is not identical to Roslyn's naming rules. It doesn't evaluate
+EditorConfig accessibilities, required modifiers, symbol kinds outside this list,
+project-level symbol identity or automatic naming fixes. All checks are opt-in.

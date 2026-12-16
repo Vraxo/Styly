@@ -1,0 +1,43 @@
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Styly.Cli;
+using Styly.Core;
+
+namespace Styly.Tests.Expressions;
+
+public class SimplifiedBooleanTests
+{
+    [Fact]
+    public void SimplifiesBoolComparisonsWithoutLosingPrecedence()
+    {
+        const string source = "class C { bool M(bool x, bool y) => (x == true) && (false != y); }";
+        FormatOptions options = new();
+        options.Expressions.PreferSimplifiedBooleanExpressions = true;
+        string result = CodeFormatter.Reformat(source, options);
+        var root = CSharpSyntaxTree.ParseText(result).GetRoot();
+        Assert.DoesNotContain(root.DescendantNodes().OfType<BinaryExpressionSyntax>(), n =>
+            n.IsKind(SyntaxKind.EqualsExpression) || n.IsKind(SyntaxKind.NotEqualsExpression));
+        Assert.Equal(result, CodeFormatter.Reformat(result, options));
+    }
+
+    [Fact]
+    public void LeavesNullableBoolAndCommentedCasesAlone()
+    {
+        const string source = "class C { bool M(bool? x, bool y) => (x == true) && (y == /*keep*/ true); }";
+        FormatOptions options = new();
+        options.Expressions.PreferSimplifiedBooleanExpressions = true;
+        string result = CodeFormatter.Reformat(source, options);
+        var root = CSharpSyntaxTree.ParseText(result).GetRoot();
+        Assert.Equal(2, root.DescendantNodes().OfType<BinaryExpressionSyntax>().Count(n => n.IsKind(SyntaxKind.EqualsExpression)));
+        Assert.Contains("/*keep*/", result);
+    }
+
+    [Fact]
+    public void BooleanRuleIsOptInAndConfigurable()
+    {
+        var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
+        Assert.False(defaults.Format.Expressions.PreferSimplifiedBooleanExpressions);
+        var config = ConfigurationToml.Deserialize("[format.expressions]\nprefer_simplified_boolean_expressions = true");
+        Assert.True(config.Format.Expressions.PreferSimplifiedBooleanExpressions);
+    }
+}

@@ -21,6 +21,8 @@ public static class Program
                 .WithDescription("Reports supported compiler/analyzer diagnostics and actionable guidance.");
             config.AddCommand<FixCommand>("fix")
                 .WithDescription($"Applies available code fixes for {string.Join("/", SupportedDiagnostics.FixableRuleIds)} and reports remaining diagnostics.");
+            config.AddCommand<EditorConfigCommand>("editorconfig")
+                .WithDescription("Check or apply SDK-supported EditorConfig formatting and analyzer fixes.");
             config.AddCommand<InitCommand>("init")
                 .WithDescription("Initializes a default .styly.toml configuration file.");
             config.AddCommand<FormatCommand>("format")

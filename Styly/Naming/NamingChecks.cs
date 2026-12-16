@@ -1,0 +1,66 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Styly.Naming;
+
+public sealed record NamingFinding(string Name, string Message, int Line, int Column);
+
+/// <summary>Conservative syntax-only naming checks; never renames declarations.</summary>
+public static class NamingChecks
+{
+    public static IReadOnlyList<NamingFinding> Analyze(SyntaxNode root, NamingOptions options)
+    {
+        if (options.CheckInterfacePrefix && string.IsNullOrEmpty(options.InterfacePrefix))
+            throw new InvalidDataException("naming.interface_prefix must not be empty when the interface check is enabled.");
+
+        List<NamingFinding> findings = [];
+        foreach (SyntaxNode node in root.DescendantNodes())
+        {
+            if (node is BaseTypeDeclarationSyntax type)
+            {
+                if (type is InterfaceDeclarationSyntax && options.CheckInterfacePrefix &&
+                    !type.Identifier.ValueText.StartsWith(options.InterfacePrefix, StringComparison.Ordinal))
+                    Add(type.Identifier, $"Interface names must start with '{options.InterfacePrefix}'.", findings);
+                if (options.CheckTypesPascalCase && !IsPascalCase(type.Identifier.ValueText))
+                    Add(type.Identifier, "Type name must use PascalCase.", findings);
+            }
+
+            if (!options.CheckMembersPascalCase)
+                continue;
+
+            switch (node)
+            {
+                case MethodDeclarationSyntax method:
+                    CheckMember(method.Identifier, findings);
+                    break;
+                case PropertyDeclarationSyntax property:
+                    CheckMember(property.Identifier, findings);
+                    break;
+                case EventDeclarationSyntax @event:
+                    CheckMember(@event.Identifier, findings);
+                    break;
+                case EventFieldDeclarationSyntax eventField:
+                    foreach (VariableDeclaratorSyntax variable in eventField.Declaration.Variables)
+                        CheckMember(variable.Identifier, findings);
+                    break;
+            }
+        }
+        return findings;
+    }
+
+    // This is Styly's simple convention, not a claim to reproduce every Roslyn naming heuristic.
+    private static bool IsPascalCase(string name) =>
+        name.Length > 0 && char.IsUpper(name[0]) && !name.Contains('_');
+
+    private static void CheckMember(SyntaxToken token, List<NamingFinding> findings)
+    {
+        if (!IsPascalCase(token.ValueText))
+            Add(token, "Member name must use PascalCase.", findings);
+    }
+
+    private static void Add(SyntaxToken token, string message, List<NamingFinding> findings)
+    {
+        var position = token.GetLocation().GetLineSpan().StartLinePosition;
+        findings.Add(new(token.ValueText, message, position.Line + 1, position.Character + 1));
+    }
+}
