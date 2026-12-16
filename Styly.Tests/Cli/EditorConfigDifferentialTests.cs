@@ -112,6 +112,8 @@ public class EditorConfigDifferentialTests
             var native = await Run(directory, styly, "--project", project, "--check");
             Assert.NotEqual(0, native.Code);
             Assert.Contains("xUnit Assert.Single predicate", native.Output);
+            Assert.Contains(source + "(", native.Output);
+            Assert.DoesNotContain("\u001b[", native.Output);
             Assert.Equal(input, await File.ReadAllTextAsync(source));
 
             const string cancellation = "using System.IO; using System.Threading.Tasks; using Xunit; public class C { [Fact] public async Task Test() { await File.ReadAllTextAsync(\"test.txt\"); } }";
