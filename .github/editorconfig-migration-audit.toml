@@ -15,6 +15,12 @@ braces = 'always'
 [format.expression_bodies]
 use_block_methods = true
 
+[format.parentheses]
+add_arithmetic_clarity = true
+add_relational_clarity = true
+add_other_binary_clarity = true
+remove_simple_operand_parentheses = true
+
 [format.modifiers]
 prefer_readonly_unmodified_private_integer_fields = true
 
