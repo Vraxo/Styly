@@ -51,6 +51,8 @@ public static class CodeFormatter
         {
             root = new ControlFlowBraceRewriter().Visit(root)!;
         }
+        if (formatOptions.Usings.MoveGlobalQualifiedOutsideNamespace)
+            root = new GlobalUsingPlacementRewriter().Visit(root)!;
         root = new AdditionalSyntacticStylesRewriter(formatOptions.Expressions).Visit(root)!;
         if (formatOptions.Expressions.PreferThrowExpressionForLiteralReturn)
             root = new ThrowExpressionRewriter().Visit(root)!;
@@ -64,7 +66,8 @@ public static class CodeFormatter
         if (formatOptions.Expressions.PreferSimpleUsingStatement)
             root = new SimpleUsingRewriter().Visit(root)!;
         document = document.WithSyntaxRoot(root);
-        if (formatOptions.Expressions.DiscardUnusedInvocationResults || formatOptions.Expressions.DiscardUnreadLocalAssignments ||
+        if (formatOptions.Expressions.PreferIfOverBooleanConditionalAssignment || formatOptions.Expressions.PreferExplicitTupleElementNames ||
+            formatOptions.Expressions.DiscardUnusedInvocationResults || formatOptions.Expressions.DiscardUnreadLocalAssignments ||
             formatOptions.Expressions.PreferNullConditionalForStringLength || formatOptions.Expressions.PreferIndexForLastStringCharacter ||
             formatOptions.Expressions.PreferRangeForLiteralSubstring)
         {

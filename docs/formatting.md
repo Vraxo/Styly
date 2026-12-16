@@ -305,3 +305,16 @@ directives, replaced tokens and unsupported constructs may prevent preservation.
 These opt-ins overlap with, but do not fully implement, the experimental
 EditorConfig whitespace rules. Explicit Styly spacing and syntax transformations
 can interact with these preferences; review the resulting formatting.
+
+`[format.usings]` `move_global_qualified_outside_namespace` moves namespace
+imports only in a single-namespace file with no other imports, aliases,
+directives, comments, nested namespaces, or member name references, and only
+for `global::`-qualified imports. This avoids changing name binding; it does
+not handle the full using-placement rule.
+
+`[format.expressions]` `prefer_explicit_tuple_element_names` replaces `ItemN`
+with the corresponding resolved explicit tuple name for simple receivers; it
+skips `nameof`, lambdas, comments and unresolved symbols. The opt-in
+`prefer_if_over_boolean_conditional_assignment` expands a conditional assignment
+only when its target and condition are non-ref Boolean locals or parameters and
+its branches are Boolean literals. Both are partial style implementations.

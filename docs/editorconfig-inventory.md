@@ -13,7 +13,7 @@ the current repository configuration, not every possible EditorConfig property.
 | --- | --- | --- | --- |
 | `[*.cs]` | `csharp_style_prefer_primary_constructors` | `false:suggestion` | Not verified / no direct setting |
 | `[*.cs]` | `csharp_indent_labels` | `one_less_than_current` | Not verified / no direct setting |
-| `[*.cs]` | `csharp_using_directive_placement` | `outside_namespace:silent` | Not verified / no direct setting |
+| `[*.cs]` | `csharp_using_directive_placement` | `outside_namespace:silent` | Native `format.usings.move_global_qualified_outside_namespace` (partial; opt-in) |
 | `[*.cs]` | `csharp_prefer_simple_using_statement` | `true:suggestion` | Native `format.expressions.prefer_simple_using_statement` (partial; opt-in) |
 | `[*.cs]` | `csharp_prefer_braces` | `true:silent` | Native `format.control_flow.braces` (partial; conservative skips) |
 | `[*.cs]` | `csharp_style_namespace_declarations` | `file_scoped:silent` | Namespace conversion (limited) |
@@ -108,9 +108,9 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.{cs,vb}]` | `dotnet_style_prefer_auto_properties` | `true:silent` | Not verified / no direct setting |
 | `[*.{cs,vb}]` | `dotnet_style_object_initializer` | `true:suggestion` | Not verified / no direct setting |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_simplified_boolean_expressions` | `true:suggestion` | Native `format.expressions.prefer_simplified_boolean_expressions` (partial; opt-in) |
-| `[*.{cs,vb}]` | `dotnet_style_prefer_conditional_expression_over_assignment` | `false:silent` | Not verified / no direct setting |
+| `[*.{cs,vb}]` | `dotnet_style_prefer_conditional_expression_over_assignment` | `false:silent` | Native `format.expressions.prefer_if_over_boolean_conditional_assignment` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_conditional_expression_over_return` | `false:silent` | Native `format.expressions.prefer_if_over_boolean_conditional_return` (partial; opt-in) |
-| `[*.{cs,vb}]` | `dotnet_style_explicit_tuple_names` | `true:suggestion` | Not verified / no direct setting |
+| `[*.{cs,vb}]` | `dotnet_style_explicit_tuple_names` | `true:suggestion` | Native `format.expressions.prefer_explicit_tuple_element_names` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_inferred_tuple_names` | `true:suggestion` | Native `format.expressions.prefer_inferred_tuple_names` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_inferred_anonymous_type_member_names` | `true:suggestion` | Native `format.expressions.prefer_inferred_anonymous_type_member_names` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_compound_assignment` | `true:suggestion` | Native `format.expressions.prefer_compound_assignment` (partial; opt-in) |

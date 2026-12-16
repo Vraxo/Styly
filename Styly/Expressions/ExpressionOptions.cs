@@ -3,6 +3,8 @@ namespace Styly.Expressions;
 /// <summary>Conservative, opt-in expression simplifications.</summary>
 public sealed class ExpressionOptions
 {
+    public bool PreferIfOverBooleanConditionalAssignment { get; set; }
+    public bool PreferExplicitTupleElementNames { get; set; }
     public bool DiscardUnusedInvocationResults { get; set; }
     public bool DiscardUnreadLocalAssignments { get; set; }
     public bool PreferNullConditionalForStringLength { get; set; }

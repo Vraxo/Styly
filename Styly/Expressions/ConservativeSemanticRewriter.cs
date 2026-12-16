@@ -9,6 +9,16 @@ internal sealed class ConservativeSemanticRewriter(SemanticModel model, Expressi
 {
     public override SyntaxNode? VisitExpressionStatement(ExpressionStatementSyntax node)
     {
+        if (options.PreferIfOverBooleanConditionalAssignment && Safe(node) && node.Parent is BlockSyntax &&
+            node.Expression is AssignmentExpressionSyntax assignmentForIf && assignmentForIf.IsKind(SyntaxKind.SimpleAssignmentExpression) &&
+            assignmentForIf.Left is IdentifierNameSyntax target && assignmentForIf.Right is ConditionalExpressionSyntax conditional &&
+            conditional.Condition is IdentifierNameSyntax condition && IsBooleanLiteral(conditional.WhenTrue) && IsBooleanLiteral(conditional.WhenFalse) &&
+            IsUnaliasedBoolean(model.GetSymbolInfo(target).Symbol) && IsUnaliasedBoolean(model.GetSymbolInfo(condition).Symbol))
+        {
+            StatementSyntax yes = SyntaxFactory.ExpressionStatement(SyntaxFactory.AssignmentExpression(SyntaxKind.SimpleAssignmentExpression, target.WithoutTrivia(), conditional.WhenTrue.WithoutTrivia()));
+            StatementSyntax no = SyntaxFactory.ExpressionStatement(SyntaxFactory.AssignmentExpression(SyntaxKind.SimpleAssignmentExpression, target.WithoutTrivia(), conditional.WhenFalse.WithoutTrivia()));
+            return SyntaxFactory.IfStatement(condition.WithoutTrivia(), yes, SyntaxFactory.ElseClause(no)).WithTriviaFrom(node);
+        }
         // A later local named `_` can also change how a newly inserted discard binds.
         // Conservatively skip the entire enclosing function when any such token exists.
         SyntaxNode scope = node.Ancestors().FirstOrDefault(n => n is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax)
@@ -73,6 +83,34 @@ internal sealed class ConservativeSemanticRewriter(SemanticModel model, Expressi
             return base.VisitInvocationExpression(node);
         return SyntaxFactory.ParseExpression($"{literal.WithoutTrivia()}[{number.WithoutTrivia()}..]").WithTriviaFrom(node);
     }
+
+    public override SyntaxNode? VisitMemberAccessExpression(MemberAccessExpressionSyntax node)
+    {
+        if (!options.PreferExplicitTupleElementNames || !Safe(node) || node.Expression is not IdentifierNameSyntax ||
+            node.Ancestors().Any(a => a is AnonymousFunctionExpressionSyntax || a is InvocationExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.ValueText: "nameof" } }) ||
+            !node.Name.Identifier.ValueText.StartsWith("Item", StringComparison.Ordinal) ||
+            !int.TryParse(node.Name.Identifier.ValueText.AsSpan(4), out int ordinal) || ordinal < 1 ||
+            model.GetTypeInfo(node.Expression).Type is not INamedTypeSymbol { IsTupleType: true } tuple || ordinal > tuple.TupleElements.Length ||
+            model.GetSymbolInfo(node).Symbol is not IFieldSymbol field)
+            return base.VisitMemberAccessExpression(node);
+        IFieldSymbol element = tuple.TupleElements[ordinal - 1];
+        if (!element.IsExplicitlyNamedTupleElement || element.Name == node.Name.Identifier.ValueText ||
+            !SymbolEqualityComparer.Default.Equals(element.CorrespondingTupleField, field))
+            return base.VisitMemberAccessExpression(node);
+        string identifier = SyntaxFacts.GetKeywordKind(element.Name) != SyntaxKind.None || SyntaxFacts.GetContextualKeywordKind(element.Name) != SyntaxKind.None
+            ? "@" + element.Name : element.Name;
+        if (SyntaxFactory.ParseName(identifier) is not IdentifierNameSyntax name || name.ContainsDiagnostics)
+            return base.VisitMemberAccessExpression(node);
+        return node.WithName(name.WithTriviaFrom(node.Name));
+    }
+
+    private static bool IsBooleanLiteral(ExpressionSyntax node) => node.IsKind(SyntaxKind.TrueLiteralExpression) || node.IsKind(SyntaxKind.FalseLiteralExpression);
+    private static bool IsUnaliasedBoolean(ISymbol? symbol) => symbol switch
+    {
+        ILocalSymbol { RefKind: RefKind.None, Type.SpecialType: SpecialType.System_Boolean } => true,
+        IParameterSymbol { RefKind: RefKind.None, Type.SpecialType: SpecialType.System_Boolean } => true,
+        _ => false
+    };
 
     private static bool InUncapturedMethod(SyntaxNode node) =>
         node.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { Body: { } body } &&
