@@ -129,11 +129,14 @@ def main():
                                                   fromfile=name + ' (first pass)', tofile=name + ' (second pass)'))
         diff = ''.join(diffs)
         (output / 'styly-second-pass.diff').write_text(diff, encoding='utf-8')
-        # These annotations are deliberately bounded; the complete logs and diff are artifacts.
-        for line in (line for line in sdk_after_log.splitlines() if SDK_DIAGNOSTIC.search(line)):
-            print('::notice::SDK after Styly: ' + line.replace('%', '%25')[:900])
-        for line in diff.splitlines()[:80]:
-            print('::notice::Second pass diff: ' + line.replace('%', '%25')[:900])
+        # GitHub caps annotations per step. Bundle each bounded excerpt in a
+        # single annotation; the full logs and diff remain in the artifact.
+        def notice(label, text):
+            escaped = text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+            print('::notice::' + label + escaped)
+        notice('Second pass diff: ', '\n'.join(diff.splitlines()[:100])[:12000])
+        notice('SDK after Styly: ', '\n'.join(line for line in sdk_after_log.splitlines()
+                                                if SDK_DIAGNOSTIC.search(line))[:10000])
         report = {'scope': 'three selected C# files only; not repository-wide parity', 'sample': SAMPLE,
                   'before': {'sdk': sdk_before, 'styly': native_before}, 'styly_format': formatted,
                   'after': {'sdk': sdk_result(sdk_after_code, sdk_after_log), 'styly': native_after},
