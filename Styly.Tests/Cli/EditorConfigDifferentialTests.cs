@@ -87,6 +87,40 @@ public class EditorConfigDifferentialTests
     }
 
     [Fact]
+    public async Task XunitSingleWhereAdvisoryAgreesWithAnalyzerOnOnePattern()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"styly-xunit-differential-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            string configuration = Path.GetFileName(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..")));
+            string framework = Path.GetFileName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
+            string repository = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+            string styly = Path.Combine(repository, "Styly", "bin", configuration, framework, "Styly.dll");
+            string project = Path.Combine(directory, "fixture.csproj");
+            string source = Path.Combine(directory, "C.cs");
+            await File.WriteAllTextAsync(project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup><ItemGroup><PackageReference Include=\"xunit.v3\" Version=\"3.2.2\" /></ItemGroup></Project>");
+            await File.WriteAllTextAsync(Path.Combine(directory, ".editorconfig"), "root = true\n" + await File.ReadAllTextAsync(Path.Combine(repository, ".editorconfig")));
+            await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['C.cs']\n[checks]\nformatting = 'off'\nprefer_xunit_single_predicate = 'warning'\n");
+            const string input = "using System.Linq; using Xunit; class C { void M(int[] xs) { Assert.Single(xs.Where(x => x > 0)); } }";
+            await File.WriteAllTextAsync(source, input);
+            var restore = await Run(directory, "restore", project);
+            Assert.True(restore.Code == 0, restore.Output);
+            var sdk = await Run(directory, "format", "analyzers", project, "--no-restore", "--verify-no-changes", "--severity", "info", "--diagnostics", "xUnit2031");
+            Assert.NotEqual(0, sdk.Code);
+            Assert.Contains("xUnit2031", sdk.Output, StringComparison.OrdinalIgnoreCase);
+            var native = await Run(directory, styly, "--project", project, "--check");
+            Assert.NotEqual(0, native.Code);
+            Assert.Contains("xUnit Assert.Single predicate", native.Output);
+            Assert.Equal(input, await File.ReadAllTextAsync(source));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task MixedOperatorParenthesesMatchSdkOnSelectedCases()
     {
         string directory = Path.Combine(Path.GetTempPath(), $"styly-parens-differential-{Guid.NewGuid():N}");

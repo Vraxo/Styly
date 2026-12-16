@@ -173,7 +173,7 @@ public class NativeChecksTests
     {
         using AdhocWorkspace workspace = new();
         var refs = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator)
-            .Append(typeof(Xunit.Assert).Assembly.Location).Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Append(typeof(Assert).Assembly.Location).Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(p => MetadataReference.CreateFromFile(p));
         var project = workspace.AddProject("Test", LanguageNames.CSharp).WithMetadataReferences(refs)
             .WithParseOptions(new CSharpParseOptions(languageVersion));
