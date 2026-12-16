@@ -249,3 +249,15 @@ regardless of its displayed severity. They do not rename or support VB and do
 not import EditorConfig. Matching is syntax-based, excludes explicit interface
 implementations, and uses a simple capitalization check rather than Roslyn's
 full word-breaking rules. The old flat `[naming]` switches remain available.
+
+Additional opt-in expression controls are `prefer_null_check_over_object_type_check`
+(simple `x is object`), `prefer_if_over_boolean_conditional_return` (literal
+Boolean branches only), `prefer_static_literal_local_functions` (parameterless
+literal-returning local functions), `prefer_static_literal_lambdas` (literal
+bodies assigned to explicit delegate variables), `prefer_coalesce_for_null_parameter`
+(uncaptured by-value string parameters and string-literal fallback), and
+`prefer_unbound_generic_in_nameof` (direct generic type arguments in `nameof`).
+All skip comments and directives, and are deliberately narrower than the
+corresponding EditorConfig styles. Static local functions require C# 8, static
+lambdas C# 9, `is not null` C# 9, and unbound generic `nameof` C# 14 or newer.
+Loose-file formatting cannot infer the project's language version.
