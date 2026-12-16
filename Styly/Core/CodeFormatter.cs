@@ -49,6 +49,9 @@ public static class CodeFormatter
             root = new ControlFlowBraceRewriter().Visit(root)!;
         }
         root = new AdditionalSyntacticStylesRewriter(formatOptions.Expressions).Visit(root)!;
+        if (formatOptions.Expressions.PreferThrowExpressionForLiteralReturn)
+            root = new ThrowExpressionRewriter().Visit(root)!;
+        root = new ConservativeModifierRewriter(formatOptions.Modifiers).Visit(root)!;
         if (formatOptions.Expressions.PreferExtendedPropertyPattern)
             root = new ExtendedPropertyPatternRewriter().Visit(root)!;
         if (formatOptions.Expressions.PreferSimplifiedInterpolation)
@@ -57,6 +60,14 @@ public static class CodeFormatter
         root = new ParenthesesRewriter(formatOptions.Parentheses).Visit(root)!;
         if (formatOptions.Expressions.PreferSimpleUsingStatement)
             root = new SimpleUsingRewriter().Visit(root)!;
+        document = document.WithSyntaxRoot(root);
+        if (formatOptions.Expressions.DiscardUnusedInvocationResults || formatOptions.Expressions.DiscardUnreadLocalAssignments ||
+            formatOptions.Expressions.PreferNullConditionalForStringLength || formatOptions.Expressions.PreferIndexForLastStringCharacter ||
+            formatOptions.Expressions.PreferRangeForLiteralSubstring)
+        {
+            (SemanticModel model, SyntaxNode semanticRoot) = await GetContext(document);
+            root = new ConservativeSemanticRewriter(model, formatOptions.Expressions).Visit(semanticRoot)!;
+        }
         root = ApplyBasicCleaning(root);
         document = document.WithSyntaxRoot(root);
         document = await ApplySemanticRewritersAsync(document, formatOptions);

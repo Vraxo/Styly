@@ -261,3 +261,32 @@ All skip comments and directives, and are deliberately narrower than the
 corresponding EditorConfig styles. Static local functions require C# 8, static
 lambdas C# 9, `is not null` C# 9, and unbound generic `nameof` C# 14 or newer.
 Loose-file formatting cannot infer the project's language version.
+
+### Additional conservative styles
+
+All options below default to false. They are narrow, independent subsets of the
+corresponding EditorConfig rules, not full replacements:
+
+- `[format.modifiers]` `add_internal_to_top_level_types` makes implicit internal
+  accessibility explicit on non-partial top-level classes, interfaces, structs,
+  and enums. `prefer_readonly_empty_structs` handles only empty non-partial
+  structs. `prefer_readonly_literal_struct_members` handles parameterless
+  expression-bodied struct methods returning a literal. `prefer_readonly_unused_private_fields`
+  handles private integer fields initialized with a literal and not otherwise
+  referenced in the containing non-partial type. As with other readonly changes,
+  reflection or external serialization can observe changed metadata.
+- `[format.expressions]` `prefer_throw_expression_for_literal_return` folds an
+  identifier-conditioned if/throw followed by a literal return.
+  `discard_unused_invocation_results` discards resolved non-void method calls;
+  `discard_unread_local_assignments` handles only unread integer locals assigned
+  an integer-returning call. Both skip scopes where `_` resolves to a symbol.
+- `prefer_null_conditional_for_string_length` rewrites a null test of an
+  uncaptured by-value string parameter to `?.Length`; `prefer_index_for_last_string_character`
+  handles that kind of parameter indexed by its length minus one.
+  `prefer_range_for_literal_substring` handles in-bounds literal string
+  `Substring` calls. These skip lambdas, unsupported targets, comments, and
+  directives where applicable.
+
+Index and range syntax requires C# 8 or newer; loose-file formatting cannot
+infer the project's language version. Opt-in transformations should be
+reviewed and tested for the consuming project.
