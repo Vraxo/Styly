@@ -36,16 +36,23 @@ public class ProjectSemanticContextTests
 
             await File.WriteAllTextAsync(project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework><LangVersion>8</LangVersion></PropertyGroup></Project>");
             const string newerPattern = "class C { bool M(object o) => o is object; }";
+            const string earlierFile = "class Earlier{}";
+            string earlierPath = Path.Combine(directory, "A.cs");
+            await File.WriteAllTextAsync(earlierPath, earlierFile);
             await File.WriteAllTextAsync(source, newerPattern);
-            await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['C.cs']\n[format.expressions]\nprefer_null_check_over_object_type_check = true\n");
+            await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['*.cs']\n[format.expressions]\nprefer_null_check_over_object_type_check = true\n");
             var unsafeRewrite = await Run(directory, styly, "--project", project);
             Assert.NotEqual(0, unsafeRewrite.Code);
             Assert.Contains("compiler error", unsafeRewrite.Output);
             Assert.Equal(newerPattern, await File.ReadAllTextAsync(source));
+            Assert.Equal(earlierFile, await File.ReadAllTextAsync(earlierPath));
+            Assert.Contains("not written", unsafeRewrite.Output);
             var unsafeCheck = await Run(directory, styly, "--project", project, "--check");
             Assert.NotEqual(0, unsafeCheck.Code);
             Assert.Contains("compiler error", unsafeCheck.Output);
             Assert.Equal(newerPattern, await File.ReadAllTextAsync(source));
+            Assert.Equal(earlierFile, await File.ReadAllTextAsync(earlierPath));
+            File.Delete(earlierPath);
 
             string library = Path.Combine(directory, "lib");
             Directory.CreateDirectory(library);
