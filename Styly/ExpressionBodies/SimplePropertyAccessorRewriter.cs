@@ -22,6 +22,7 @@ internal sealed class SimplePropertyAccessorRewriter(SemanticModel model) : CSha
         if (expression is null || model.GetSymbolInfo(expression).Symbol is not IFieldSymbol { IsImplicitlyDeclared: true } field ||
             !SymbolEqualityComparer.Default.Equals(field.AssociatedSymbol, model.GetDeclaredSymbol(property)))
             return base.VisitAccessorDeclaration(node);
-        return node.WithBody(null).WithExpressionBody(null).WithSemicolonToken(SyntaxFactory.Token(SyntaxKind.SemicolonToken));
+        return node.WithBody(null).WithExpressionBody(null).WithSemicolonToken(SyntaxFactory.Token(SyntaxKind.SemicolonToken))
+            .NormalizeWhitespace().WithTriviaFrom(node);
     }
 }

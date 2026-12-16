@@ -11,14 +11,14 @@ internal sealed class LambdaBodyRewriter(SemanticModel model) : CSharpSyntaxRewr
     {
         if (!TryExpression(node, out ExpressionSyntax? expression))
             return base.VisitSimpleLambdaExpression(node);
-        return node.WithBody(expression!.WithTriviaFrom(node.Block!));
+        return node.WithBody(expression!.WithoutTrivia()).NormalizeWhitespace().WithTriviaFrom(node);
     }
 
     public override SyntaxNode? VisitParenthesizedLambdaExpression(ParenthesizedLambdaExpressionSyntax node)
     {
         if (!TryExpression(node, out ExpressionSyntax? expression))
             return base.VisitParenthesizedLambdaExpression(node);
-        return node.WithBody(expression!.WithTriviaFrom(node.Block!));
+        return node.WithBody(expression!.WithoutTrivia()).NormalizeWhitespace().WithTriviaFrom(node);
     }
 
     private bool TryExpression(LambdaExpressionSyntax node, out ExpressionSyntax? expression)
