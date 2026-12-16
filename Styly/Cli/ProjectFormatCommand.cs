@@ -87,6 +87,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         int unchangedCount = 0;
         int namingCount = 0;
         int nativeCount = 0;
+        CheckSeverity formattingSeverity = config.Checks.Categories.Apply(config.Checks.Formatting, CheckCategory.Style);
 
         async Task FormatFilesAsync()
         {
@@ -121,10 +122,10 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             await AnsiConsole.Status().StartAsync("Formatting files...", async _ => await FormatFilesAsync());
         }
 
-        string changedLabel = check ? config.Checks.Formatting == CheckSeverity.Off ? "formatting changes ignored" : "would change" : "changed";
+        string changedLabel = check ? formattingSeverity == CheckSeverity.Off ? "formatting changes ignored" : "would change" : "changed";
         AnsiConsole.WriteLine($"Done. {filePaths.Count} files checked, {changedCount} {changedLabel}, {unchangedCount} unchanged, {failedCount} failed.");
-        if (check && changedCount > 0 && config.Checks.Formatting != CheckSeverity.Off)
-            AnsiConsole.WriteLine($"Formatting severity: {config.Checks.Formatting.ToString().ToLowerInvariant()}.");
+        if (check && changedCount > 0 && formattingSeverity != CheckSeverity.Off)
+            AnsiConsole.WriteLine($"Formatting severity: {formattingSeverity.ToString().ToLowerInvariant()}.");
         if (check && config.Naming.HasEnabledRules())
             AnsiConsole.WriteLine($"{namingCount} naming finding(s). Naming checks do not rename symbols.");
         if (check && config.Checks.HasNativeChecks())
@@ -133,7 +134,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         {
             CliOutput.Error("Run styly --verbose for exception details.");
         }
-        return failedCount > 0 || (check && (changedCount > 0 && config.Checks.Formatting != CheckSeverity.Off || namingCount > 0 || nativeCount > 0)) ? 1 : 0;
+        return failedCount > 0 || (check && (changedCount > 0 && formattingSeverity != CheckSeverity.Off || namingCount > 0 || nativeCount > 0)) ? 1 : 0;
     }
 
     private static AdhocWorkspace CreateSemanticWorkspace()
@@ -166,9 +167,13 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             {
                 SyntaxNode root = await document.GetSyntaxRootAsync() ?? throw new InvalidOperationException("Could not get syntax root.");
                 IReadOnlyList<NamingFinding> findings = NamingChecks.Analyze(root, naming);
-                namingCount = findings.Count;
                 foreach (NamingFinding finding in findings)
-                    CliOutput.Error($"{filePath}({finding.Line},{finding.Column}): {finding.Severity.ToString().ToLowerInvariant()}: {finding.Message} ({finding.Name})");
+                {
+                    CheckSeverity severity = checks.Categories.Apply((CheckSeverity)finding.Severity, CheckCategory.Naming);
+                    if (severity == CheckSeverity.Off) continue;
+                    namingCount++;
+                    CliOutput.Error($"{filePath}({finding.Line},{finding.Column}): {severity.ToString().ToLowerInvariant()}: {finding.Message} ({finding.Name})");
+                }
             }
             if (check && checks.HasNativeChecks())
             {

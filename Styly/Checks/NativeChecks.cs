@@ -14,6 +14,18 @@ public static class NativeChecks
             CheckNamespace(root, options, filePath, configDirectory, findings);
         foreach (SyntaxNode node in root.DescendantNodes())
         {
+            if (options.PreferDeconstructedTuple != CheckSeverity.Off && node is VariableDeclaratorSyntax tupleVariable && IsDeconstructCandidate(tupleVariable, model))
+                Add(findings, options.PreferDeconstructedTuple, tupleVariable.Identifier, "Consider deconstructing this tuple declaration.");
+
+            if (options.PreferLocalFunction != CheckSeverity.Off && node is VariableDeclaratorSyntax anonymousVariable && IsLocalFunctionCandidate(anonymousVariable, model))
+                Add(findings, options.PreferLocalFunction, anonymousVariable.Identifier, "Consider a local function instead of this anonymous function.");
+
+            if (options.PreferUtf8StringLiteral != CheckSeverity.Off && node is InvocationExpressionSyntax utf8Call && IsUtf8Candidate(utf8Call, model))
+                Add(findings, options.PreferUtf8StringLiteral, utf8Call.GetFirstToken(), "Consider a UTF-8 string literal; verify encoding and lifetime requirements.");
+
+            if (options.PreferCollectionCountOverAny != CheckSeverity.Off && node is InvocationExpressionSyntax anyCall && IsAnyCandidate(anyCall, model))
+                Add(findings, options.PreferCollectionCountOverAny, anyCall.GetFirstToken(), "Consider the collection Count property instead of Enumerable.Any().", CheckCategory.Performance);
+
             if (options.AvoidPrimaryConstructors != CheckSeverity.Off && node is TypeDeclarationSyntax type &&
                 type is ClassDeclarationSyntax or StructDeclarationSyntax && type.ParameterList is not null)
                 Add(findings, options.AvoidPrimaryConstructors, type.Identifier, "Avoid primary constructors.");
@@ -40,8 +52,61 @@ public static class NativeChecks
             if (options.UnusedPrivateStaticParameter != CheckSeverity.Off && node is MethodDeclarationSyntax methodDeclaration)
                 CheckUnusedParameters(methodDeclaration, model, options.UnusedPrivateStaticParameter, findings);
         }
-        return findings;
+        return findings.Select(f => f with { Severity = options.Categories.Apply(f.Severity, f.Category) })
+            .Where(f => f.Severity != CheckSeverity.Off).ToArray();
     }
+
+    private static bool IsDeconstructCandidate(VariableDeclaratorSyntax variable, SemanticModel model)
+    {
+        if (variable.Parent is not VariableDeclarationSyntax { Variables.Count: 1, Parent: LocalDeclarationStatementSyntax } ||
+            variable.Initializer?.Value is not TupleExpressionSyntax { Arguments.Count: 2 } ||
+            model.GetDeclaredSymbol(variable) is not ILocalSymbol { Type: INamedTypeSymbol { IsTupleType: true } } local ||
+            variable.FirstAncestorOrSelf<MethodDeclarationSyntax>() is not MethodDeclarationSyntax method) return false;
+        var uses = method.DescendantNodes().OfType<IdentifierNameSyntax>()
+            .Where(n => SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(n).Symbol, local)).ToArray();
+        return uses.Length > 0 && uses.All(n => n.Parent is MemberAccessExpressionSyntax access && access.Expression == n &&
+            model.GetSymbolInfo(access).Symbol is IFieldSymbol { CorrespondingTupleField: not null } &&
+            access.Parent is not (AssignmentExpressionSyntax or ArgumentSyntax) &&
+            !access.Ancestors().Any(a => a is InvocationExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.ValueText: "nameof" } }));
+    }
+
+    private static bool IsLocalFunctionCandidate(VariableDeclaratorSyntax variable, SemanticModel model)
+    {
+        if (variable.Parent is not VariableDeclarationSyntax { Variables.Count: 1, Parent: LocalDeclarationStatementSyntax } declaration || declaration.Type.IsVar ||
+            variable.Initializer?.Value is not AnonymousMethodExpressionSyntax { ParameterList: null, Block.Statements.Count: 1 } anonymous ||
+            anonymous.Block.Statements[0] is not ReturnStatementSyntax { Expression: LiteralExpressionSyntax literal } ||
+            model.GetConstantValue(literal) is not { HasValue: true, Value: int } ||
+            model.GetDeclaredSymbol(variable) is not ILocalSymbol { Type: INamedTypeSymbol { TypeKind: TypeKind.Delegate, DelegateInvokeMethod: { Parameters.Length: 0, ReturnType.SpecialType: SpecialType.System_Int32 } } } local ||
+            variable.FirstAncestorOrSelf<MethodDeclarationSyntax>() is not MethodDeclarationSyntax method) return false;
+        var uses = method.DescendantNodes().OfType<IdentifierNameSyntax>().Where(n => SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(n).Symbol, local)).ToArray();
+        return uses.Length > 0 && uses.All(n => n.Parent is InvocationExpressionSyntax invocation && invocation.Expression == n);
+    }
+
+    private static bool IsUtf8Candidate(InvocationExpressionSyntax node, SemanticModel model)
+    {
+        if (node.ArgumentList.Arguments.Count != 1 || node.ArgumentList.Arguments[0].Expression is not LiteralExpressionSyntax literal ||
+            !literal.IsKind(SyntaxKind.StringLiteralExpression) || node.Expression is not MemberAccessExpressionSyntax { Expression: MemberAccessExpressionSyntax encoding } ||
+            model.GetSymbolInfo(encoding).Symbol is not IPropertySymbol { Name: "UTF8", IsStatic: true } property ||
+            property.ContainingType.ToDisplayString() != "System.Text.Encoding" ||
+            model.GetSymbolInfo(node).Symbol is not IMethodSymbol { Name: "GetBytes", Parameters.Length: 1 } method ||
+            method.ContainingType.ToDisplayString() != "System.Text.Encoding" || method.Parameters[0].Type.SpecialType != SpecialType.System_String ||
+            node.Parent is not EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax declaration } } || declaration.Type.IsVar ||
+            model.GetTypeInfo(node).ConvertedType is not INamedTypeSymbol { MetadataName: "ReadOnlySpan`1", TypeArguments.Length: 1 } target ||
+            target.ContainingNamespace.ToDisplayString() != "System" || target.TypeArguments[0].SpecialType != SpecialType.System_Byte) return false;
+        // Invalid surrogate sequences are not valid UTF-8 string literals.
+        string text = literal.Token.ValueText;
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (char.IsHighSurrogate(text[i])) { if (++i >= text.Length || !char.IsLowSurrogate(text[i])) return false; }
+            else if (char.IsLowSurrogate(text[i])) return false;
+        }
+        return true;
+    }
+
+    private static bool IsAnyCandidate(InvocationExpressionSyntax node, SemanticModel model) =>
+        node.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "Any" && node.ArgumentList.Arguments.Count == 0 &&
+        model.GetSymbolInfo(node).Symbol is IMethodSymbol { ReducedFrom: { } original } && original.ContainingType.ToDisplayString() == "System.Linq.Enumerable" &&
+        model.GetTypeInfo(member.Expression).Type is INamedTypeSymbol { MetadataName: "List`1" } list && list.ContainingNamespace.ToDisplayString() == "System.Collections.Generic";
 
     private static bool IsSimpleEntryPoint(MethodDeclarationSyntax method, SyntaxNode root) =>
         method.Identifier.ValueText == "Main" && method.ParameterList.Parameters.Count == 0 && method.Body is not null &&
@@ -128,9 +193,9 @@ public static class NativeChecks
             Add(findings, options.NamespaceMatchesFolder, ns.Name.GetFirstToken(), $"Namespace should match folder: '{expected}'.");
     }
 
-    private static void Add(List<NativeFinding> findings, CheckSeverity severity, SyntaxToken token, string message)
+    private static void Add(List<NativeFinding> findings, CheckSeverity severity, SyntaxToken token, string message, CheckCategory category = CheckCategory.Style)
     {
         var position = token.GetLocation().GetLineSpan().StartLinePosition;
-        findings.Add(new(severity, message, position.Line + 1, position.Character + 1));
+        findings.Add(new(severity, message, position.Line + 1, position.Character + 1, category));
     }
 }

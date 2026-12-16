@@ -30,6 +30,7 @@ public static class CodeFormatter
 {
     public static async Task<Document> ReformatAsync(Document document, FormatOptions formatOptions)
     {
+        IndentationRewriter.Validate(formatOptions.Whitespace);
         SyntaxNode root = await document.GetSyntaxRootAsync() ?? throw new InvalidOperationException("Could not get syntax root.");
 
         IEnumerable<Diagnostic> diagnostics = root.GetDiagnostics();
@@ -106,6 +107,7 @@ public static class CodeFormatter
         if (formatOptions.Whitespace.HasPreservation())
             root = TriviaPreservation.Restore(root!, formatOptions.Whitespace);
 
+        root = IndentationRewriter.Apply(root!, formatOptions.Whitespace);
         return document.WithSyntaxRoot(root);
     }
 

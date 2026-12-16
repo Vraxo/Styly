@@ -65,6 +65,35 @@ public class NativeChecksTests
     }
 
     [Fact]
+    public async Task ReportsTupleDeconstructionLocalFunctionAndUtf8Candidates()
+    {
+        const string source = "using System; using System.Text; class C { void M() { var pair = (1, 2); int a = pair.Item1; int b = pair.Item2; Func<int> f = delegate { return 1; }; int result = f(); ReadOnlySpan<byte> bytes = Encoding.UTF8.GetBytes(\"hello\"); } }";
+        CheckOptions options = new() { PreferDeconstructedTuple = CheckSeverity.Suggestion, PreferLocalFunction = CheckSeverity.Warning, PreferUtf8StringLiteral = CheckSeverity.Warning };
+        var findings = await Analyze(source, options);
+        Assert.Contains(findings, f => f.Message.Contains("deconstructing"));
+        Assert.Contains(findings, f => f.Message.Contains("local function"));
+        Assert.Contains(findings, f => f.Message.Contains("UTF-8 string literal"));
+        Assert.Empty(await Analyze("using System.Text; class C { byte[] M() => Encoding.UTF8.GetBytes(\"hello\"); }", options));
+    }
+
+    [Fact]
+    public async Task CategoryOverridesApplyOnlyToIndividuallyEnabledChecks()
+    {
+        const string source = "using System.Collections.Generic; using System.Linq; class C { bool M(List<int> xs) => xs.Any(); }";
+        CheckOptions o = new() { PreferCollectionCountOverAny = CheckSeverity.Suggestion };
+        o.Categories.Default = CategorySeverity.Off;
+        Assert.Empty(await Analyze(source, o));
+        o.Categories.Performance = CategorySeverity.Warning;
+        var finding = Assert.Single(await Analyze(source, o));
+        Assert.Equal(CheckSeverity.Warning, finding.Severity);
+        Assert.Equal(CheckCategory.Performance, finding.Category);
+        o.PreferCollectionCountOverAny = CheckSeverity.Off;
+        Assert.Empty(await Analyze(source, o));
+        Assert.Equal(CheckSeverity.Off, o.Categories.Apply(CheckSeverity.Warning, CheckCategory.Style));
+        Assert.Equal(CheckSeverity.Off, o.Categories.Apply(CheckSeverity.Warning, CheckCategory.Naming));
+    }
+
+    [Fact]
     public void ChecksRoundTripAndDefaultOffExceptFormatting()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
@@ -75,6 +104,11 @@ public class NativeChecksTests
         Assert.Equal(CheckSeverity.Warning, config.Checks.IgnoredInvocationResult);
         Assert.Equal(CheckSeverity.Suggestion, config.Checks.NamespaceMatchesFolder);
         Assert.Equal("Example", config.Checks.NamespaceFolderRoot);
+        var categories = ConfigurationToml.Deserialize("[checks.categories]\ndefault = 'warning'\nstyle = 'off'\nperformance = 'error'\nnaming = 'suggestion'").Checks.Categories;
+        Assert.Equal(CategorySeverity.Warning, categories.Default);
+        Assert.Equal(CategorySeverity.Off, categories.Style);
+        Assert.Equal(CategorySeverity.Error, categories.Performance);
+        Assert.Equal(CategorySeverity.Suggestion, categories.Naming);
     }
 
     private static async Task<IReadOnlyList<NativeFinding>> Analyze(string source, CheckOptions options, string? path = null, string? directory = null)

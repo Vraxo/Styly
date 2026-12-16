@@ -382,3 +382,54 @@ project's root namespace. A finding does **not** guarantee a safe refactoring;
 no fixes are applied. These checks are independent of `.editorconfig`, do not
 support VB or project-wide analyzer coverage, and do not replace `styly check`
 (the separate SDK diagnostic command).
+
+### Further checks and category overrides
+
+`[checks]` also supports `prefer_deconstructed_tuple`, `prefer_local_function`,
+`prefer_utf8_string_literal`, and `prefer_collection_count_over_any`, with the
+same severity values and default `off`. These are report-only, narrow C# checks:
+they cover simple tuple local access, parameterless literal-returning anonymous
+methods used only as direct calls, UTF-8 encoding into `ReadOnlySpan<byte>`,
+and `Enumerable.Any()` on a `List<T>`, respectively. Findings are suggestions to
+review, not safe-fix guarantees; no source is changed.
+
+```toml
+[checks.categories]
+default = "inherit"
+style = "inherit"
+performance = "inherit"
+naming = "inherit"
+```
+
+Each category accepts `inherit`, `off`, `suggestion`, `warning`, or `error`.
+A category override applies to *already enabled* native `styly --check` findings;
+it does not enable individual rules. Specific categories override `default`;
+`inherit` falls back to `default`, and an individual rule set to `off` remains
+off. Style applies to formatting and style findings, performance to the native
+collection-count check, and naming to native naming findings. These controls do
+not change the SDK analyzers used by the separate `styly check`/`styly fix`
+commands, do not configure arbitrary analyzer categories, and do not read
+EditorConfig. All enabled severities still make `--check` fail when reported.
+
+### Indentation and operator placement
+
+```toml
+[format.whitespace]
+indent_size = 2
+indent_style = "spaces" # or "tabs"
+tab_width = 4
+
+[format.logical_expressions]
+style = "multi_line"
+operator_placement = "beginning_of_line" # or "end_of_line"
+```
+
+Indent size and tab width default to 4 and must be between 1 and 16. Custom
+indentation maps the formatter's four-space indentation levels to the selected
+size, using tab width for tab stops when tabs are selected; residual alignment
+spaces remain. To avoid altering text or directive semantics, custom indentation
+fails explicitly on files containing directives, structured trivia, multi-line
+comments, or multi-line tokens. Default indentation remains available for those
+files. This is a C# formatting subset, not full EditorConfig indentation support.
+Operator placement applies only to multiline logical `&&`, `||`, `and`, and
+`or` chains without comments or directives; other operators are unchanged.

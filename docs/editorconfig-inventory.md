@@ -30,7 +30,7 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.cs]` | `csharp_style_expression_bodied_local_functions` | `false:silent` | Native `format.expression_bodies.use_block_local_functions` (partial; opt-in) |
 | `[*.cs]` | `csharp_style_prefer_simple_property_accessors` | `true:suggestion` | Native `format.expression_bodies.prefer_simple_property_accessors` (partial; semantic binding required) |
 | `[*.cs]` | `csharp_style_inlined_variable_declaration` | `true:suggestion` | Native `format.expressions.prefer_inline_integer_out_variable` (partial; opt-in) |
-| `[*.cs]` | `csharp_style_deconstructed_variable_declaration` | `true:suggestion` | Not verified / no direct setting |
+| `[*.cs]` | `csharp_style_deconstructed_variable_declaration` | `true:suggestion` | Native `checks.prefer_deconstructed_tuple` (partial; see formatting documentation) |
 | `[*.cs]` | `csharp_style_var_for_built_in_types` | `false:none` | Variable type rewriting (partial, opt-in) |
 | `[*.cs]` | `csharp_style_var_when_type_is_apparent` | `false:none` | Variable type rewriting (partial, opt-in) |
 | `[*.cs]` | `csharp_style_var_elsewhere` | `false:none` | Variable type rewriting (partial, opt-in) |
@@ -45,14 +45,14 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.cs]` | `csharp_style_throw_expression` | `true:suggestion` | Native `format.expressions.prefer_throw_expression_for_literal_return` (partial; opt-in) |
 | `[*.cs]` | `csharp_style_prefer_null_check_over_type_check` | `true:suggestion` | Native `format.expressions.prefer_null_check_over_object_type_check` (partial; opt-in) |
 | `[*.cs]` | `csharp_prefer_simple_default_expression` | `true:suggestion` | Native `format.expressions.prefer_simple_default_expression` (partial; opt-in) |
-| `[*.cs]` | `csharp_style_prefer_local_over_anonymous_function` | `true:suggestion` | Not verified / no direct setting |
+| `[*.cs]` | `csharp_style_prefer_local_over_anonymous_function` | `true:suggestion` | Native `checks.prefer_local_function` (partial; see formatting documentation) |
 | `[*.cs]` | `csharp_style_prefer_index_operator` | `true:suggestion` | Native `format.expressions.prefer_index_for_last_string_character` (partial; opt-in) |
 | `[*.cs]` | `csharp_style_prefer_range_operator` | `true:suggestion` | Native `format.expressions.prefer_range_for_literal_substring` (partial; opt-in) |
 | `[*.cs]` | `csharp_style_implicit_object_creation_when_type_is_apparent` | `true:suggestion` | Native `format.expressions.prefer_target_typed_new` (partial; opt-in) |
 | `[*.cs]` | `csharp_style_prefer_implicitly_typed_lambda_expression` | `true:suggestion` | Native `format.expressions.prefer_implicit_lambda_parameters` (partial; opt-in) |
 | `[*.cs]` | `csharp_style_prefer_tuple_swap` | `true:suggestion` | Native `format.expressions.prefer_tuple_swap_for_integers` (partial; opt-in) |
 | `[*.cs]` | `csharp_style_prefer_unbound_generic_type_in_nameof` | `true:suggestion` | Native `format.expressions.prefer_unbound_generic_in_nameof` (partial; opt-in) |
-| `[*.cs]` | `csharp_style_prefer_utf8_string_literals` | `true:suggestion` | Not verified / no direct setting |
+| `[*.cs]` | `csharp_style_prefer_utf8_string_literals` | `true:suggestion` | Native `checks.prefer_utf8_string_literal` (partial; see formatting documentation) |
 | `[*.cs]` | `csharp_style_prefer_readonly_struct` | `true:suggestion` | Native `format.modifiers.prefer_readonly_empty_structs` (partial; opt-in) |
 | `[*.cs]` | `csharp_style_allow_blank_line_after_token_in_arrow_expression_clause_experimental` | `true:silent` | Native `format.whitespace.preserve_blank_lines_after_arrow` (partial; opt-in) |
 | `[*.cs]` | `csharp_style_allow_blank_line_after_colon_in_constructor_initializer_experimental` | `true:silent` | Native `format.whitespace.preserve_blank_lines_after_constructor_colon` (partial; opt-in) |
@@ -92,17 +92,17 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.{cs,vb}]` | `dotnet_naming_style.pascal_case.word_separator` | `` | Native `naming.types` / `naming.members` (partial C# naming check; no VB or renames) |
 | `[*.{cs,vb}]` | `dotnet_naming_style.pascal_case.capitalization` | `pascal_case` | Native `naming.types` / `naming.members` (partial C# naming check; no VB or renames) |
 | `[*.{cs,vb}]` | `dotnet_diagnostic.IDE0305.severity` | `warning` | Native `checks.prefer_collection_expression` (partial; C# `--check` only) |
-| `[*.{cs,vb}]` | `dotnet_style_operator_placement_when_wrapping` | `beginning_of_line` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `tab_width` | `4` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `indent_size` | `4` | Not verified / no direct setting |
+| `[*.{cs,vb}]` | `dotnet_style_operator_placement_when_wrapping` | `beginning_of_line` | Native `format.logical_expressions.operator_placement` (partial; see formatting documentation) |
+| `[*.{cs,vb}]` | `tab_width` | `4` | Native `format.whitespace.tab_width` (partial; see formatting documentation) |
+| `[*.{cs,vb}]` | `indent_size` | `4` | Native `format.whitespace.indent_size` (partial; see formatting documentation) |
 | `[*.{cs,vb}]` | `end_of_line` | `crlf` | Native `format.whitespace.line_endings` (trivia only) |
 | `[*.{cs,vb}]` | `dotnet_style_coalesce_expression` | `true:suggestion` | Native `format.expressions.prefer_coalesce_for_null_parameter` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_collection_initializer` | `true:warning` | Native `format.expressions.prefer_list_integer_collection_initializer` (partial; opt-in) |
 | `[*.{cs,vb}]` | `csharp_style_prefer_collection_expression` | `true:warning` | Collection expressions (partial, opt-in) |
-| `[*.{cs,vb}]` | `dotnet_analyzer_diagnostic.category-Style.severity` | `warning` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_analyzer_diagnostic.category-Performance.severity` | `warning` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_analyzer_diagnostic.severity` | `warning` | Not verified / no direct setting |
-| `[*.{cs,vb}]` | `dotnet_analyzer_diagnostic.category-Naming.severity` | `none` | Not verified / no direct setting |
+| `[*.{cs,vb}]` | `dotnet_analyzer_diagnostic.category-Style.severity` | `warning` | Native `checks.categories.style` (partial; see formatting documentation) |
+| `[*.{cs,vb}]` | `dotnet_analyzer_diagnostic.category-Performance.severity` | `warning` | Native `checks.categories.performance` (partial; see formatting documentation) |
+| `[*.{cs,vb}]` | `dotnet_analyzer_diagnostic.severity` | `warning` | Native `checks.categories.default` (partial; see formatting documentation) |
+| `[*.{cs,vb}]` | `dotnet_analyzer_diagnostic.category-Naming.severity` | `none` | Native `checks.categories.naming` (partial; see formatting documentation) |
 | `[*.{cs,vb}]` | `dotnet_style_null_propagation` | `true:suggestion` | Native `format.expressions.prefer_null_conditional_for_string_length` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_is_null_check_over_reference_equality_method` | `true:suggestion` | Native `format.expressions.prefer_null_pattern_over_reference_equals` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_prefer_auto_properties` | `true:silent` | Native `checks.prefer_auto_property` (partial; C# `--check` only) |

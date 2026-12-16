@@ -131,5 +131,27 @@ public sealed class ProjectFormatOutputTests
         }
     }
 
+    [Fact]
+    public async Task NamingCategoryCanSuppressEnabledNamingChecks()
+    {
+        string previousDirectory = Directory.GetCurrentDirectory();
+        string directory = Path.Combine(Path.GetTempPath(), $"styly-naming-category-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Directory.SetCurrentDirectory(directory);
+            await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']\n[naming]\ncheck_interface_prefix = true\n[checks.categories]\nnaming = 'off'");
+            string source = CodeFormatter.Reformat("interface Widget {}", new FormatOptions());
+            await File.WriteAllTextAsync("Widget.cs", source);
+            Assert.Equal(0, await Styly.Cli.Program.Main(["--check"]));
+            Assert.Equal(source, await File.ReadAllTextAsync("Widget.cs"));
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(previousDirectory);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static string StripAnsi(string text) => Regex.Replace(text, @"\x1B\[[0-9;]*m", "");
 }
