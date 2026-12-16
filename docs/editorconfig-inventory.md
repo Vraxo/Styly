@@ -91,7 +91,7 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.{cs,vb}]` | `dotnet_naming_style.pascal_case.required_suffix` | `` | Native `naming.types` / `naming.members` (partial C# naming check; no VB or renames) |
 | `[*.{cs,vb}]` | `dotnet_naming_style.pascal_case.word_separator` | `` | Native `naming.types` / `naming.members` (partial C# naming check; no VB or renames) |
 | `[*.{cs,vb}]` | `dotnet_naming_style.pascal_case.capitalization` | `pascal_case` | Native `naming.types` / `naming.members` (partial C# naming check; no VB or renames) |
-| `[*.{cs,vb}]` | `dotnet_diagnostic.IDE0305.severity` | `warning` | Native `checks.prefer_collection_expression` (partial; C# `--check` only) |
+| `[*.{cs,vb}]` | `dotnet_diagnostic.IDE0305.severity` | `warning` | No native equivalent: IDE0305 targets fluent collection chains; `checks.prefer_collection_expression` only checks a subset of array creation (IDE0300) |
 | `[*.{cs,vb}]` | `dotnet_style_operator_placement_when_wrapping` | `beginning_of_line` | Native `format.logical_expressions.operator_placement` (partial; see formatting documentation) |
 | `[*.{cs,vb}]` | `tab_width` | `4` | Native `format.whitespace.tab_width` (partial; see formatting documentation) |
 | `[*.{cs,vb}]` | `indent_size` | `4` | Native `format.whitespace.indent_size` (partial; see formatting documentation) |

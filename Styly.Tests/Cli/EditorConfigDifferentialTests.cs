@@ -1,0 +1,63 @@
+using System.Diagnostics;
+
+namespace Styly.Tests.Cli;
+
+/// <summary>Empirical, deliberately narrow comparisons; not a claim of parity.</summary>
+public class EditorConfigDifferentialTests
+{
+    [Fact]
+    public async Task ArrayCheckCorrespondsToIde0300NotFluentIde0305()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"styly-differential-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            string config = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."));
+            string configuration = Path.GetFileName(config);
+            string framework = Path.GetFileName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
+            string repository = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+            string styly = Path.Combine(repository, "Styly", "bin", configuration, framework, "Styly.dll");
+            Assert.True(File.Exists(styly), $"Styly executable not found: {styly}");
+            string project = Path.Combine(directory, "fixture.csproj");
+            string file = Path.Combine(directory, "C.cs");
+            await File.WriteAllTextAsync(project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework><LangVersion>12</LangVersion></PropertyGroup></Project>");
+            await File.WriteAllTextAsync(Path.Combine(directory, ".editorconfig"), "root = true\n" + await File.ReadAllTextAsync(Path.Combine(repository, ".editorconfig")));
+            await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['C.cs']\n[checks]\nformatting = 'off'\nprefer_collection_expression = 'warning'\n");
+            const string array = "class C { int[] value = new int[] { 1, 2 }; }";
+            await File.WriteAllTextAsync(file, array);
+            var restore = await Run(directory, "restore", project);
+            Assert.True(restore.Code == 0, restore.Output);
+
+            var sdkArray = await Run(directory, "format", "style", project, "--no-restore", "--verify-no-changes", "--severity", "info", "--diagnostics", "IDE0300");
+            Assert.NotEqual(0, sdkArray.Code);
+            Assert.Contains("IDE0300", sdkArray.Output);
+            var sdkFluent = await Run(directory, "format", "style", project, "--no-restore", "--verify-no-changes", "--severity", "info", "--diagnostics", "IDE0305");
+            Assert.True(sdkFluent.Code == 0, sdkFluent.Output);
+            var native = await Run(directory, styly, "--project", project, "--check");
+            Assert.NotEqual(0, native.Code);
+            Assert.Contains("collection expression for this array", native.Output);
+            Assert.Equal(array, await File.ReadAllTextAsync(file));
+
+            await File.WriteAllTextAsync(file, "class C { int[] value = [1, 2]; }");
+            var cleanSdk = await Run(directory, "format", "style", project, "--no-restore", "--verify-no-changes", "--severity", "info", "--diagnostics", "IDE0300");
+            Assert.True(cleanSdk.Code == 0, cleanSdk.Output);
+            var cleanNative = await Run(directory, styly, "--project", project, "--check");
+            Assert.True(cleanNative.Code == 0, cleanNative.Output);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static async Task<(int Code, string Output)> Run(string directory, params string[] arguments)
+    {
+        ProcessStartInfo info = new("dotnet") { WorkingDirectory = directory, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (string argument in arguments) info.ArgumentList.Add(argument);
+        using Process process = Process.Start(info)!;
+        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+        Task<string> stderr = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        return (process.ExitCode, await stdout + await stderr);
+    }
+}

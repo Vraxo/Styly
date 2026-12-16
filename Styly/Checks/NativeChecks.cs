@@ -126,6 +126,7 @@ public static class NativeChecks
     }
 
     private static bool IsSimpleArrayInitializer(ArrayCreationExpressionSyntax node, SemanticModel model) =>
+        node.SyntaxTree.Options is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp12 } &&
         node.Initializer is not null && node.Parent is EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax declaration } } &&
         !declaration.Type.IsVar && model.GetTypeInfo(node).Type is IArrayTypeSymbol { Rank: 1, ElementType.SpecialType: SpecialType.System_Int32 } &&
         model.GetTypeInfo(node).ConvertedType is IArrayTypeSymbol { Rank: 1, ElementType.SpecialType: SpecialType.System_Int32 } &&
