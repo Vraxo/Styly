@@ -19,7 +19,7 @@ public sealed class FormatCommand : AsyncCommand<FormatSettings>
 
         try
         {
-            string source = await File.ReadAllTextAsync(file.FullName, cancellationToken);
+            var (source, encoding) = await SourceFile.ReadAsync(file.FullName, cancellationToken);
             string formatted = await CodeFormatter.ReformatScriptAsync(source, new FormatOptions
             {
                 Namespace = settings.NamespaceFormat,
@@ -28,7 +28,7 @@ public sealed class FormatCommand : AsyncCommand<FormatSettings>
 
             if (source != formatted)
             {
-                await File.WriteAllTextAsync(file.FullName, formatted, cancellationToken);
+                await File.WriteAllTextAsync(file.FullName, formatted, encoding, cancellationToken);
                 AnsiConsole.MarkupLine("  [green]Status: Formatted[/]");
             }
             else

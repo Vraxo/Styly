@@ -75,7 +75,8 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
 
         foreach (string path in filePaths)
         {
-            SourceText sourceText = SourceText.From(await File.ReadAllTextAsync(path, cancellationToken));
+            var (content, encoding) = await SourceFile.ReadAsync(path, cancellationToken);
+            SourceText sourceText = SourceText.From(content, encoding);
             Document document = project.AddDocument(Path.GetFileName(path), sourceText, filePath: path);
             project = document.Project;
 
@@ -191,7 +192,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             {
                 if (!check)
                 {
-                    await File.WriteAllTextAsync(filePath, newText);
+                    await File.WriteAllTextAsync(filePath, newText, (await document.GetTextAsync()).Encoding!);
                 }
                 if (verbose)
                 {

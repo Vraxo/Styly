@@ -77,6 +77,33 @@ public sealed class ProjectFormatOutputTests
         }
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task FormattingPreservesUtf8ByteOrderMark(bool withBom, bool singleFile)
+    {
+        string previousDirectory = Directory.GetCurrentDirectory();
+        string directory = Path.Combine(Path.GetTempPath(), $"styly-encoding-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Directory.SetCurrentDirectory(directory);
+            await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']");
+            await File.WriteAllTextAsync("Changed.cs", "class Changed{}", new System.Text.UTF8Encoding(withBom));
+            Assert.Equal(0, await Styly.Cli.Program.Main(singleFile ? ["format", "Changed.cs"] : []));
+            byte[] bytes = await File.ReadAllBytesAsync("Changed.cs");
+            Assert.Equal(withBom, bytes.AsSpan().StartsWith(new byte[] { 0xef, 0xbb, 0xbf }));
+            Assert.Contains("class Changed", await File.ReadAllTextAsync("Changed.cs"));
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(previousDirectory);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task CheckReportsEnabledNamingFindingsWithoutRenaming()
     {
