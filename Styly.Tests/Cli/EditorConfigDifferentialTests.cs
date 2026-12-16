@@ -87,6 +87,38 @@ public class EditorConfigDifferentialTests
     }
 
     [Fact]
+    public async Task MixedOperatorParenthesesMatchSdkOnSelectedCases()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"styly-parens-differential-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            string configuration = Path.GetFileName(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..")));
+            string framework = Path.GetFileName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
+            string repository = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+            string styly = Path.Combine(repository, "Styly", "bin", configuration, framework, "Styly.dll");
+            string project = Path.Combine(directory, "fixture.csproj");
+            string source = Path.Combine(directory, "C.cs");
+            await File.WriteAllTextAsync(project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>");
+            await File.WriteAllTextAsync(Path.Combine(directory, ".editorconfig"), "root = true\n" + await File.ReadAllTextAsync(Path.Combine(repository, ".editorconfig")));
+            await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['C.cs']\n[format.parentheses]\nadd_arithmetic_clarity = true\nadd_relational_clarity = true\nadd_other_binary_clarity = true\nremove_simple_operand_parentheses = true\n");
+            await File.WriteAllTextAsync(source, "class C { bool M(int a, int b, int c, bool x, bool y, bool z) => a < b && b < c || x && y && z || a + b * c > 0; }");
+            var restore = await Run(directory, "restore", project);
+            Assert.True(restore.Code == 0, restore.Output);
+            var formatted = await Run(directory, styly, "--project", project);
+            Assert.True(formatted.Code == 0, formatted.Output);
+            var sdk = await Run(directory, "format", "style", project, "--no-restore", "--verify-no-changes", "--severity", "info", "--diagnostics", "IDE0047", "IDE0048");
+            Assert.True(sdk.Code == 0, sdk.Output);
+            var second = await Run(directory, styly, "--project", project, "--check");
+            Assert.True(second.Code == 0, second.Output);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ReadonlyFieldSubsetAgreesWithSdkForSimpleReadAndWrite()
     {
         string directory = Path.Combine(Path.GetTempPath(), $"styly-readonly-differential-{Guid.NewGuid():N}");
