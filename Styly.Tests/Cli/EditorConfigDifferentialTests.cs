@@ -43,6 +43,22 @@ public class EditorConfigDifferentialTests
             Assert.True(cleanSdk.Code == 0, cleanSdk.Output);
             var cleanNative = await Run(directory, styly, "--project", project, "--check");
             Assert.True(cleanNative.Code == 0, cleanNative.Output);
+
+            const string fluent = "using System.Collections.Generic; using System.Linq; class C { List<int> value = new[] { 1, 2 }.ToList(); }";
+            await File.WriteAllTextAsync(file, fluent);
+            await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['C.cs']\n[checks]\nformatting = 'off'\nprefer_collection_expression_for_array_to_list = 'warning'\n");
+            var fluentSdk = await Run(directory, "format", "style", project, "--no-restore", "--verify-no-changes", "--severity", "info", "--diagnostics", "IDE0305");
+            Assert.NotEqual(0, fluentSdk.Code);
+            Assert.Contains("IDE0305", fluentSdk.Output);
+            var fluentNative = await Run(directory, styly, "--project", project, "--check");
+            Assert.NotEqual(0, fluentNative.Code);
+            Assert.Contains("array ToList chain", fluentNative.Output);
+            Assert.Equal(fluent, await File.ReadAllTextAsync(file));
+            await File.WriteAllTextAsync(file, "using System.Collections.Generic; class C { List<int> value = [1, 2]; }");
+            var fixedSdk = await Run(directory, "format", "style", project, "--no-restore", "--verify-no-changes", "--severity", "info", "--diagnostics", "IDE0305");
+            Assert.True(fixedSdk.Code == 0, fixedSdk.Output);
+            var fixedNative = await Run(directory, styly, "--project", project, "--check");
+            Assert.True(fixedNative.Code == 0, fixedNative.Output);
         }
         finally
         {

@@ -14,6 +14,7 @@ public sealed class CheckOptions
     public CheckSeverity PreferDedicatedLock { get; set; }
     public CheckSeverity IgnoredInvocationResult { get; set; }
     public CheckSeverity PreferCollectionExpression { get; set; }
+    public CheckSeverity PreferCollectionExpressionForArrayToList { get; set; }
     public CheckSeverity PreferAutoProperty { get; set; }
     public CheckSeverity PreferConditionalDelegateInvocation { get; set; }
     public CheckSeverity NamespaceMatchesFolder { get; set; }
@@ -22,7 +23,7 @@ public sealed class CheckOptions
 
     public bool HasNativeChecks() => PreferDeconstructedTuple != CheckSeverity.Off || PreferLocalFunction != CheckSeverity.Off ||
         PreferUtf8StringLiteral != CheckSeverity.Off || PreferCollectionCountOverAny != CheckSeverity.Off || AvoidPrimaryConstructors != CheckSeverity.Off || PreferTopLevelEntryPoint != CheckSeverity.Off ||
-        PreferDedicatedLock != CheckSeverity.Off || IgnoredInvocationResult != CheckSeverity.Off || PreferCollectionExpression != CheckSeverity.Off ||
+        PreferDedicatedLock != CheckSeverity.Off || IgnoredInvocationResult != CheckSeverity.Off || PreferCollectionExpression != CheckSeverity.Off || PreferCollectionExpressionForArrayToList != CheckSeverity.Off ||
         PreferAutoProperty != CheckSeverity.Off || PreferConditionalDelegateInvocation != CheckSeverity.Off || NamespaceMatchesFolder != CheckSeverity.Off ||
         UnusedPrivateStaticParameter != CheckSeverity.Off;
 }

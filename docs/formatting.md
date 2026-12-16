@@ -362,6 +362,7 @@ prefer_top_level_entry_point = "suggestion"
 prefer_dedicated_lock = "suggestion"
 ignored_invocation_result = "warning"
 prefer_collection_expression = "warning"
+prefer_collection_expression_for_array_to_list = "warning"
 prefer_auto_property = "suggestion"
 prefer_conditional_delegate_invocation = "suggestion"
 namespace_matches_folder = "suggestion"
@@ -433,3 +434,8 @@ comments, or multi-line tokens. Default indentation remains available for those
 files. This is a C# formatting subset, not full EditorConfig indentation support.
 Operator placement applies only to multiline logical `&&`, `||`, `and`, and
 `or` chains without comments or directives; other operators are unchanged.
+
+`checks.prefer_collection_expression_for_array_to_list` reports a narrow C# 12+
+case of IDE0305: an explicitly typed `List<int>` initialized directly from an
+`int[]` creation followed by LINQ `ToList()`. It does not rewrite code, cover
+other fluent chains, or assert allocation and semantic equivalence.

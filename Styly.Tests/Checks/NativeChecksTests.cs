@@ -94,6 +94,28 @@ public class NativeChecksTests
     }
 
     [Fact]
+    public async Task ArrayToListCheckIsNarrowAndLanguageVersionAware()
+    {
+        const string input = "using System.Linq; using System.Collections.Generic; class C { List<int> a = new[] { 1, 2 }.ToList(); void M() { var b = new[] { 1 }.ToList(); } }";
+        CheckOptions options = new() { PreferCollectionExpressionForArrayToList = CheckSeverity.Warning };
+        var finding = Assert.Single(await Analyze(input, options));
+        Assert.Contains("array ToList chain", finding.Message);
+        Assert.Empty(await Analyze(input, options, languageVersion: LanguageVersion.CSharp11));
+        Assert.Empty(await Analyze("using System.Linq; using System.Collections.Generic; class C { List<string> x = new[] { \"a\" }.ToList(); }", options));
+        Assert.Empty(await Analyze("using System.Collections.Generic; class C { List<int> x = new Custom().ToList(); } class Custom { public List<int> ToList() => new List<int>(); }", options));
+        Assert.Empty(await Analyze(input, new CheckOptions()));
+    }
+
+    [Fact]
+    public async Task ArrayCollectionCheckRequiresCSharp12()
+    {
+        const string input = "class C { int[] x = new int[] { 1 }; }";
+        CheckOptions options = new() { PreferCollectionExpression = CheckSeverity.Warning };
+        Assert.Single(await Analyze(input, options, languageVersion: LanguageVersion.CSharp12));
+        Assert.Empty(await Analyze(input, options, languageVersion: LanguageVersion.CSharp11));
+    }
+
+    [Fact]
     public void ChecksRoundTripAndDefaultOffExceptFormatting()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
@@ -111,12 +133,13 @@ public class NativeChecksTests
         Assert.Equal(CategorySeverity.Suggestion, categories.Naming);
     }
 
-    private static async Task<IReadOnlyList<NativeFinding>> Analyze(string source, CheckOptions options, string? path = null, string? directory = null)
+    private static async Task<IReadOnlyList<NativeFinding>> Analyze(string source, CheckOptions options, string? path = null, string? directory = null, LanguageVersion languageVersion = LanguageVersion.Default)
     {
         using AdhocWorkspace workspace = new();
         var refs = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator)
             .Where(File.Exists).Select(p => MetadataReference.CreateFromFile(p));
-        var project = workspace.AddProject("Test", LanguageNames.CSharp).WithMetadataReferences(refs);
+        var project = workspace.AddProject("Test", LanguageNames.CSharp).WithMetadataReferences(refs)
+            .WithParseOptions(new CSharpParseOptions(languageVersion));
         var document = project.AddDocument("Test.cs", source);
         var root = await document.GetSyntaxRootAsync() ?? throw new InvalidOperationException();
         var model = await document.GetSemanticModelAsync() ?? throw new InvalidOperationException();

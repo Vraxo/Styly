@@ -43,6 +43,9 @@ public static class NativeChecks
             if (options.PreferCollectionExpression != CheckSeverity.Off && node is ArrayCreationExpressionSyntax array && IsSimpleArrayInitializer(array, model))
                 Add(findings, options.PreferCollectionExpression, array.NewKeyword, "Consider a collection expression for this array initializer.");
 
+            if (options.PreferCollectionExpressionForArrayToList != CheckSeverity.Off && node is InvocationExpressionSyntax toList && IsArrayToListCandidate(toList, model))
+                Add(findings, options.PreferCollectionExpressionForArrayToList, toList.GetFirstToken(), "Consider a collection expression instead of this array ToList chain; review allocation semantics.");
+
             if (options.PreferAutoProperty != CheckSeverity.Off && node is PropertyDeclarationSyntax property && IsSimpleAutoPropertyCandidate(property, root, model))
                 Add(findings, options.PreferAutoProperty, property.Identifier, "Consider an auto-property; review field and serialization semantics first.");
 
@@ -131,6 +134,22 @@ public static class NativeChecks
         !declaration.Type.IsVar && model.GetTypeInfo(node).Type is IArrayTypeSymbol { Rank: 1, ElementType.SpecialType: SpecialType.System_Int32 } &&
         model.GetTypeInfo(node).ConvertedType is IArrayTypeSymbol { Rank: 1, ElementType.SpecialType: SpecialType.System_Int32 } &&
         node.Initializer.Expressions.All(e => model.GetConstantValue(e) is { HasValue: true, Value: int });
+
+    private static bool IsArrayToListCandidate(InvocationExpressionSyntax node, SemanticModel model)
+    {
+        if (node.SyntaxTree.Options is not CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp12 } ||
+            node.Parent is not EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax declaration } } ||
+            declaration.Type.IsVar || node.ArgumentList.Arguments.Count != 0 ||
+            node.Expression is not MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ToList" } member ||
+            member.Expression is not (ImplicitArrayCreationExpressionSyntax or ArrayCreationExpressionSyntax) ||
+            model.GetSymbolInfo(node).Symbol is not IMethodSymbol { ReducedFrom: { } original } ||
+            original.ContainingType.ToDisplayString() != "System.Linq.Enumerable" || original.Name != "ToList" ||
+            model.GetTypeInfo(member.Expression).Type is not IArrayTypeSymbol { Rank: 1, ElementType.SpecialType: SpecialType.System_Int32 } ||
+            model.GetTypeInfo(node).Type is not INamedTypeSymbol { MetadataName: "List`1", TypeArguments.Length: 1 } result ||
+            result.ContainingNamespace.ToDisplayString() != "System.Collections.Generic" || result.TypeArguments[0].SpecialType != SpecialType.System_Int32)
+            return false;
+        return SymbolEqualityComparer.Default.Equals(model.GetTypeInfo(declaration.Type).Type, result);
+    }
 
     private static bool IsSimpleDelegateCheck(IfStatementSyntax node, SemanticModel model)
     {
