@@ -131,4 +131,4 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.{cs,vb}]` | `dotnet_style_require_accessibility_modifiers` | `for_non_interface_members:silent` | Native `format.modifiers.add_internal_to_top_level_types` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_predefined_type_for_member_access` | `true:silent` | Native `format.predefined_types.prefer_keywords_in_member_access` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_predefined_type_for_locals_parameters_members` | `true:silent` | Native `format.predefined_types.prefer_keywords_in_declarations` (partial; opt-in) |
-| `[*.{cs,vb}]` | `dotnet_style_readonly_field` | `true:suggestion` | Native `format.modifiers.prefer_readonly_unused_private_fields` (partial; opt-in) |
+| `[*.{cs,vb}]` | `dotnet_style_readonly_field` | `true:suggestion` | Native `format.modifiers.prefer_readonly_unmodified_private_integer_fields` and `prefer_readonly_unused_private_fields` (partial; opt-in) |

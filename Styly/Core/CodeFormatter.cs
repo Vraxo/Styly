@@ -230,6 +230,12 @@ public static class CodeFormatter
             document = document.WithSyntaxRoot(new CompoundAssignmentRewriter(model).Visit(root)!);
         }
 
+        if (options.Modifiers.PreferReadonlyUnmodifiedPrivateIntegerFields)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new PrivateReadonlyFieldRewriter(model).Visit(root)!);
+        }
+
         if (options.Modifiers.MakeStaticWhenPossible)
         {
             (SemanticModel? model, SyntaxNode? root) = await GetContext(document);

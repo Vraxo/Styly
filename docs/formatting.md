@@ -439,3 +439,12 @@ Operator placement applies only to multiline logical `&&`, `||`, `and`, and
 case of IDE0305: an explicitly typed `List<int>` initialized directly from an
 `int[]` creation followed by LINQ `ToList()`. It does not rewrite code, cover
 other fluent chains, or assert allocation and semantic equivalence.
+
+`format.modifiers.prefer_readonly_unmodified_private_integer_fields` is a separate,
+opt-in semantic subset of the readonly-field policy: it adds `readonly` to a
+single, explicitly private, literal-initialized `int` field in a non-partial,
+non-nested class when every bound reference is in a small set of plain read
+contexts. It skips directives, attributes, writes, ref/out and unknown uses. It
+is not a substitute for whole-program analysis: reflection, serializers, other
+build configurations and generated code can rely on mutable fields. Review the
+diff and test affected projects; SDK IDE0044 covers different and broader cases.

@@ -71,7 +71,8 @@ against isolated fixtures using a copy of this repository's `.editorconfig` and
 compares selected results with project-aware Styly checks. The first fixture is
 limited to explicit array and fluent `ToList` examples, their converted forms,
 and a C# 11 array case. It also verifies that the array is IDE0300, not IDE0305.
-IDE0305 is the separate fluent-collection rule. The separately enabled `checks.prefer_collection_expression_for_array_to_list`
+IDE0305 is the separate fluent-collection rule. A separate fixture compares
+IDE0044 against a simple read-only private integer field and a mutated field. The separately enabled `checks.prefer_collection_expression_for_array_to_list`
 reports only a narrow subset of that rule and does not fix code. These fixtures
 are not evidence of parity for other collection cases or other policies.
 See the SDK rule descriptions for [IDE0300](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/style-rules/ide0300)

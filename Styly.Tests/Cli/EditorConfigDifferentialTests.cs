@@ -75,6 +75,51 @@ public class EditorConfigDifferentialTests
         }
     }
 
+    [Fact]
+    public async Task ReadonlyFieldSubsetAgreesWithSdkForSimpleReadAndWrite()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"styly-readonly-differential-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            string configuration = Path.GetFileName(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..")));
+            string framework = Path.GetFileName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
+            string repository = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+            string styly = Path.Combine(repository, "Styly", "bin", configuration, framework, "Styly.dll");
+            string project = Path.Combine(directory, "fixture.csproj");
+            string source = Path.Combine(directory, "C.cs");
+            await File.WriteAllTextAsync(project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>");
+            await File.WriteAllTextAsync(Path.Combine(directory, ".editorconfig"), "root = true\n" + await File.ReadAllTextAsync(Path.Combine(repository, ".editorconfig")));
+            await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['C.cs']\n[format.modifiers]\nprefer_readonly_unmodified_private_integer_fields = true\n");
+            await File.WriteAllTextAsync(source, "class C { private int value = 42; public int Read() => value; }");
+            var restore = await Run(directory, "restore", project);
+            Assert.True(restore.Code == 0, restore.Output);
+            var sdk = await Run(directory, "format", "style", project, "--no-restore", "--verify-no-changes", "--severity", "info", "--diagnostics", "IDE0044");
+            Assert.NotEqual(0, sdk.Code);
+            Assert.Contains("IDE0044", sdk.Output);
+            var check = await Run(directory, styly, "--project", project, "--check");
+            Assert.NotEqual(0, check.Code);
+            var format = await Run(directory, styly, "--project", project);
+            Assert.True(format.Code == 0, format.Output);
+            Assert.Contains("private readonly int value", await File.ReadAllTextAsync(source));
+            var cleanSdk = await Run(directory, "format", "style", project, "--no-restore", "--verify-no-changes", "--severity", "info", "--diagnostics", "IDE0044");
+            Assert.True(cleanSdk.Code == 0, cleanSdk.Output);
+            var cleanNative = await Run(directory, styly, "--project", project, "--check");
+            Assert.True(cleanNative.Code == 0, cleanNative.Output);
+
+            await File.WriteAllTextAsync(source, "class C { private int value = 42; public void Change() { value++; } }");
+            var writtenSdk = await Run(directory, "format", "style", project, "--no-restore", "--verify-no-changes", "--severity", "info", "--diagnostics", "IDE0044");
+            Assert.True(writtenSdk.Code == 0, writtenSdk.Output);
+            var writtenNative = await Run(directory, styly, "--project", project);
+            Assert.True(writtenNative.Code == 0, writtenNative.Output);
+            Assert.DoesNotContain("readonly", await File.ReadAllTextAsync(source));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static async Task<(int Code, string Output)> Run(string directory, params string[] arguments)
     {
         ProcessStartInfo info = new("dotnet") { WorkingDirectory = directory, RedirectStandardOutput = true, RedirectStandardError = true };
