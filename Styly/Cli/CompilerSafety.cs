@@ -1,0 +1,32 @@
+using System.Globalization;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Text;
+
+namespace Styly.Cli;
+
+/// <summary>Detect newly introduced compiler errors in a project-aware formatting pass.</summary>
+internal static class CompilerSafety
+{
+    public static async Task<string?> FindNewErrorAsync(Document before, string output, CancellationToken cancellationToken)
+    {
+        var originalText = await before.GetTextAsync(cancellationToken);
+        // Reparse the text rather than trusting constructed syntax nodes: language
+        // version diagnostics are produced by the parser, not by SyntaxFactory.
+        Document after = before.WithText(SourceText.From(output, originalText.Encoding));
+        Compilation original = await before.Project.GetCompilationAsync(cancellationToken) ?? throw new InvalidOperationException("Could not compile original project.");
+        Compilation updated = await after.Project.GetCompilationAsync(cancellationToken) ?? throw new InvalidOperationException("Could not compile formatted project.");
+        var existing = original.GetDiagnostics(cancellationToken).Where(d => d.Severity == DiagnosticSeverity.Error)
+            .GroupBy(Key).ToDictionary(g => g.Key, g => g.Count());
+        foreach (Diagnostic diagnostic in updated.GetDiagnostics(cancellationToken).Where(d => d.Severity == DiagnosticSeverity.Error))
+        {
+            var key = Key(diagnostic);
+            if (!existing.TryGetValue(key, out int count) || count == 0)
+                return $"{diagnostic.Id}: {diagnostic.GetMessage(CultureInfo.InvariantCulture)}";
+            existing[key] = count - 1;
+        }
+        return null;
+    }
+
+    private static (string Id, string Message) Key(Diagnostic diagnostic) =>
+        (diagnostic.Id, diagnostic.GetMessage(CultureInfo.InvariantCulture));
+}

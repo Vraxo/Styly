@@ -114,7 +114,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
                 cancellationToken.ThrowIfCancellationRequested();
 
                 Document doc = project.GetDocument(entry.Key)!;
-                (FormatResult result, int namingFindings, int nativeFindings) = await ProcessDocument(doc, config.Format, config.Naming, config.Checks, entry.Value, configDirectory, verbose, check);
+                (FormatResult result, int namingFindings, int nativeFindings) = await ProcessDocument(doc, config.Format, config.Naming, config.Checks, entry.Value, configDirectory, verbose, check, loadedDocuments is not null, cancellationToken);
                 namingCount += namingFindings;
                 nativeCount += nativeFindings;
                 switch (result)
@@ -172,7 +172,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
 
     private enum FormatResult { Changed, Unchanged, Failed }
 
-    private static async Task<(FormatResult Result, int NamingFindings, int NativeFindings)> ProcessDocument(Document document, FormatOptions options, NamingOptions naming, CheckOptions checks, string filePath, string configDirectory, bool verbose, bool check)
+    private static async Task<(FormatResult Result, int NamingFindings, int NativeFindings)> ProcessDocument(Document document, FormatOptions options, NamingOptions naming, CheckOptions checks, string filePath, string configDirectory, bool verbose, bool check, bool projectContext, CancellationToken cancellationToken)
     {
         string fileName = Path.GetFileName(filePath);
         int namingCount = 0;
@@ -207,10 +207,16 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
 
             if (originalText != newText)
             {
+                if (projectContext)
+                {
+                    string? error = await CompilerSafety.FindNewErrorAsync(document, newText, cancellationToken);
+                    if (error is not null)
+                        throw new InvalidOperationException($"Formatting introduced a compiler error: {error}");
+                }
                 if (!check)
                 {
-                    var (_, encoding) = await SourceFile.ReadAsync(filePath, CancellationToken.None);
-                    await File.WriteAllTextAsync(filePath, newText, encoding);
+                    var (_, encoding) = await SourceFile.ReadAsync(filePath, cancellationToken);
+                    await File.WriteAllTextAsync(filePath, newText, encoding, cancellationToken);
                 }
                 if (verbose)
                 {
@@ -225,6 +231,10 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             }
 
             return (FormatResult.Unchanged, namingCount, nativeCount);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

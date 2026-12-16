@@ -34,6 +34,18 @@ public class ProjectSemanticContextTests
             Assert.True(newVersion.Code == 0, newVersion.Output);
             Assert.Contains("[ 1 ]", await File.ReadAllTextAsync(source));
 
+            const string multipleNamespaces = "namespace A { class A {} } namespace B { class B {} }";
+            await File.WriteAllTextAsync(source, multipleNamespaces);
+            await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['C.cs']");
+            var unsafeRewrite = await Run(directory, styly, "--project", project);
+            Assert.NotEqual(0, unsafeRewrite.Code);
+            Assert.Contains("compiler error", unsafeRewrite.Output);
+            Assert.Equal(multipleNamespaces, await File.ReadAllTextAsync(source));
+            var unsafeCheck = await Run(directory, styly, "--project", project, "--check");
+            Assert.NotEqual(0, unsafeCheck.Code);
+            Assert.Contains("compiler error", unsafeCheck.Output);
+            Assert.Equal(multipleNamespaces, await File.ReadAllTextAsync(source));
+
             string library = Path.Combine(directory, "lib");
             Directory.CreateDirectory(library);
             await File.WriteAllTextAsync(Path.Combine(library, "lib.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>");
