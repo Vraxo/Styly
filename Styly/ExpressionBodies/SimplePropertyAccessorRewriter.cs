@@ -23,6 +23,6 @@ internal sealed class SimplePropertyAccessorRewriter(SemanticModel model) : CSha
             !SymbolEqualityComparer.Default.Equals(field.AssociatedSymbol, model.GetDeclaredSymbol(property)))
             return base.VisitAccessorDeclaration(node);
         return node.WithBody(null).WithExpressionBody(null).WithSemicolonToken(SyntaxFactory.Token(SyntaxKind.SemicolonToken))
-            .NormalizeWhitespace().WithTriviaFrom(node);
+            .NormalizeWhitespace().WithLeadingTrivia(node.GetLeadingTrivia()).WithTrailingTrivia();
     }
 }
