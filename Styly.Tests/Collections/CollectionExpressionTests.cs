@@ -17,6 +17,7 @@ public class CollectionExpressionTests
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
         Assert.Equal(2, root.DescendantNodes().OfType<CollectionExpressionSyntax>().Count());
         Assert.Equal(3, root.DescendantNodes().OfType<ArrayCreationExpressionSyntax>().Count());
+        Assert.Equal(result, CodeFormatter.Reformat(result, options));
 
     }
 

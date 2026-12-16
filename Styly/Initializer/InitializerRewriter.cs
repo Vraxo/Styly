@@ -219,6 +219,12 @@ internal class InitializerRewriter : CSharpSyntaxRewriter
         bool hasItems = initializer.Expressions.Any();
 
         InitializerStyle style = GetInitializerStyle(initializer);
+        // NormalizeWhitespace expands nested initializer braces. Restoring only the
+        // outer braces as single-line produces a hybrid layout that changes again
+        // on the next pass. In preserve mode, retain the normalized layout for
+        // nested initializers rather than partially flattening it.
+        if (style == InitializerStyle.Preserve && initializer.DescendantNodes().OfType<InitializerExpressionSyntax>().Any())
+            wasSingleLine = false;
         FormattingAction action = DetermineAction(style, hasComments, wasSingleLine, hasItems);
         return action;
     }
