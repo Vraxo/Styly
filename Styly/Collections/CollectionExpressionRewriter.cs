@@ -34,8 +34,9 @@ internal sealed class CollectionExpressionRewriter(SemanticModel semanticModel) 
         var elements = node.Initializer is null
             ? default(SeparatedSyntaxList<CollectionElementSyntax>)
             : SyntaxFactory.SeparatedList<CollectionElementSyntax>(
-                node.Initializer.Expressions.Select(e => SyntaxFactory.ExpressionElement(e)),
-                node.Initializer.Expressions.GetSeparators());
+                node.Initializer.Expressions.Select(e => SyntaxFactory.ExpressionElement(e.WithoutLeadingTrivia().WithoutTrailingTrivia())),
+                Enumerable.Range(0, Math.Max(0, node.Initializer.Expressions.Count - 1))
+                    .Select(_ => SyntaxFactory.Token(SyntaxKind.CommaToken).WithTrailingTrivia(SyntaxFactory.Space)));
         return SyntaxFactory.CollectionExpression(elements).WithTriviaFrom(node);
     }
 }
