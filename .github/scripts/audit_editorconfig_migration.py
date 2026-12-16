@@ -117,6 +117,27 @@ def main():
         (output / 'styly-after.log').write_text(native_after_log, encoding='utf-8')
         native_after = styly_result(native_after_code, native_after_log)
         first_pass = {name: (snapshot / name).read_bytes() for name in SAMPLE}
+        # Make the SDK's line/column whitespace findings actionable even where
+        # workflow artifacts cannot be downloaded. Restrict reads to the sample.
+        diagnostic_location = re.compile(r'^(.*?)\((\d+),(\d+)\):\s+error WHITESPACE:')
+        excerpts = []
+        for line in sdk_after_log.splitlines():
+            match = diagnostic_location.match(line)
+            if not match:
+                continue
+            path = Path(match.group(1))
+            try:
+                relative = path.relative_to(snapshot).as_posix()
+            except ValueError:
+                continue
+            if relative not in first_pass:
+                continue
+            lines = first_pass[relative].decode('utf-8-sig').splitlines()
+            line_no, column = int(match.group(2)), int(match.group(3))
+            if 1 <= line_no <= len(lines):
+                source_line = lines[line_no - 1]
+                start = max(0, column - 41)
+                excerpts.append(f'{relative}:{line_no}:{column}: ' + repr(source_line[start:column + 39]))
         second_code, second_log = run(['dotnet', str(styly), '--solution', 'Styly.slnx'], snapshot, 300)
         (output / 'styly-second-format.log').write_text(second_log, encoding='utf-8')
         second = format_result(second_code, second_log)
@@ -134,6 +155,7 @@ def main():
         def notice(label, text):
             escaped = text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
             print('::notice::' + label + escaped)
+        notice('Whitespace context: ', '\n'.join(excerpts)[:10000])
         notice('Second pass diff: ', '\n'.join(diff.splitlines()[:100])[:12000])
         notice('SDK after Styly: ', '\n'.join(line for line in sdk_after_log.splitlines()
                                                 if SDK_DIAGNOSTIC.search(line))[:10000])
