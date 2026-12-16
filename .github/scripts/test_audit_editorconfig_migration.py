@@ -17,11 +17,12 @@ class AuditTests(unittest.TestCase):
         self.assertTrue(all((audit.ROOT / name).is_file() for name in audit.SAMPLE))
 
     def test_native_check_distinguishes_findings_from_failed_runs(self):
-        result = audit.styly_result(1, 'Done. 3 files checked, 2 would change, 1 unchanged, 0 failed.\n')
+        result = audit.styly_result(1, 'Done. 3 files checked, 2 would change, 1 unchanged, 0 failed.\n1 native check finding(s).')
         self.assertEqual(result['formatting_changes'], 2)
-        self.assertEqual(audit.styly_result(1, 'Done. 3 files checked, 0 would change, 3 unchanged, 0 failed.')['exit_code'], 1)
+        self.assertEqual(audit.styly_result(1, 'Done. 3 files checked, 0 would change, 3 unchanged, 0 failed.\n1 native check finding(s).')['exit_code'], 1)
         for code, output in [(0, 'Done. 3 files checked, 1 would change, 2 unchanged, 0 failed.'),
                              (1, 'Done. 3 files checked, 1 would change, 1 unchanged, 1 failed.'),
+                             (1, 'Done. 3 files checked, 0 would change, 3 unchanged, 0 failed.\n0 native check finding(s).'),
                              (1, 'error: workspace failed'), (1, 'Done. 2 files checked, 1 would change, 1 unchanged, 0 failed.')]:
             with self.subTest(code=code, output=output), self.assertRaises(RuntimeError):
                 audit.styly_result(code, output)
@@ -29,7 +30,7 @@ class AuditTests(unittest.TestCase):
     def test_sdk_failure_cannot_be_mistaken_for_drift(self):
         self.assertEqual(audit.sdk_result(0, 'Complete.')['diagnostic_lines'], 0)
         self.assertEqual(audit.sdk_result(2, 'C.cs(1,1): error WHITESPACE: Fix whitespace.\nC.cs(2,1): error IDE0044: Add readonly.')['diagnostic_lines'], 2)
-        for code, output in [(2, 'workspace could not load'), (1, 'error IDE0044: example'), (0, 'error IDE0044: example')]:
+        for code, output in [(2, 'workspace could not load'), (2, 'error IDE0044: example\nerror MSB1234: project load failed'), (1, 'error IDE0044: example'), (0, 'error IDE0044: example')]:
             with self.subTest(code=code, output=output), self.assertRaises(RuntimeError):
                 audit.sdk_result(code, output)
 

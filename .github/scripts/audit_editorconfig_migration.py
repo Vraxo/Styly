@@ -1,5 +1,6 @@
 """Read-only, small-sample migration audit; not a parity or replacement test."""
 import argparse
+from collections import Counter
 import json
 import os
 import re
@@ -16,7 +17,9 @@ SAMPLE = (
     'Styly.Tests/Checks/NativeChecksTests.cs',
 )
 SUMMARY = re.compile(r'Done\. (\d+) files checked, (\d+) would change, (\d+) unchanged, (\d+) failed\.')
-SDK_DIAGNOSTIC = re.compile(r'\b(?:error|warning)\s+(?:WHITESPACE|[A-Z]+\d+)\s*:', re.I)
+SDK_DIAGNOSTIC = re.compile(r'\b(?:error|warning)\s+(WHITESPACE|[A-Z]+\d+)\s*:', re.I)
+SDK_INFRASTRUCTURE_ERROR = re.compile(r'\b(?:error\s+(?:MSB|NETSDK|NU)\d+|unhandled exception|unable to (?:load|resolve)|could not (?:load|resolve))', re.I)
+NATIVE_FINDINGS = re.compile(r'(\d+) native check finding\(s\)\.')
 
 
 def styly_result(code, output):
@@ -26,17 +29,22 @@ def styly_result(code, output):
     checked, changed, unchanged, failed = map(int, match.groups())
     if checked != len(SAMPLE) or failed or checked != changed + unchanged or code not in (0, 1):
         raise RuntimeError(f'Styly audit incomplete: {match.group(0)} (exit {code})')
-    if code == 0 and changed:
-        raise RuntimeError('Styly returned success despite formatting changes')
+    native = NATIVE_FINDINGS.search(output)
+    if not native:
+        raise RuntimeError('Styly did not report enabled native-check findings')
+    native_findings = int(native.group(1))
+    if (code == 0) != (changed == 0 and native_findings == 0):
+        raise RuntimeError('Styly exit code does not match formatting changes and native findings')
     return {'exit_code': code, 'files_checked': checked, 'formatting_changes': changed,
-            'unchanged': unchanged, 'failed': failed}
+            'native_findings': native_findings, 'unchanged': unchanged, 'failed': failed}
 
 
 def sdk_result(code, output):
-    findings = len(SDK_DIAGNOSTIC.findall(output))
-    if code not in (0, 2) or (code != 0 and findings == 0) or (code == 0 and findings):
+    rules = Counter(rule.upper() for rule in SDK_DIAGNOSTIC.findall(output))
+    findings = sum(rules.values())
+    if SDK_INFRASTRUCTURE_ERROR.search(output) or code not in (0, 2) or (code != 0 and findings == 0) or (code == 0 and findings):
         raise RuntimeError(f'SDK format did not complete normally (exit {code}, diagnostic lines {findings})')
-    return {'exit_code': code, 'diagnostic_lines': findings}
+    return {'exit_code': code, 'diagnostic_lines': findings, 'diagnostic_lines_by_rule': dict(sorted(rules.items()))}
 
 
 def run(args, cwd, timeout):
