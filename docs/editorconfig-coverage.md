@@ -51,8 +51,8 @@ before relying on project-wide semantic checks.
 MSBuild and uses its documents, parse options and references for semantic rules.
 Restore the project first. All files selected by the TOML globs must occur exactly
 once in that project; workspace load diagnostics and unmatched files stop the
-operation before formatting. The default without `--project` remains the legacy
-ad hoc workspace. This opt-in supports a single selected project, not a solution
-or all target frameworks, and does not run SDK analyzers or import EditorConfig
-policies. MSBuild evaluation can execute project-controlled build logic; use it
+operation before formatting. Multi-targeted projects are rejected rather than
+silently choosing one framework. The default without `--project` remains the
+legacy ad hoc workspace. This opt-in supports a single selected project, not a
+solution, and does not run SDK analyzers or import EditorConfig policies. MSBuild evaluation can execute project-controlled build logic; use it
 only on trusted projects. Project context alone does not establish parity.

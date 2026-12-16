@@ -1,4 +1,5 @@
 using Microsoft.Build.Locator;
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.MSBuild;
 
@@ -22,6 +23,10 @@ internal sealed class ProjectSemanticContext(MSBuildWorkspace workspace, Project
                 MSBuildLocator.RegisterDefaults();
         }
 
+        // MSBuildWorkspace otherwise silently picks one target framework. A file
+        // can compile differently under each target, so one context cannot safely
+        // stand in for all of them.
+        RejectMultipleTargetFrameworks(fullPath);
         MSBuildWorkspace workspace = MSBuildWorkspace.Create();
         List<string> failures = [];
         workspace.WorkspaceFailed += (_, args) => { lock (failures) failures.Add(args.Diagnostic.Message); };
@@ -49,6 +54,18 @@ internal sealed class ProjectSemanticContext(MSBuildWorkspace workspace, Project
             workspace.Dispose();
             throw;
         }
+    }
+
+    // Keep MSBuild types out of the caller's JIT-compiled method until after
+    // MSBuildLocator has registered the SDK assembly resolver.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void RejectMultipleTargetFrameworks(string path)
+    {
+        using Microsoft.Build.Evaluation.ProjectCollection collection = new();
+        var evaluation = collection.LoadProject(path);
+        string frameworks = evaluation.GetPropertyValue("TargetFrameworks");
+        if (frameworks.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length > 1)
+            throw new InvalidOperationException("Multi-targeted projects are not supported by --project: formatting must account for every target framework.");
     }
 
     public void Dispose() => workspace.Dispose();
