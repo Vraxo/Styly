@@ -106,6 +106,8 @@ def compare_finding_lines(snapshot, sdk_log, native_log, expected_native):
         else:
             native[location] += 1
     if parsed_native != expected_native:
+        excerpt = native_log[:3000].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+        print('::notice::Native output excerpt: ' + excerpt, flush=True)
         raise RuntimeError(f'Could not parse all native findings ({parsed_native}/{expected_native})')
     by_rule = {}
     for rule in sorted(set(NATIVE_RULES.values())):
