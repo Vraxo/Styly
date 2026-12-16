@@ -17,6 +17,25 @@ internal sealed class PatternSpacingRewriter : CSharpSyntaxRewriter
         return visited;
     }
 
+    public override SyntaxNode? VisitCatchClause(CatchClauseSyntax node)
+    {
+        var visited = (CatchClauseSyntax)base.VisitCatchClause(node)!;
+        if (visited.Declaration is { } declaration && visited.Filter is { } filter &&
+            !declaration.CloseParenToken.TrailingTrivia.Any() && !filter.WhenKeyword.LeadingTrivia.Any())
+            visited = visited.WithFilter(filter.WithWhenKeyword(filter.WhenKeyword.WithLeadingTrivia(SyntaxFactory.Space)));
+        return visited;
+    }
+
+    public override SyntaxNode? VisitDeclarationExpression(DeclarationExpressionSyntax node)
+    {
+        var visited = (DeclarationExpressionSyntax)base.VisitDeclarationExpression(node)!;
+        if (visited.Type is IdentifierNameSyntax { Identifier.ValueText: "var" } type &&
+            visited.Designation is ParenthesizedVariableDesignationSyntax designation &&
+            !type.GetTrailingTrivia().Any() && !designation.GetLeadingTrivia().Any())
+            visited = visited.WithType(type.WithTrailingTrivia(SyntaxFactory.Space));
+        return visited;
+    }
+
     public override SyntaxNode? VisitCastExpression(CastExpressionSyntax node)
     {
         var visited = (CastExpressionSyntax)base.VisitCastExpression(node)!;

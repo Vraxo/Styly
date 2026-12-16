@@ -23,4 +23,23 @@ public class PatternSpacingTests
         string output = await CodeFormatter.ReformatScriptAsync(input, new FormatOptions());
         Assert.Equal(2, output.Split("/*keep*/").Length - 1);
     }
+    [Fact]
+    public async Task CatchFiltersAndDeconstructionHaveSpaceAndRemainIdempotent()
+    {
+        const string input = "using System; class C { void M() { try { var (x, y) = (1, 2); } catch (Exception) when (true) { } } }";
+        var options = new FormatOptions();
+        string first = await CodeFormatter.ReformatScriptAsync(input, options);
+        Assert.Contains("var (x, y)", first);
+        Assert.Contains("catch (Exception) when (true)", first);
+        Assert.Equal(first, await CodeFormatter.ReformatScriptAsync(first, options));
+    }
+
+    [Fact]
+    public async Task CatchFilterAndDeconstructionKeepInterveningComments()
+    {
+        const string input = "using System; class C { void M() { try { var /*a*/ (x, y) = (1, 2); } catch (Exception) /*b*/ when (true) { } } }";
+        string output = await CodeFormatter.ReformatScriptAsync(input, new FormatOptions());
+        Assert.Contains("/*a*/", output);
+        Assert.Contains("/*b*/", output);
+    }
 }
