@@ -34,6 +34,23 @@ public class ProjectSemanticContextTests
             Assert.True(newVersion.Code == 0, newVersion.Output);
             Assert.Contains("[ 1 ]", await File.ReadAllTextAsync(source));
 
+            string library = Path.Combine(directory, "lib");
+            Directory.CreateDirectory(library);
+            await File.WriteAllTextAsync(Path.Combine(library, "lib.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>");
+            await File.WriteAllTextAsync(Path.Combine(library, "Widget.cs"), "public class Widget { public Widget() {} }");
+            await File.WriteAllTextAsync(project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup><ItemGroup><Compile Remove=\"lib/**/*.cs\" /><ProjectReference Include=\"lib/lib.csproj\" /></ItemGroup></Project>");
+            await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['C.cs']\n[format.expressions]\nprefer_target_typed_new = true\n");
+            const string referencedSource = "class C { Widget value = new Widget(); }";
+            await File.WriteAllTextAsync(source, referencedSource);
+            restore = await Run(directory, "restore", project);
+            Assert.True(restore.Code == 0, restore.Output);
+            var check = await Run(directory, styly, "--project", project, "--check");
+            Assert.NotEqual(0, check.Code);
+            Assert.Equal(referencedSource, await File.ReadAllTextAsync(source));
+            var referenced = await Run(directory, styly, "--project", project);
+            Assert.True(referenced.Code == 0, referenced.Output);
+            Assert.Contains("new()", await File.ReadAllTextAsync(source));
+
             string before = await File.ReadAllTextAsync(source);
             await File.WriteAllTextAsync(Path.Combine(directory, "Outside.cs"), "class Outside{} ");
             await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"), "include = ['C.cs', 'Outside.cs']");
