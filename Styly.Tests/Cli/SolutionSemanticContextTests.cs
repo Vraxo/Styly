@@ -66,9 +66,12 @@ public class SolutionSemanticContextTests
             Assert.Equal(appBefore, await File.ReadAllTextAsync(appFile));
             File.Delete(outside);
 
-            await File.WriteAllTextAsync(libProject, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFrameworks>net11.0;net11.0</TargetFrameworks></PropertyGroup></Project>");
+            await File.WriteAllTextAsync(libProject, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFrameworks>net11.0;net10.0</TargetFrameworks></PropertyGroup></Project>");
+            var multiRestore = await Run(directory, "restore", solution);
+            Assert.True(multiRestore.Code == 0, multiRestore.Output);
             var multiTarget = await Run(directory, styly, "--solution", solution);
             Assert.NotEqual(0, multiTarget.Code);
+            Assert.Contains("Multi-targeted", multiTarget.Output);
             Assert.Equal(libBefore, await File.ReadAllTextAsync(libFile));
             Assert.Equal(appBefore, await File.ReadAllTextAsync(appFile));
         }
