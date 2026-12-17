@@ -27,6 +27,12 @@ public static class NativeChecks
             if (options.PreferCollectionCountOverAny != CheckSeverity.Off && node is InvocationExpressionSyntax anyCall && IsAnyCandidate(anyCall, model))
                 Add(findings, options.PreferCollectionCountOverAny, anyCall.GetFirstToken(), "Consider the collection Count property instead of Enumerable.Any().", CheckCategory.Performance);
 
+            if (options.AvoidThrowingSystemException != CheckSeverity.Off && node is ThrowExpressionSyntax throwExpression && IsDirectSystemException(throwExpression.Expression, model))
+                Add(findings, options.AvoidThrowingSystemException, throwExpression.ThrowKeyword, "Avoid throwing System.Exception directly; choose a specific exception.");
+
+            if (options.AvoidThrowingSystemException != CheckSeverity.Off && node is ThrowStatementSyntax throwStatement && IsDirectSystemException(throwStatement.Expression, model))
+                Add(findings, options.AvoidThrowingSystemException, throwStatement.ThrowKeyword, "Avoid throwing System.Exception directly; choose a specific exception.");
+
             if (options.PreferXunitSinglePredicate != CheckSeverity.Off && node is InvocationExpressionSyntax single && IsXunitSingleWhereCandidate(single, model))
                 Add(findings, options.PreferXunitSinglePredicate, single.GetFirstToken(), "Consider the xUnit Assert.Single predicate overload instead of filtering with Enumerable.Where.");
 
@@ -76,6 +82,14 @@ public static class NativeChecks
         }
         return findings.Select(f => f with { Severity = options.Categories.Apply(f.Severity, f.Category) })
             .Where(f => f.Severity != CheckSeverity.Off).ToArray();
+    }
+
+    private static bool IsDirectSystemException(ExpressionSyntax? expression, SemanticModel model)
+    {
+        if (expression is not (ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax))
+            return false;
+        return SymbolEqualityComparer.Default.Equals(model.GetTypeInfo(expression).Type,
+            model.Compilation.GetTypeByMetadataName("System.Exception"));
     }
 
     private static bool HasNoDefaultEnumSwitchCase(SwitchStatementSyntax node, SemanticModel model)

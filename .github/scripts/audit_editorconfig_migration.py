@@ -65,6 +65,7 @@ def sdk_result(code, output):
 # These messages identify the deliberately narrow checks enabled in the audit
 # profile, not complete implementations of the corresponding SDK rules.
 NATIVE_RULES = {
+    'Avoid throwing System.Exception directly; choose a specific exception.': 'CA2201',
     'Consider deconstructing this tuple declaration.': 'IDE0042',
     'Consider explicitly handling the missing enum switch cases.': 'IDE0010',
     'Consider adding a default case to this enum switch.': 'IDE0010',

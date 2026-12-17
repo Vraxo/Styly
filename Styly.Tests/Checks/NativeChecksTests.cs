@@ -120,6 +120,20 @@ public class NativeChecksTests
     }
 
     [Fact]
+    public async Task GenericExceptionAdvisoryIsBoundAndOptIn()
+    {
+        const string source = "using System; class C { void A() { throw new Exception(); } object B() => null ?? throw new System.Exception(); void D() { throw new InvalidOperationException(); } }";
+        CheckOptions options = new() { AvoidThrowingSystemException = CheckSeverity.Warning };
+        Assert.Equal(2, (await Analyze(source, options)).Count);
+        Assert.Empty(await Analyze(source, new CheckOptions()));
+        Assert.Empty(await Analyze("class Exception : System.Exception {} class C { void M() { throw new Exception(); } }", options));
+        Assert.Empty(await Analyze("using System; class C { void M(Exception e) { throw e; } }", options));
+        var config = ConfigurationToml.Deserialize("[checks]\navoid_throwing_system_exception = 'warning'");
+        Assert.True(config.Checks.HasNativeChecks());
+        Assert.Equal(CheckSeverity.Warning, config.Checks.AvoidThrowingSystemException);
+    }
+
+    [Fact]
     public async Task EnumSwitchAdvisoriesReportMissingNamedValuesWithoutFixing()
     {
         const string input = "enum E { A, B, Alias = B, C } class C { int M(E e) { switch (e) { case E.A: return 1; default: return 2; } } int N(E e) => e switch { E.A => 1, E.B => 2, _ => 3 }; }";

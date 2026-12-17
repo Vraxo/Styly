@@ -473,3 +473,8 @@ contexts. It skips directives, attributes, writes, ref/out and unknown uses. It
 is not a substitute for whole-program analysis: reflection, serializers, other
 build configurations and generated code can rely on mutable fields. Review the
 diff and test affected projects; SDK IDE0044 covers different and broader cases.
+
+`checks.avoid_throwing_system_exception` reports direct `throw new System.Exception(...)`
+statements and throw expressions when semantically bound to the framework type.
+It is opt-in and report-only; it does not choose a replacement and covers only a
+subset of CA2201.
