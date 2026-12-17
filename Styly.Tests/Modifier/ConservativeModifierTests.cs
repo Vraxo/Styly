@@ -41,10 +41,33 @@ public class ConservativeModifierTests
     }
 
     [Fact]
+    public void MarksOnlyClearlyReadPrivateIntegerFieldsReadonly()
+    {
+        const string source = "class C { private int read = 1; private int written = 2; private int passed = 3; private int accessed = 4; int Read() => read + 1; void Change() { written++; Use(ref passed); _ = this.accessed; } void Use(ref int x) {} } partial class P { private int x = 1; int M() => x; } class Outer { class Inner { private int y = 1; int M() => y; } }";
+        FormatOptions options = new(); options.Modifiers.PreferReadonlyUnmodifiedPrivateIntegerFields = true;
+        string formatted = CodeFormatter.Reformat(source, options);
+        var fields = CSharpSyntaxTree.ParseText(formatted).GetRoot().DescendantNodes().OfType<FieldDeclarationSyntax>().ToArray();
+        Assert.Contains(fields.Single(f => f.Declaration.Variables[0].Identifier.ValueText == "read").Modifiers, m => m.IsKind(SyntaxKind.ReadOnlyKeyword));
+        Assert.All(fields.Where(f => f.Declaration.Variables[0].Identifier.ValueText != "read"), f => Assert.DoesNotContain(f.Modifiers, m => m.IsKind(SyntaxKind.ReadOnlyKeyword)));
+        Assert.Equal(formatted, CodeFormatter.Reformat(formatted, options));
+    }
+
+    [Fact]
+    public void ReadonlyIntegerRuleSkipsDirectivesAndAttributes()
+    {
+        const string source = "#if true\nclass C { private int x = 1; int M() => x; }\n#endif";
+        FormatOptions options = new(); options.Modifiers.PreferReadonlyUnmodifiedPrivateIntegerFields = true;
+        Assert.DoesNotContain("readonly", CodeFormatter.Reformat(source, options));
+        Assert.DoesNotContain("readonly", CodeFormatter.Reformat("[System.Serializable] class C { private int x = 1; int M() => x; }", options));
+    }
+
+    [Fact]
     public void OptionsDefaultOffAndAreConfigurable()
     {
         Assert.False(ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Modifiers.AddInternalToTopLevelTypes);
         var config = ConfigurationToml.Deserialize("[format.modifiers]\nadd_internal_to_top_level_types = true\nprefer_readonly_empty_structs = true\nprefer_readonly_unused_private_fields = true\nprefer_readonly_literal_struct_members = true");
         Assert.True(config.Format.Modifiers.PreferReadonlyUnusedPrivateFields);
+        Assert.False(config.Format.Modifiers.PreferReadonlyUnmodifiedPrivateIntegerFields);
+        Assert.True(ConfigurationToml.Deserialize("[format.modifiers]\nprefer_readonly_unmodified_private_integer_fields = true").Format.Modifiers.PreferReadonlyUnmodifiedPrivateIntegerFields);
     }
 }

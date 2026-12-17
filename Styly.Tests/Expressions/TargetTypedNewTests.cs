@@ -1,3 +1,4 @@
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Styly.Cli;
@@ -31,6 +32,23 @@ public class TargetTypedNewTests
         Assert.Equal(2, root.DescendantNodes().OfType<ObjectCreationExpressionSyntax>().Count());
         Assert.Empty(root.DescendantNodes().OfType<ImplicitObjectCreationExpressionSyntax>());
         Assert.Contains("/*keep*/", result);
+    }
+
+    [Fact]
+    public async Task SkipsTargetTypedNewBeforeCSharp9()
+    {
+        using AdhocWorkspace workspace = new();
+        var project = workspace.AddProject("test", LanguageNames.CSharp)
+            .WithParseOptions(new CSharpParseOptions(LanguageVersion.CSharp8))
+            .AddMetadataReference(MetadataReference.CreateFromFile(typeof(object).Assembly.Location));
+        var document = project.AddDocument("test.cs", "class C { C field = new C(); }");
+        FormatOptions options = new();
+        options.Expressions.PreferTargetTypedNew = true;
+        var formatted = await CodeFormatter.ReformatAsync(document, options);
+        var root = await formatted.GetSyntaxRootAsync();
+        Assert.NotNull(root);
+        Assert.Single(root.DescendantNodes().OfType<ObjectCreationExpressionSyntax>());
+        Assert.Empty(root.DescendantNodes().OfType<ImplicitObjectCreationExpressionSyntax>());
     }
 
     [Fact]

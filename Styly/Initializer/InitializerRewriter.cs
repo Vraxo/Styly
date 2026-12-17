@@ -124,6 +124,10 @@ internal class InitializerRewriter : CSharpSyntaxRewriter
     private FormattingAction GetFormattingAction(CollectionExpressionSyntax node)
     {
         bool hasComments = InitializerFormatter.HasComments(node);
+        // Rebuilding bracket trivia can discard comments immediately after '['
+        // or before ']'. Keep these collections intact instead.
+        if (hasComments || node.ContainsDirectives)
+            return FormattingAction.None;
         bool wasSingleLine = node.HasAnnotations(LayoutAnnotator.SingleLineAnnotationKind);
         bool hasItems = node.Elements.Any();
 
@@ -219,6 +223,12 @@ internal class InitializerRewriter : CSharpSyntaxRewriter
         bool hasItems = initializer.Expressions.Any();
 
         InitializerStyle style = GetInitializerStyle(initializer);
+        // NormalizeWhitespace expands nested initializer braces. Restoring only the
+        // outer braces as single-line produces a hybrid layout that changes again
+        // on the next pass. In preserve mode, retain the normalized layout for
+        // nested initializers rather than partially flattening it.
+        if (style == InitializerStyle.Preserve && initializer.DescendantNodes().OfType<InitializerExpressionSyntax>().Any())
+            wasSingleLine = false;
         FormattingAction action = DetermineAction(style, hasComments, wasSingleLine, hasItems);
         return action;
     }

@@ -1,0 +1,42 @@
+# Diagnostic audit profile ONLY. This is not a replacement for .editorconfig.
+# A small, fixed selection keeps the solution-wide compiler guard tractable.
+include = [
+  'Styly/Checks/NativeChecks.cs',
+  'Styly/Modifier/PrivateReadonlyFieldRewriter.cs',
+  'Styly.Tests/Checks/NativeChecksTests.cs',
+  'Styly/Cli/ProjectFormatCommand.cs',
+  'Styly/Core/CodeFormatter.cs',
+  'Styly.Tests/Cli/ProjectSemanticContextTests.cs',
+]
+
+[format.whitespace]
+line_endings = 'crlf'
+compact_collection_expression_spacing = true
+
+[format.control_flow]
+braces = 'always'
+
+[format.expression_bodies]
+use_block_methods = true
+
+[format.parentheses]
+add_arithmetic_clarity = true
+add_relational_clarity = true
+add_other_binary_clarity = true
+remove_simple_operand_parentheses = true
+
+[format.modifiers]
+prefer_readonly_unmodified_private_integer_fields = true
+
+[checks]
+formatting = 'warning'
+prefer_deconstructed_tuple = 'warning'
+prefer_collection_expression = 'warning'
+prefer_collection_expression_for_array_to_list = 'warning'
+prefer_collection_expression_for_enumerable_to_array_return = 'warning'
+prefer_xunit_single_predicate = 'warning'
+prefer_xunit_test_cancellation_token = 'warning'
+missing_enum_switch_cases = 'warning'
+missing_enum_switch_expression_arms = 'warning'
+require_default_enum_switch_case = 'warning'
+avoid_throwing_system_exception = 'warning'

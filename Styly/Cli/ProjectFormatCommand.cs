@@ -35,12 +35,27 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         }
 
         AnsiConsole.MarkupLine($"Found [bold]{filePaths.Count}[/] files. Loading semantic context...");
-        using AdhocWorkspace workspace = CreateSemanticWorkspace();
-        Project project = workspace.CurrentSolution.GetProject(workspace.CurrentSolution.ProjectIds[0])!;
+        try
+        {
+            if (settings.Project is not null || settings.Solution is not null)
+            {
+                using var projectContext = await ProjectSemanticContext.LoadAsync(settings.Solution ?? settings.Project!, settings.Solution is not null, filePaths, cancellationToken);
+                return await ProcessAllAsync(config, filePaths, projectContext.Project, baseDir, settings.Verbose, settings.Check, cancellationToken, projectContext.Documents);
+            }
 
-        int exitCode = await ProcessAllAsync(config, filePaths, project, baseDir, settings.Verbose, settings.Check, cancellationToken);
-
-        return exitCode;
+            using AdhocWorkspace workspace = CreateSemanticWorkspace();
+            Project project = workspace.CurrentSolution.GetProject(workspace.CurrentSolution.ProjectIds[0])!;
+            return await ProcessAllAsync(config, filePaths, project, baseDir, settings.Verbose, settings.Check, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            CliOutput.Error($"Could not load formatting context: {ex.Message}");
+            return 1;
+        }
     }
 
     private static bool FindAllMatchingFiles(StylyConfig config, string baseDir, out List<string> filePaths)
@@ -58,7 +73,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
 
         config.Exclude.ForEach(p => matcher.AddExclude(p));
 
-        filePaths = [.. matcher.GetResultsInFullPath(baseDir)];
+        filePaths = [.. matcher.GetResultsInFullPath(baseDir).OrderBy(path => path, StringComparer.Ordinal)];
 
         if (filePaths.Count == 0)
         {
@@ -69,25 +84,31 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         return true;
     }
 
-    private static async Task<int> ProcessAllAsync(StylyConfig config, List<string> filePaths, Project project, string configDirectory, bool verbose, bool check, CancellationToken cancellationToken)
+    private static async Task<int> ProcessAllAsync(StylyConfig config, List<string> filePaths, Project project, string configDirectory, bool verbose, bool check, CancellationToken cancellationToken, Dictionary<DocumentId, string>? loadedDocuments = null)
     {
-        Dictionary<DocumentId, string> documentIds = [];
+        Dictionary<DocumentId, string> documentIds = loadedDocuments ?? [];
 
-        foreach (string path in filePaths)
+        if (loadedDocuments is null)
         {
-            SourceText sourceText = SourceText.From(await File.ReadAllTextAsync(path, cancellationToken));
-            Document document = project.AddDocument(Path.GetFileName(path), sourceText, filePath: path);
-            project = document.Project;
-
-            documentIds.Add(document.Id, path);
+            foreach (string path in filePaths)
+            {
+                var (content, encoding) = await SourceFile.ReadAsync(path, cancellationToken);
+                SourceText sourceText = SourceText.From(content, encoding);
+                Document document = project.AddDocument(Path.GetFileName(path), sourceText, filePath: path);
+                project = document.Project;
+                documentIds.Add(document.Id, path);
+            }
         }
 
+        Solution solution = project.Solution;
         int failedCount = 0;
         int changedCount = 0;
         int unchangedCount = 0;
         int namingCount = 0;
         int nativeCount = 0;
         CheckSeverity formattingSeverity = config.Checks.Categories.Apply(config.Checks.Formatting, CheckCategory.Style);
+        List<(string Path, string Original, string Formatted)> pending = [];
+        bool writesSkipped = false;
 
         async Task FormatFilesAsync()
         {
@@ -95,18 +116,27 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                Document doc = project.GetDocument(entry.Key)!;
-                (FormatResult result, int namingFindings, int nativeFindings) = await ProcessDocument(doc, config.Format, config.Naming, config.Checks, entry.Value, configDirectory, verbose, check);
+                Document doc = solution.GetDocument(entry.Key)!;
+                (FormatResult result, int namingFindings, int nativeFindings, string? formatted) = await ProcessDocument(doc, config.Format, config.Naming, config.Checks, entry.Value, configDirectory, verbose, check, loadedDocuments is not null, cancellationToken);
                 namingCount += namingFindings;
                 nativeCount += nativeFindings;
                 switch (result)
                 {
-                    case FormatResult.Changed: changedCount++; break;
+                    case FormatResult.Changed:
+                        changedCount++;
+                        if (loadedDocuments is not null)
+                        {
+                            SourceText original = await doc.GetTextAsync(cancellationToken);
+                            pending.Add((entry.Value, original.ToString(), formatted!));
+                            // Later files must see earlier proposed changes, including
+                            // in check mode; no project file has been written yet.
+                            solution = doc.WithText(SourceText.From(formatted!, original.Encoding)).Project.Solution;
+                        }
+                        break;
                     case FormatResult.Unchanged: unchangedCount++; break;
                     case FormatResult.Failed: failedCount++; break;
                 }
 
-                project = doc.Project.Solution.GetProject(project.Id)!;
             }
         }
 
@@ -122,7 +152,57 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             await AnsiConsole.Status().StartAsync("Formatting files...", async _ => await FormatFilesAsync());
         }
 
-        string changedLabel = check ? formattingSeverity == CheckSeverity.Off ? "formatting changes ignored" : "would change" : "changed";
+        if (loadedDocuments is not null && !check && pending.Count > 0)
+        {
+            // Validate all proposals and verify files have not changed on disk
+            // before writing any of them. Actual I/O writes are not transactional.
+            var writes = new List<(string Path, string Text, System.Text.Encoding Encoding)>();
+            if (failedCount == 0)
+            {
+                foreach (var item in pending)
+                {
+                    try
+                    {
+                        var (current, encoding) = await SourceFile.ReadAsync(item.Path, cancellationToken);
+                        if (current != item.Original)
+                            throw new InvalidOperationException("File changed on disk during formatting.");
+                        writes.Add((item.Path, item.Formatted, encoding));
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+                    catch (Exception ex)
+                    {
+                        CliOutput.Error($"  Failed:    {item.Path} ({ex.Message})");
+                        failedCount++;
+                        break;
+                    }
+                }
+            }
+
+            if (failedCount != 0)
+                writesSkipped = true;
+            else
+            {
+                int written = 0;
+                foreach (var item in writes)
+                {
+                    try
+                    {
+                        await File.WriteAllTextAsync(item.Path, item.Text, item.Encoding, cancellationToken);
+                        written++;
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+                    catch (Exception ex)
+                    {
+                        CliOutput.Error($"  Failed writing {item.Path}: {ex.Message}. Remaining files were not written.");
+                        failedCount++;
+                        break;
+                    }
+                }
+                changedCount = written;
+            }
+        }
+
+        string changedLabel = check ? formattingSeverity == CheckSeverity.Off ? "formatting changes ignored" : "would change" : writesSkipped ? "would change (not written)" : "changed";
         AnsiConsole.WriteLine($"Done. {filePaths.Count} files checked, {changedCount} {changedLabel}, {unchangedCount} unchanged, {failedCount} failed.");
         if (check && changedCount > 0 && formattingSeverity != CheckSeverity.Off)
             AnsiConsole.WriteLine($"Formatting severity: {formattingSeverity.ToString().ToLowerInvariant()}.");
@@ -154,7 +234,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
 
     private enum FormatResult { Changed, Unchanged, Failed }
 
-    private static async Task<(FormatResult Result, int NamingFindings, int NativeFindings)> ProcessDocument(Document document, FormatOptions options, NamingOptions naming, CheckOptions checks, string filePath, string configDirectory, bool verbose, bool check)
+    private static async Task<(FormatResult Result, int NamingFindings, int NativeFindings, string? Formatted)> ProcessDocument(Document document, FormatOptions options, NamingOptions naming, CheckOptions checks, string filePath, string configDirectory, bool verbose, bool check, bool projectContext, CancellationToken cancellationToken)
     {
         string fileName = Path.GetFileName(filePath);
         int namingCount = 0;
@@ -189,23 +269,34 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
 
             if (originalText != newText)
             {
-                if (!check)
+                if (projectContext)
                 {
-                    await File.WriteAllTextAsync(filePath, newText);
+                    string? error = await CompilerSafety.FindNewErrorAsync(document, newText, cancellationToken);
+                    if (error is not null)
+                        throw new InvalidOperationException($"Formatting introduced a compiler error: {error}");
+                }
+                if (!check && !projectContext)
+                {
+                    var (_, encoding) = await SourceFile.ReadAsync(filePath, cancellationToken);
+                    await File.WriteAllTextAsync(filePath, newText, encoding, cancellationToken);
                 }
                 if (verbose)
                 {
-                    string label = check ? "Would format" : "Formatted";
+                    string label = check || projectContext ? "Would format" : "Formatted";
                     AnsiConsole.MarkupLine($"  [green]{label}:[/] {Markup.Escape(fileName)}");
                 }
-                return (FormatResult.Changed, namingCount, nativeCount);
+                return (FormatResult.Changed, namingCount, nativeCount, newText);
             }
             if (verbose)
             {
                 AnsiConsole.MarkupLine($"  [dim]Unchanged:[/] {Markup.Escape(fileName)}");
             }
 
-            return (FormatResult.Unchanged, namingCount, nativeCount);
+            return (FormatResult.Unchanged, namingCount, nativeCount, null);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -214,7 +305,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             {
                 CliOutput.Error($"  Exception details for {filePath}:{Environment.NewLine}{ex}");
             }
-            return (FormatResult.Failed, namingCount, nativeCount);
+            return (FormatResult.Failed, namingCount, nativeCount, null);
         }
     }
 

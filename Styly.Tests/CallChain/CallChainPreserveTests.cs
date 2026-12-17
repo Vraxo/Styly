@@ -67,4 +67,47 @@ public class CallChainPreserveTests : FormatterTestBase
 
         AssertFormatting(input, expected, options);
     }
+    [Fact]
+    public static async Task CallChain_Preserve_MultilineArgumentDoesNotWrapChainOnSecondPass()
+    {
+        string input = """"
+            class C
+            {
+                void M()
+                {
+                    var value = Config.Deserialize("""
+                        [section]
+                        value = 'test'
+                    """).Checks.Categories;
+                }
+            }
+            """";
+        FormatOptions options = new();
+        string first = await CodeFormatter.ReformatScriptAsync(input, options);
+        string second = await CodeFormatter.ReformatScriptAsync(first, options);
+        Assert.Equal(first, second);
+        Assert.Contains(").Checks.Categories", first);
+    }
+
+    [Fact]
+    public static async Task CallChain_Preserve_MultilineArgumentAndWrappedLinkRemainIdempotent()
+    {
+        string input = """"
+            class C
+            {
+                void M()
+                {
+                    var value = Config.Deserialize("""
+                        value
+                    """)
+                        .Checks.Categories;
+                }
+            }
+            """";
+        FormatOptions options = new();
+        string first = await CodeFormatter.ReformatScriptAsync(input, options);
+        string second = await CodeFormatter.ReformatScriptAsync(first, options);
+        Assert.Equal(first, second);
+        Assert.Contains(".Checks", first);
+    }
 }

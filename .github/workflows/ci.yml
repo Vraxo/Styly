@@ -14,7 +14,7 @@ jobs:
   build-and-test:
     name: Build & test
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
@@ -64,4 +64,39 @@ jobs:
           path: |
             test-output.txt
             TestResults/
+          retention-days: 7
+
+      # Opt-in repository sample, run only on manual dispatch. Divergence is
+      # reported, not treated as parity or as a test failure.
+      - name: Audit EditorConfig migration sample
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -o pipefail
+          PYTHONUNBUFFERED=1 python3 .github/scripts/audit_editorconfig_migration.py \
+            --styly Styly/bin/Debug/net11.0/Styly.dll --output "$RUNNER_TEMP/styly-audit" 2>&1 | tee "$RUNNER_TEMP/styly-audit-run.log"
+          python3 -c 'import json, os; p=json.load(open(os.environ["RUNNER_TEMP"] + "/styly-audit/report.json")); print("::notice::Sample audit SDK before=" + str(p["before"]["sdk"]["diagnostic_lines_by_rule"]) + ", after=" + str(p["after"]["sdk"]["diagnostic_lines_by_rule"]) + "; Styly residual files=" + str(p["after"]["styly"]["formatting_changes"]) + ", native findings=" + str(p["after"]["styly"]["native_findings"]) + "; not parity")'
+          python3 -c 'import json, os; p=json.load(open(os.environ["RUNNER_TEMP"] + "/styly-audit/report.json")); r=p["location_comparison"]["rules"]; print("::notice::Coarse same-rule/file/line overlap (not parity): " + str({k: (v["same_file_and_line"], v["sdk_lines"], v["native_lines"]) for k,v in r.items()}))'
+          {
+            echo '### Migration audit (sample only; not parity)'
+            echo '```json'
+            cat "$RUNNER_TEMP/styly-audit/report.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish audit failure details
+        if: failure() && github.event_name == 'workflow_dispatch'
+        run: |
+          if [ -f "$RUNNER_TEMP/styly-audit-run.log" ]; then
+            tail -6 "$RUNNER_TEMP/styly-audit-run.log" | sed 's/^/::error::/'
+          fi
+
+      - name: Upload migration audit
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v5
+        with:
+          name: editorconfig-migration-audit
+          path: |
+            ${{ runner.temp }}/styly-audit/
+            ${{ runner.temp }}/styly-audit-run.log
+          if-no-files-found: ignore
           retention-days: 7

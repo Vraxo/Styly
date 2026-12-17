@@ -230,6 +230,12 @@ public static class CodeFormatter
             document = document.WithSyntaxRoot(new CompoundAssignmentRewriter(model).Visit(root)!);
         }
 
+        if (options.Modifiers.PreferReadonlyUnmodifiedPrivateIntegerFields)
+        {
+            (SemanticModel model, SyntaxNode root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new PrivateReadonlyFieldRewriter(model).Visit(root)!);
+        }
+
         if (options.Modifiers.MakeStaticWhenPossible)
         {
             (SemanticModel? model, SyntaxNode? root) = await GetContext(document);
@@ -322,6 +328,9 @@ public static class CodeFormatter
 
         root = new TrailingTriviaTrimmer().Visit(root);
         root = new TokenSpacingCleanupRewriter().Visit(root);
+        root = new PatternSpacingRewriter().Visit(root);
+        if (options.Whitespace.CompactCollectionExpressionSpacing)
+            root = new CollectionSpacingRewriter().Visit(root);
         if (options.Spacing.IndentLabelsOneLevelLess)
             root = new LabelIndentRewriter().Visit(root);
         return options.Whitespace.LineEndings switch

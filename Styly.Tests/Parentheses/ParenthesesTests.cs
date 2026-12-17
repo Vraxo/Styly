@@ -35,6 +35,21 @@ public class ParenthesesTests
     }
 
     [Fact]
+    public void ClarityAvoidsUnnecessarySamePrecedenceAndComparisonParentheses()
+    {
+        const string source = "class C { bool M(int a, int b, int c, bool x, bool y, bool z) => a < b && b < c || x && y && z; }";
+        FormatOptions options = new();
+        options.Parentheses.AddArithmeticClarity = true;
+        options.Parentheses.AddRelationalClarity = true;
+        options.Parentheses.AddOtherBinaryClarity = true;
+        string result = CodeFormatter.Reformat(source, options);
+        Assert.Contains("(a < b && b < c) || (x && y && z)", result);
+        Assert.DoesNotContain("(a < b)", result);
+        Assert.DoesNotContain("(x && y)", result);
+        Assert.Equal(result, CodeFormatter.Reformat(result, options));
+    }
+
+    [Fact]
     public void OptionsDefaultOffAndDeserialize()
     {
         Assert.False(ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Parentheses.AddArithmeticClarity);

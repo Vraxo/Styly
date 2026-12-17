@@ -14,7 +14,7 @@ internal class NamespaceRewriter : CSharpSyntaxRewriter
 
     public override SyntaxNode? VisitNamespaceDeclaration(NamespaceDeclarationSyntax node)
     {
-        if (_format == NamespaceFormat.File && node.Parent is CompilationUnitSyntax)
+        if (_format == NamespaceFormat.File && CanConvertToFileScoped(node))
         {
             IndentationRemover indentationRemover = new();
             SyntaxList<MemberDeclarationSyntax> unindentedMembers = [];
@@ -53,6 +53,25 @@ internal class NamespaceRewriter : CSharpSyntaxRewriter
 
         return base.VisitNamespaceDeclaration(node);
     }
+
+    private static bool CanConvertToFileScoped(NamespaceDeclarationSyntax node)
+    {
+        // Moving to a file-scoped namespace must not absorb sibling namespaces,
+        // top-level statements or types outside the original namespace.
+        if (node.Parent is not CompilationUnitSyntax { Members.Count: 1 } ||
+            node.SyntaxTree.Options is not CSharpParseOptions options || options.LanguageVersion < LanguageVersion.CSharp10 ||
+            node.ContainsDirectives)
+            return false;
+
+        // These tokens disappear or have their trivia replaced during conversion.
+        // Do not discard comments or other meaningful trivia attached to them.
+        return IsWhitespace(node.NamespaceKeyword.TrailingTrivia) && IsWhitespace(node.Name.GetTrailingTrivia()) &&
+            IsWhitespace(node.OpenBraceToken.LeadingTrivia) && IsWhitespace(node.OpenBraceToken.TrailingTrivia) &&
+            IsWhitespace(node.CloseBraceToken.LeadingTrivia);
+    }
+
+    private static bool IsWhitespace(SyntaxTriviaList trivia) => trivia.All(t =>
+        t.IsKind(SyntaxKind.WhitespaceTrivia) || t.IsKind(SyntaxKind.EndOfLineTrivia));
 
     public override SyntaxNode? VisitFileScopedNamespaceDeclaration(FileScopedNamespaceDeclarationSyntax node)
     {

@@ -42,4 +42,14 @@ public class InitializerCollectionTests : FormatterTestBase
         options.Initializers.Collection = InitializerStyle.MultiLine;
         AssertFormatting(input, expected, options);
     }
+    [Theory]
+    [InlineData("class C { int[,] a = new int[,] { { 1, 2 }, { 3, 4 } }; }")]
+    [InlineData("class C { int[][] a = new int[][] { new int[] { 1 }, new int[] { 2 } }; }")]
+    [InlineData("class C { int[,] a = new int[,] {\n { 1, 2 },\n { 3, 4 }\n }; }")]
+    public static void NestedArrayInitializersAreIdempotent(string input)
+    {
+        FormatOptions options = new();
+        string once = CodeFormatter.Reformat(input, options);
+        Assert.Equal(once, CodeFormatter.Reformat(once, options));
+    }
 }

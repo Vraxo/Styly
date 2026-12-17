@@ -29,5 +29,13 @@ public static class CliOutput
     public static void Dim(string message) => AnsiConsole.MarkupLine($"[dim]{Markup.Escape(message)}[/]");
 
     /// <summary>Writes an error message to the standard error stream.</summary>
-    public static void Error(string message) => ErrorConsole.MarkupLine($"[red]{Markup.Escape(message)}[/]");
+    public static void Error(string message)
+    {
+        // Redirected output is commonly consumed by CI and scripts. Spectre's
+        // console wrapping and ANSI escapes would split/corrupt diagnostics.
+        if (Console.IsErrorRedirected)
+            Console.Error.WriteLine(message);
+        else
+            ErrorConsole.MarkupLine($"[red]{Markup.Escape(message)}[/]");
+    }
 }

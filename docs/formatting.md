@@ -177,7 +177,9 @@ prefer_simple_property_accessors = true
 All default to false. These options implement conservative subsets of the
 corresponding EditorConfig styles, not full parity. Block conversion handles
 value-returning, non-async methods and local functions, operators, and
-constructors. Expression properties and indexers require a single getter
+constructors. Non-async void methods and local functions support statement
+expressions, and non-async methods and local functions support throw-expression
+bodies, as do constructors and operators; comments and ref returns are still skipped. Expression properties and indexers require a single getter
 return; expression accessors cover simple property/indexer getters and setters.
 Lambda conversion requires an explicitly declared delegate variable and a
 single return; expression trees are excluded. Simple property accessor
@@ -362,6 +364,7 @@ prefer_top_level_entry_point = "suggestion"
 prefer_dedicated_lock = "suggestion"
 ignored_invocation_result = "warning"
 prefer_collection_expression = "warning"
+prefer_collection_expression_for_array_to_list = "warning"
 prefer_auto_property = "suggestion"
 prefer_conditional_delegate_invocation = "suggestion"
 namespace_matches_folder = "suggestion"
@@ -433,3 +436,47 @@ comments, or multi-line tokens. Default indentation remains available for those
 files. This is a C# formatting subset, not full EditorConfig indentation support.
 Operator placement applies only to multiline logical `&&`, `||`, `and`, and
 `or` chains without comments or directives; other operators are unchanged.
+
+`[format.whitespace] compact_collection_expression_spacing = true` removes
+single-line spaces just inside collection-expression brackets and inserts one
+space after spread `..` operators. It defaults to false. Gaps containing
+comments or line breaks are not changed; other bracketed constructs are unaffected.
+
+`checks.prefer_collection_expression_for_array_to_list` reports a narrow C# 12+
+case of IDE0305: an explicitly typed `List<int>` initialized directly from an
+`int[]` creation followed by LINQ `ToList()`. It does not rewrite code, cover
+other fluent chains, or assert allocation and semantic equivalence.
+The separately enabled `checks.prefer_collection_expression_for_enumerable_to_array_return`
+reports direct LINQ `ToArray()` returns converted to `IReadOnlyList<T>` in C# 12+.
+It is advisory only: changing to a collection expression can change enumeration,
+allocation, and runtime type. It does not cover other targets or fluent patterns.
+
+`checks.prefer_xunit_single_predicate` is an opt-in advisory check for a bound
+xUnit `Assert.Single` call filtering with LINQ `Where` and a non-indexed lambda.
+It does not rewrite code, replace xUnit analyzers, or cover all xUnit2031 cases.
+`checks.prefer_xunit_test_cancellation_token` separately reports direct calls in
+bound xUnit fact or theory methods when the selected overload has an omitted
+optional `CancellationToken`. It skips explicitly supplied tokens and nested
+functions, does not change source, and does not cover every xUnit1051 case.
+
+`checks.missing_enum_switch_cases` and `checks.missing_enum_switch_expression_arms`
+individually report missing named values in straightforward, non-flags enum
+switches and switch expressions. They handle constant labels/arms and default or
+discard arms, skip guards and other patterns, and never insert cases. They are
+not complete replacements for the SDK switch diagnostics. Separately,
+`checks.require_default_enum_switch_case` reports non-flags enum switch statements
+with only constant labels and no default case, even if all named values are covered.
+
+`format.modifiers.prefer_readonly_unmodified_private_integer_fields` is a separate,
+opt-in semantic subset of the readonly-field policy: it adds `readonly` to a
+single, explicitly private, literal-initialized `int` field in a non-partial,
+non-nested class when every bound reference is in a small set of plain read
+contexts. It skips directives, attributes, writes, ref/out and unknown uses. It
+is not a substitute for whole-program analysis: reflection, serializers, other
+build configurations and generated code can rely on mutable fields. Review the
+diff and test affected projects; SDK IDE0044 covers different and broader cases.
+
+`checks.avoid_throwing_system_exception` reports direct `throw new System.Exception(...)`
+statements and throw expressions when semantically bound to the framework type.
+It is opt-in and report-only; it does not choose a replacement and covers only a
+subset of CA2201.

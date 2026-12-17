@@ -91,7 +91,7 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.{cs,vb}]` | `dotnet_naming_style.pascal_case.required_suffix` | `` | Native `naming.types` / `naming.members` (partial C# naming check; no VB or renames) |
 | `[*.{cs,vb}]` | `dotnet_naming_style.pascal_case.word_separator` | `` | Native `naming.types` / `naming.members` (partial C# naming check; no VB or renames) |
 | `[*.{cs,vb}]` | `dotnet_naming_style.pascal_case.capitalization` | `pascal_case` | Native `naming.types` / `naming.members` (partial C# naming check; no VB or renames) |
-| `[*.{cs,vb}]` | `dotnet_diagnostic.IDE0305.severity` | `warning` | Native `checks.prefer_collection_expression` (partial; C# `--check` only) |
+| `[*.{cs,vb}]` | `dotnet_diagnostic.IDE0305.severity` | `warning` | Native `checks.prefer_collection_expression_for_array_to_list` (partial, report-only; not general fluent-chain coverage) |
 | `[*.{cs,vb}]` | `dotnet_style_operator_placement_when_wrapping` | `beginning_of_line` | Native `format.logical_expressions.operator_placement` (partial; see formatting documentation) |
 | `[*.{cs,vb}]` | `tab_width` | `4` | Native `format.whitespace.tab_width` (partial; see formatting documentation) |
 | `[*.{cs,vb}]` | `indent_size` | `4` | Native `format.whitespace.indent_size` (partial; see formatting documentation) |
@@ -131,4 +131,4 @@ the current repository configuration, not every possible EditorConfig property.
 | `[*.{cs,vb}]` | `dotnet_style_require_accessibility_modifiers` | `for_non_interface_members:silent` | Native `format.modifiers.add_internal_to_top_level_types` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_predefined_type_for_member_access` | `true:silent` | Native `format.predefined_types.prefer_keywords_in_member_access` (partial; opt-in) |
 | `[*.{cs,vb}]` | `dotnet_style_predefined_type_for_locals_parameters_members` | `true:silent` | Native `format.predefined_types.prefer_keywords_in_declarations` (partial; opt-in) |
-| `[*.{cs,vb}]` | `dotnet_style_readonly_field` | `true:suggestion` | Native `format.modifiers.prefer_readonly_unused_private_fields` (partial; opt-in) |
+| `[*.{cs,vb}]` | `dotnet_style_readonly_field` | `true:suggestion` | Native `format.modifiers.prefer_readonly_unmodified_private_integer_fields` and `prefer_readonly_unused_private_fields` (partial; opt-in) |

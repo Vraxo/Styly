@@ -32,7 +32,7 @@ public class ExpressionBodyTests
     }
 
     [Fact]
-    public void SkipsCommentsAsyncVoidAndRefCases()
+    public void SkipsCommentsAsyncAndRefCases()
     {
         const string source = "class C { int x; void M() => F(); void F() {} int P { get { return /*keep*/ x; } } ref int R => ref x; }";
         FormatOptions o = new();
@@ -40,9 +40,48 @@ public class ExpressionBodyTests
         o.ExpressionBodies.UseExpressionProperties = true;
         string result = CodeFormatter.Reformat(source, o);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.NotNull(root.DescendantNodes().OfType<MethodDeclarationSyntax>().First().ExpressionBody);
+        Assert.NotNull(root.DescendantNodes().OfType<MethodDeclarationSyntax>().First().Body);
         Assert.NotNull(root.DescendantNodes().OfType<PropertyDeclarationSyntax>().First().AccessorList);
         Assert.Contains("/*keep*/", result);
+    }
+
+    [Fact]
+    public void ConvertsVoidAndThrowMethodsAndLocalFunctionsWithoutTouchingAsyncOrComments()
+    {
+        const string source = "using System; using System.Threading.Tasks; class C { int x; void M() => x++; int N() => throw new InvalidOperationException(); async Task A() => await Task.Delay(1); void F() { void Local() => M(); int Fail() => throw new InvalidOperationException(); void Keep() => /* keep */ M(); } }";
+        FormatOptions options = new();
+        options.ExpressionBodies.UseBlockMethods = true;
+        options.ExpressionBodies.UseBlockLocalFunctions = true;
+        string result = CodeFormatter.Reformat(source, options);
+        var root = CSharpSyntaxTree.ParseText(result).GetRoot();
+        Assert.Empty(root.GetDiagnostics().Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error));
+        var methods = root.DescendantNodes().OfType<MethodDeclarationSyntax>().ToArray();
+        Assert.IsType<ExpressionStatementSyntax>(methods[0].Body!.Statements.Single());
+        Assert.IsType<ThrowStatementSyntax>(methods[1].Body!.Statements.Single());
+        Assert.NotNull(methods[2].ExpressionBody);
+        var locals = root.DescendantNodes().OfType<LocalFunctionStatementSyntax>().ToArray();
+        Assert.IsType<ExpressionStatementSyntax>(locals[0].Body!.Statements.Single());
+        Assert.IsType<ThrowStatementSyntax>(locals[1].Body!.Statements.Single());
+        Assert.NotNull(locals[2].ExpressionBody);
+        Assert.Contains("/* keep */", result);
+        Assert.Equal(result, CodeFormatter.Reformat(result, options));
+    }
+
+    [Fact]
+    public void ConvertsConstructorAndOperatorsThrowBodiesAndConditionalCalls()
+    {
+        const string source = "using System; class C { C() => throw new InvalidOperationException(); static C operator +(C a, C b) => throw new InvalidOperationException(); public static explicit operator int(C a) => throw new InvalidOperationException(); void M(Action a) => a?.Invoke(); }";
+        FormatOptions options = new();
+        options.ExpressionBodies.UseBlockConstructors = true;
+        options.ExpressionBodies.UseBlockOperators = true;
+        options.ExpressionBodies.UseBlockMethods = true;
+        string result = CodeFormatter.Reformat(source, options);
+        var root = CSharpSyntaxTree.ParseText(result).GetRoot();
+        Assert.IsType<ThrowStatementSyntax>(root.DescendantNodes().OfType<ConstructorDeclarationSyntax>().Single().Body!.Statements.Single());
+        Assert.IsType<ThrowStatementSyntax>(root.DescendantNodes().OfType<OperatorDeclarationSyntax>().Single().Body!.Statements.Single());
+        Assert.IsType<ThrowStatementSyntax>(root.DescendantNodes().OfType<ConversionOperatorDeclarationSyntax>().Single().Body!.Statements.Single());
+        Assert.IsType<ExpressionStatementSyntax>(root.DescendantNodes().OfType<MethodDeclarationSyntax>().Single().Body!.Statements.Single());
+        Assert.Equal(result, CodeFormatter.Reformat(result, options));
     }
 
     [Fact]
