@@ -19,13 +19,35 @@ internal sealed class DeclarationBodyRewriter(ExpressionBodyOptions options) : C
     private static BlockSyntax ReturnBody(ExpressionSyntax expression) =>
         SyntaxFactory.Block(SyntaxFactory.ReturnStatement(expression.WithoutTrivia()));
 
+    private static BlockSyntax? VoidBody(ExpressionSyntax expression)
+    {
+        // Only syntax valid as a C# statement expression can be emitted as one.
+        if (expression is not (InvocationExpressionSyntax or AssignmentExpressionSyntax or
+            ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax or AwaitExpressionSyntax) &&
+            !expression.IsKind(SyntaxKind.PreIncrementExpression) && !expression.IsKind(SyntaxKind.PreDecrementExpression) &&
+            !expression.IsKind(SyntaxKind.PostIncrementExpression) && !expression.IsKind(SyntaxKind.PostDecrementExpression))
+            return null;
+        return SyntaxFactory.Block(SyntaxFactory.ExpressionStatement(expression.WithoutTrivia()));
+    }
+
+    private static BlockSyntax? MethodBody(TypeSyntax returnType, ExpressionSyntax expression)
+    {
+        if (returnType is RefTypeSyntax) return null;
+        if (expression is ThrowExpressionSyntax throwing)
+            return SyntaxFactory.Block(SyntaxFactory.ThrowStatement(throwing.Expression.WithoutTrivia()));
+        if (!SafeExpression(expression)) return null;
+        return returnType is PredefinedTypeSyntax predefined && predefined.Keyword.IsKind(SyntaxKind.VoidKeyword)
+            ? VoidBody(expression) : ReturnBody(expression);
+    }
+
     public override SyntaxNode? VisitMethodDeclaration(MethodDeclarationSyntax node)
     {
         MethodDeclarationSyntax visited = (MethodDeclarationSyntax)base.VisitMethodDeclaration(node)!;
-        if (!options.UseBlockMethods || visited.ExpressionBody is null || IsVoidOrRef(visited.ReturnType) ||
-            visited.Modifiers.Any(t => t.IsKind(SyntaxKind.AsyncKeyword)) || !Safe(node) || !SafeExpression(visited.ExpressionBody.Expression))
+        if (!options.UseBlockMethods || visited.ExpressionBody is null ||
+            visited.Modifiers.Any(t => t.IsKind(SyntaxKind.AsyncKeyword)) || !Safe(node))
             return visited;
-        return visited.WithBody(ReturnBody(visited.ExpressionBody.Expression)).WithExpressionBody(null).WithSemicolonToken(default);
+        BlockSyntax? body = MethodBody(visited.ReturnType, visited.ExpressionBody.Expression);
+        return body is null ? visited : visited.WithBody(body).WithExpressionBody(null).WithSemicolonToken(default);
     }
 
     public override SyntaxNode? VisitConstructorDeclaration(ConstructorDeclarationSyntax node)
@@ -57,10 +79,11 @@ internal sealed class DeclarationBodyRewriter(ExpressionBodyOptions options) : C
     public override SyntaxNode? VisitLocalFunctionStatement(LocalFunctionStatementSyntax node)
     {
         LocalFunctionStatementSyntax visited = (LocalFunctionStatementSyntax)base.VisitLocalFunctionStatement(node)!;
-        if (!options.UseBlockLocalFunctions || visited.ExpressionBody is null || IsVoidOrRef(visited.ReturnType) ||
-            visited.Modifiers.Any(t => t.IsKind(SyntaxKind.AsyncKeyword)) || !Safe(node) || !SafeExpression(visited.ExpressionBody.Expression))
+        if (!options.UseBlockLocalFunctions || visited.ExpressionBody is null ||
+            visited.Modifiers.Any(t => t.IsKind(SyntaxKind.AsyncKeyword)) || !Safe(node))
             return visited;
-        return visited.WithBody(ReturnBody(visited.ExpressionBody.Expression)).WithExpressionBody(null).WithSemicolonToken(default);
+        BlockSyntax? body = MethodBody(visited.ReturnType, visited.ExpressionBody.Expression);
+        return body is null ? visited : visited.WithBody(body).WithExpressionBody(null).WithSemicolonToken(default);
     }
 
     public override SyntaxNode? VisitPropertyDeclaration(PropertyDeclarationSyntax node)

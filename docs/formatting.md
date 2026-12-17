@@ -177,7 +177,9 @@ prefer_simple_property_accessors = true
 All default to false. These options implement conservative subsets of the
 corresponding EditorConfig styles, not full parity. Block conversion handles
 value-returning, non-async methods and local functions, operators, and
-constructors. Expression properties and indexers require a single getter
+constructors. Non-async void methods and local functions support statement
+expressions, and non-async methods and local functions support throw-expression
+bodies; comments and ref returns are still skipped. Expression properties and indexers require a single getter
 return; expression accessors cover simple property/indexer getters and setters.
 Lambda conversion requires an explicitly declared delegate variable and a
 single return; expression trees are excluded. Simple property accessor
