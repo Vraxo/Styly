@@ -60,7 +60,8 @@ before writing; newly introduced errors fail both formatting and check mode.
 Later proposals use earlier proposed edits in their project context. Project-aware
 writes begin only after all files pass and their original disk contents are checked;
 I/O failures during writing can still leave partial changes. This compares compiler
-diagnostics, not runtime behavior or analyzer results, and does not prove semantic
+diagnostics by ID, invariant message, source document and count (not exact source
+location), not runtime behavior or analyzer results, and does not prove semantic
 equivalence. The default without `--project` remains the legacy ad hoc workspace
 and has no such guard. These opt-ins do not run SDK analyzers or import
 EditorConfig policies. MSBuild

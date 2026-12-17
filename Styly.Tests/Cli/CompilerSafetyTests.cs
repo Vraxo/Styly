@@ -55,4 +55,29 @@ public class CompilerSafetyTests
         Assert.NotNull(error);
         Assert.Contains("CS0246", error);
     }
+    [Fact]
+    public async Task ErrorInOneDocumentCannotMaskIdenticalNewErrorInAnother()
+    {
+        using AdhocWorkspace workspace = new();
+        var project = workspace.AddProject("test", LanguageNames.CSharp)
+            .AddMetadataReference(MetadataReference.CreateFromFile(typeof(object).Assembly.Location));
+        var a = project.AddDocument("A.cs", "class A { Missing field; } namespace N { public class Missing {} }");
+        var b = a.Project.AddDocument("B.cs", "namespace N { class B { Missing field; } }");
+        a = b.Project.GetDocument(a.Id)!;
+        string? error = await CompilerSafety.FindNewErrorAsync(a, "class Missing {} class A {}", CancellationToken.None);
+        Assert.NotNull(error);
+        Assert.Contains("CS0246", error);
+    }
+
+    [Fact]
+    public async Task UnchangedErrorInOtherDocumentRemainsAcceptable()
+    {
+        using AdhocWorkspace workspace = new();
+        var project = workspace.AddProject("test", LanguageNames.CSharp)
+            .AddMetadataReference(MetadataReference.CreateFromFile(typeof(object).Assembly.Location));
+        var a = project.AddDocument("A.cs", "class A {}");
+        var b = a.Project.AddDocument("B.cs", "class B { Missing field; }");
+        a = b.Project.GetDocument(a.Id)!;
+        Assert.Null(await CompilerSafety.FindNewErrorAsync(a, "class A { }", CancellationToken.None));
+    }
 }
