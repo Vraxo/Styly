@@ -68,6 +68,23 @@ public class ExpressionBodyTests
     }
 
     [Fact]
+    public void ConvertsConstructorAndOperatorsThrowBodiesAndConditionalCalls()
+    {
+        const string source = "using System; class C { C() => throw new InvalidOperationException(); static C operator +(C a, C b) => throw new InvalidOperationException(); public static explicit operator int(C a) => throw new InvalidOperationException(); void M(Action a) => a?.Invoke(); }";
+        FormatOptions options = new();
+        options.ExpressionBodies.UseBlockConstructors = true;
+        options.ExpressionBodies.UseBlockOperators = true;
+        options.ExpressionBodies.UseBlockMethods = true;
+        string result = CodeFormatter.Reformat(source, options);
+        var root = CSharpSyntaxTree.ParseText(result).GetRoot();
+        Assert.IsType<ThrowStatementSyntax>(root.DescendantNodes().OfType<ConstructorDeclarationSyntax>().Single().Body!.Statements.Single());
+        Assert.IsType<ThrowStatementSyntax>(root.DescendantNodes().OfType<OperatorDeclarationSyntax>().Single().Body!.Statements.Single());
+        Assert.IsType<ThrowStatementSyntax>(root.DescendantNodes().OfType<ConversionOperatorDeclarationSyntax>().Single().Body!.Statements.Single());
+        Assert.IsType<ExpressionStatementSyntax>(root.DescendantNodes().OfType<MethodDeclarationSyntax>().Single().Body!.Statements.Single());
+        Assert.Equal(result, CodeFormatter.Reformat(result, options));
+    }
+
+    [Fact]
     public void LambdaConversionRequiresExplicitDelegateTargetAndSkipsExpressionTrees()
     {
         const string source = "using System; using System.Linq.Expressions; class C { Func<int,int> f = x => { return x + 1; }; Expression<Func<int,int>> e = x => { return x + 1; }; }";

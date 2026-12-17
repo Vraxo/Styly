@@ -13,9 +13,6 @@ internal sealed class DeclarationBodyRewriter(ExpressionBodyOptions options) : C
     private static bool SafeExpression(ExpressionSyntax? expression) =>
         expression is not null and not RefExpressionSyntax and not ThrowExpressionSyntax;
 
-    private static bool IsVoidOrRef(TypeSyntax type) => type is RefTypeSyntax ||
-        type is PredefinedTypeSyntax predefined && predefined.Keyword.IsKind(SyntaxKind.VoidKeyword);
-
     private static BlockSyntax ReturnBody(ExpressionSyntax expression) =>
         SyntaxFactory.Block(SyntaxFactory.ReturnStatement(expression.WithoutTrivia()));
 
@@ -23,7 +20,7 @@ internal sealed class DeclarationBodyRewriter(ExpressionBodyOptions options) : C
     {
         // Only syntax valid as a C# statement expression can be emitted as one.
         if (expression is not (InvocationExpressionSyntax or AssignmentExpressionSyntax or
-            ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax or AwaitExpressionSyntax) &&
+            ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax or AwaitExpressionSyntax or ConditionalAccessExpressionSyntax) &&
             !expression.IsKind(SyntaxKind.PreIncrementExpression) && !expression.IsKind(SyntaxKind.PreDecrementExpression) &&
             !expression.IsKind(SyntaxKind.PostIncrementExpression) && !expression.IsKind(SyntaxKind.PostDecrementExpression))
             return null;
@@ -53,27 +50,31 @@ internal sealed class DeclarationBodyRewriter(ExpressionBodyOptions options) : C
     public override SyntaxNode? VisitConstructorDeclaration(ConstructorDeclarationSyntax node)
     {
         ConstructorDeclarationSyntax visited = (ConstructorDeclarationSyntax)base.VisitConstructorDeclaration(node)!;
-        if (!options.UseBlockConstructors || visited.ExpressionBody is null || !Safe(node) || !SafeExpression(visited.ExpressionBody.Expression))
+        if (!options.UseBlockConstructors || visited.ExpressionBody is null || !Safe(node))
             return visited;
-        return visited.WithBody(SyntaxFactory.Block(SyntaxFactory.ExpressionStatement(visited.ExpressionBody.Expression.WithoutTrivia())))
-            .WithExpressionBody(null).WithSemicolonToken(default);
+        ExpressionSyntax expression = visited.ExpressionBody.Expression;
+        BlockSyntax? body = expression is ThrowExpressionSyntax throwing
+            ? SyntaxFactory.Block(SyntaxFactory.ThrowStatement(throwing.Expression.WithoutTrivia()))
+            : VoidBody(expression);
+        return body is null ? visited : visited.WithBody(body).WithExpressionBody(null).WithSemicolonToken(default);
     }
 
     public override SyntaxNode? VisitOperatorDeclaration(OperatorDeclarationSyntax node)
     {
         OperatorDeclarationSyntax visited = (OperatorDeclarationSyntax)base.VisitOperatorDeclaration(node)!;
-        if (!options.UseBlockOperators || visited.ExpressionBody is null || IsVoidOrRef(visited.ReturnType) ||
-            !Safe(node) || !SafeExpression(visited.ExpressionBody.Expression))
+        if (!options.UseBlockOperators || visited.ExpressionBody is null || !Safe(node))
             return visited;
-        return visited.WithBody(ReturnBody(visited.ExpressionBody.Expression)).WithExpressionBody(null).WithSemicolonToken(default);
+        BlockSyntax? body = MethodBody(visited.ReturnType, visited.ExpressionBody.Expression);
+        return body is null ? visited : visited.WithBody(body).WithExpressionBody(null).WithSemicolonToken(default);
     }
 
     public override SyntaxNode? VisitConversionOperatorDeclaration(ConversionOperatorDeclarationSyntax node)
     {
         ConversionOperatorDeclarationSyntax visited = (ConversionOperatorDeclarationSyntax)base.VisitConversionOperatorDeclaration(node)!;
-        if (!options.UseBlockOperators || visited.ExpressionBody is null || !Safe(node) || !SafeExpression(visited.ExpressionBody.Expression))
+        if (!options.UseBlockOperators || visited.ExpressionBody is null || !Safe(node))
             return visited;
-        return visited.WithBody(ReturnBody(visited.ExpressionBody.Expression)).WithExpressionBody(null).WithSemicolonToken(default);
+        BlockSyntax? body = MethodBody(visited.Type, visited.ExpressionBody.Expression);
+        return body is null ? visited : visited.WithBody(body).WithExpressionBody(null).WithSemicolonToken(default);
     }
 
     public override SyntaxNode? VisitLocalFunctionStatement(LocalFunctionStatementSyntax node)
