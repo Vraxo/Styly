@@ -6,7 +6,7 @@ namespace Styly.Tests.Optimization;
 public class NullCheckPatternTests : FormatterTestBase
 {
     [Fact]
-    public static void NullCheck_EqualsNull_IsConvertedTo_IsNull()
+    public static void NullCheck_EqualsNull_IsConvertedToIsNull()
     {
         string input = """
             void M(object x)
@@ -31,7 +31,7 @@ public class NullCheckPatternTests : FormatterTestBase
     }
 
     [Fact]
-    public static void NullCheck_NotEqualsNull_IsConvertedTo_IsNotNull()
+    public static void NullCheck_NotEqualsNull_IsConvertedToIsNotNull()
     {
         string input = """
             void M(object x)

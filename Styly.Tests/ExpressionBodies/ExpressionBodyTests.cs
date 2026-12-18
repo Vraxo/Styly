@@ -8,7 +8,7 @@ namespace Styly.Tests.ExpressionBodies;
 public class ExpressionBodyTests
 {
     [Fact]
-    public void ConvertsSupportedDeclarationsAndIsIdempotent()
+    public void ExpressionBody_ConvertsSupportedDeclarationsAndIsIdempotent()
     {
         const string source = "class C { int x; C() => x = 1; int M() => x; static C operator +(C a, C b) => a; int P { get { return x; } } int this[int i] { get { return i; } } int Q { get { return x; } set { x = value; } } void F() { int L() => 1; } }";
         FormatOptions o = new();
@@ -32,7 +32,7 @@ public class ExpressionBodyTests
     }
 
     [Fact]
-    public void SkipsCommentsAsyncVoidAndRefCases()
+    public void ExpressionBody_SkipsCommentsAsyncVoidAndRefCases()
     {
         const string source = "class C { int x; void M() => F(); void F() {} int P { get { return /*keep*/ x; } } ref int R => ref x; }";
         FormatOptions o = new();
@@ -46,7 +46,7 @@ public class ExpressionBodyTests
     }
 
     [Fact]
-    public void LambdaConversionRequiresExplicitDelegateTargetAndSkipsExpressionTrees()
+    public void ExpressionBody_LambdaConversionRequiresExplicitDelegateTargetAndSkipsExpressionTrees()
     {
         const string source = "using System; using System.Linq.Expressions; class C { Func<int,int> f = x => { return x + 1; }; Expression<Func<int,int>> e = x => { return x + 1; }; }";
         FormatOptions o = new();
@@ -59,7 +59,7 @@ public class ExpressionBodyTests
     }
 
     [Fact]
-    public void SimplifiesOnlyImplicitBackingFieldGetters()
+    public void ExpressionBody_SimplifiesOnlyImplicitBackingFieldGetters()
     {
         const string source = "class C { int value; int P { get { return field; } set { field = value + 1; } } int Q { get { return value; } set { this.value = value; } } }";
         FormatOptions o = new();
@@ -72,7 +72,7 @@ public class ExpressionBodyTests
     }
 
     [Fact]
-    public void OptionsAreOptInAndReadFromToml()
+    public void ExpressionBody_OptionsAreOptInAndReadFromToml()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
         Assert.False(defaults.Format.ExpressionBodies.UseBlockMethods);

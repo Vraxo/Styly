@@ -7,7 +7,7 @@ namespace Styly.Tests.Naming;
 public class ConfigurableNamingChecksTests
 {
     [Fact]
-    public void RuleScopesCoverKindsAccessibilitiesAndModifiersIndependently()
+    public void ConfigurableNamingChecks_RuleScopesCoverKindsAccessibilitiesAndModifiersIndependently()
     {
         const string source = "public interface dog {} internal class cat {} public struct bad_struct {} public enum bad_enum {} class C { private void badMethod() {} protected internal static int badProperty { get; set; } private protected event System.Action badEvent; public int field_name; }";
         NamingOptions o = new();
@@ -26,7 +26,7 @@ public class ConfigurableNamingChecksTests
     }
 
     [Fact]
-    public void RequiredPrefixSuffixSeparatorAndCapitalizationAreConfigurable()
+    public void ConfigurableNamingChecks_RequiredPrefixSuffixSeparatorAndCapitalizationAreConfigurable()
     {
         NamingOptions o = new();
         o.Interfaces.Severity = NamingSeverity.Warning;
@@ -41,7 +41,7 @@ public class ConfigurableNamingChecksTests
     }
 
     [Fact]
-    public void ImplicitAccessibilityAndOffSeverityAreRespected()
+    public void ConfigurableNamingChecks_ImplicitAccessibilityAndOffSeverityAreRespected()
     {
         NamingOptions o = new();
         o.Types.Severity = NamingSeverity.Suggestion;
@@ -56,7 +56,7 @@ public class ConfigurableNamingChecksTests
     }
 
     [Fact]
-    public void RulesRoundTripThroughTomlAndDefaultOff()
+    public void ConfigurableNamingChecks_RulesRoundTripThroughTomlAndDefaultOff()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
         Assert.Equal(NamingSeverity.Off, defaults.Naming.Types.Severity);

@@ -7,7 +7,7 @@ public class EditorConfigOperationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task UsesSdkFormatAndOnlyWritesWhenExplicitlyRequested(bool fix)
+    public async Task EditorConfigOperation_UsesSdkFormatAndOnlyWritesWhenExplicitlyRequested(bool fix)
     {
         List<string> arguments = [];
         using CancellationTokenSource cancellation = new();
@@ -29,7 +29,7 @@ public class EditorConfigOperationTests
     }
 
     [Fact]
-    public void SettingsDefaultToVerificationAndValidateTheTarget()
+    public void EditorConfigOperation_SettingsDefaultToVerificationAndValidateTheTarget()
     {
         Styly.Cli.EditorConfigSettings settings = new();
         Assert.False(settings.Fix);
@@ -39,7 +39,7 @@ public class EditorConfigOperationTests
     }
 
     [Fact]
-    public async Task CancellationReachesSdkRunner()
+    public async Task EditorConfigOperation_CancellationReachesSdkRunner()
     {
         using CancellationTokenSource cancellation = new();
         cancellation.Cancel();

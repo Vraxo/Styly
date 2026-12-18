@@ -8,7 +8,7 @@ namespace Styly.Tests.Expressions;
 public class ExplicitTupleAndConditionalAssignmentTests
 {
     [Fact]
-    public void UsesResolvedTupleElementNamesButNotNameofOrComments()
+    public void ExplicitTupleAndConditionalAssignment_UsesResolvedTupleElementNamesButNotNameofOrComments()
     {
         const string source = "class C { int M((int count, int total) t) => t.Item1 + t.Item2; string N((int count, int total) t) => nameof(t.Item1); int P((int count, int total) t) => t./*keep*/Item1; }";
         FormatOptions o = new(); o.Expressions.PreferExplicitTupleElementNames = true;
@@ -21,7 +21,7 @@ public class ExplicitTupleAndConditionalAssignmentTests
     }
 
     [Fact]
-    public void UsesEscapedTupleElementName()
+    public void ExplicitTupleAndConditionalAssignment_UsesEscapedTupleElementName()
     {
         const string source = "class C { int M((int @class, int x) t) => t.Item1; }";
         FormatOptions o = new(); o.Expressions.PreferExplicitTupleElementNames = true;
@@ -31,7 +31,7 @@ public class ExplicitTupleAndConditionalAssignmentTests
     }
 
     [Fact]
-    public void ConvertsOnlyLocalBooleanAssignmentsWithSimpleBooleanConditions()
+    public void ExplicitTupleAndConditionalAssignment_ConvertsOnlyLocalBooleanAssignmentsWithSimpleBooleanConditions()
     {
         const string source = "class C { bool Property { get; set; } void M(bool b) { bool x = false; x = b ? true : false; Property = b ? true : false; x = /*keep*/ b ? true : false; } }";
         FormatOptions o = new(); o.Expressions.PreferIfOverBooleanConditionalAssignment = true;
@@ -44,7 +44,7 @@ public class ExplicitTupleAndConditionalAssignmentTests
     }
 
     [Fact]
-    public void OptionsDefaultOffAndCanBeReadFromToml()
+    public void ExplicitTupleAndConditionalAssignment_OptionsDefaultOffAndCanBeReadFromToml()
     {
         Assert.False(ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Expressions.PreferExplicitTupleElementNames);
         var config = ConfigurationToml.Deserialize("[format.expressions]\nprefer_explicit_tuple_element_names = true\nprefer_if_over_boolean_conditional_assignment = true");

@@ -7,7 +7,7 @@ namespace Styly.Tests.Whitespace;
 public class IndentationOptionsTests
 {
     [Fact]
-    public void ReindentsUsingConfiguredSpacesAndIsIdempotent()
+    public void IndentationOptions_ReindentsUsingConfiguredSpacesAndIsIdempotent()
     {
         const string source = "class C { void M() { int x = 1; if (x > 0) { x++; } } }";
         FormatOptions o = new(); o.Whitespace.IndentSize = 2;
@@ -18,7 +18,7 @@ public class IndentationOptionsTests
     }
 
     [Fact]
-    public void ReindentsUsingConfiguredTabStopsAndPreservesLiteralContents()
+    public void IndentationOptions_ReindentsUsingConfiguredTabStopsAndPreservesLiteralContents()
     {
         const string source = "class C { void M() { string s = \\\"a    b\\\"; } }";
         FormatOptions o = new(); o.Whitespace.IndentStyle = IndentationMode.Tabs; o.Whitespace.IndentSize = 2; o.Whitespace.TabWidth = 2;
@@ -33,14 +33,14 @@ public class IndentationOptionsTests
     [InlineData("#if DEBUG\nclass C {}\n#endif")]
     [InlineData("class C { /* multi\nline */ int x; }")]
     [InlineData("class C { string s = @\"multi\nline\"; }")]
-    public void FailsClearlyRatherThanReindentingUnsupportedTriviaOrTokens(string source)
+    public void IndentationOptions_FailsClearlyRatherThanReindentingUnsupportedTriviaOrTokens(string source)
     {
         FormatOptions o = new(); o.Whitespace.IndentSize = 2;
         Assert.Throws<InvalidOperationException>(() => CodeFormatter.Reformat(source, o));
     }
 
     [Fact]
-    public void ValidatesBoundsAndReadsConfig()
+    public void IndentationOptions_ValidatesBoundsAndReadsConfig()
     {
         var config = ConfigurationToml.Deserialize("[format.whitespace]\nindent_size = 2\ntab_width = 8\nindent_style = 'tabs'");
         Assert.Equal(2, config.Format.Whitespace.IndentSize);

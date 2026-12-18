@@ -5,7 +5,7 @@ namespace Styly.Tests.Cli;
 public class ConfigurationTomlTests
 {
     [Fact]
-    public void DiagnosticGroupsSupportLegacyAndRejectConflicts()
+    public void ConfigurationToml_DiagnosticGroupsSupportLegacyAndRejectConflicts()
     {
         string defaults = ConfigurationToml.SerializeDefault();
         Assert.Contains("[diagnostics.nullability]", defaults);
@@ -22,7 +22,7 @@ public class ConfigurationTomlTests
     }
 
     [Fact]
-    public void GeneratedEnumSettingsUseReadableNamesAndRoundTrip()
+    public void ConfigurationToml_GeneratedEnumSettingsUseReadableNamesAndRoundTrip()
     {
         string toml = ConfigurationToml.SerializeDefault();
         Assert.Contains("namespace = \"file\"", toml);
@@ -37,7 +37,7 @@ public class ConfigurationTomlTests
     [InlineData("style = 2")]
     [InlineData("style = 'multi_line'")]
     [InlineData("style = 'MultiLine'")]
-    public void AcceptsLegacyNumbersAndEnumNames(string setting)
+    public void ConfigurationToml_AcceptsLegacyNumbersAndEnumNames(string setting)
     {
         var config = ConfigurationToml.Deserialize("[format.record_parameters]\n" + setting);
         Assert.Equal(Styly.RecordParameters.RecordParameterStyle.MultiLine, config.Format.RecordParameters.Style);
@@ -47,7 +47,7 @@ public class ConfigurationTomlTests
     [InlineData("style = 'multi_lien'")]
     [InlineData("style = 7")]
     [InlineData("style = 4294967296")]
-    public void RejectsInvalidEnumValues(string setting)
+    public void ConfigurationToml_RejectsInvalidEnumValues(string setting)
     {
         var error = Assert.Throws<InvalidDataException>(() =>
             ConfigurationToml.Deserialize("[format.record_parameters]\n" + setting));
@@ -56,14 +56,14 @@ public class ConfigurationTomlTests
     }
 
     [Fact]
-    public void SupportsNullableEnumProperties()
+    public void ConfigurationToml_SupportsNullableEnumProperties()
     {
         var config = ConfigurationToml.Deserialize("[format.variables]\nuse_var = 'when_apparent'");
         Assert.Equal(Styly.Variables.UseVarOption.WhenApparent, config.Format.Variables!.UseVar);
     }
 
     [Fact]
-    public void RecordParameterStyleIsConfigurable()
+    public void ConfigurationToml_RecordParameterStyleIsConfigurable()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
         Assert.Equal(Styly.RecordParameters.RecordParameterStyle.Preserve, defaults.Format.RecordParameters.Style);
@@ -72,7 +72,7 @@ public class ConfigurationTomlTests
     }
 
     [Fact]
-    public void DiagnosticActionsRoundTripAndHaveExplicitDefaults()
+    public void ConfigurationToml_DiagnosticActionsRoundTripAndHaveExplicitDefaults()
     {
         string toml = ConfigurationToml.SerializeDefault();
         Assert.Contains("use_test_cancellation_token = \"fix\"", toml);
@@ -86,7 +86,7 @@ public class ConfigurationTomlTests
     }
 
     [Fact]
-    public void DefaultsUseSnakeCaseAndSeparatedTables()
+    public void ConfigurationToml_DefaultsUseSnakeCaseAndSeparatedTables()
     {
         string toml = ConfigurationToml.SerializeDefault().Replace("\r\n", "\n", StringComparison.Ordinal);
         Assert.Contains("\n\n[format]\n", toml);
@@ -100,7 +100,7 @@ public class ConfigurationTomlTests
     [Theory]
     [InlineData("[format.modifiers]\nmake_static_when_possible = true\n[format.js_interop]\nguard_unguarded_calls = true")]
     [InlineData("[format.modifiers]\nmakeStaticWhenPossible = true\n[format.jsInterop]\nguardUnguardedCalls = true")]
-    public void ReadsSnakeCaseAndLegacyCamelCase(string toml)
+    public void ConfigurationToml_ReadsSnakeCaseAndLegacyCamelCase(string toml)
     {
         var config = ConfigurationToml.Deserialize(toml);
         Assert.True(config.Format.Modifiers.MakeStaticWhenPossible);
@@ -108,7 +108,7 @@ public class ConfigurationTomlTests
     }
 
     [Fact]
-    public void PreservesUserStringValues()
+    public void ConfigurationToml_PreservesUserStringValues()
     {
         var config = ConfigurationToml.Deserialize("include = ['myCamelCase/**/*.cs']\nreferences = ['MyLibrary.dll']");
         Assert.Equal("myCamelCase/**/*.cs", Assert.Single(config.Include));
@@ -116,7 +116,7 @@ public class ConfigurationTomlTests
     }
 
     [Fact]
-    public void RejectsAmbiguousAliasesInsteadOfSilentlyPickingOne()
+    public void ConfigurationToml_RejectsAmbiguousAliasesInsteadOfSilentlyPickingOne()
     {
         Assert.Throws<InvalidDataException>(() => ConfigurationToml.Deserialize(
             "[format.modifiers]\nmakeStaticWhenPossible = true\nmake_static_when_possible = false"));

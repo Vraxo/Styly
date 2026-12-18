@@ -8,7 +8,7 @@ namespace Styly.Tests.Qualification;
 public class ThisQualificationTests
 {
     [Fact]
-    public void RemovesOnlyEnabledQualificationWhenBindingIsUnchanged()
+    public void ThisQualification_RemovesOnlyEnabledQualificationWhenBindingIsUnchanged()
     {
         const string source = "class C { int f; int P { get; set; } void N() {} int M() { this.N(); return this.f + this.P; } }";
         FormatOptions options = new();
@@ -22,7 +22,7 @@ public class ThisQualificationTests
     }
 
     [Fact]
-    public void KeepsQualificationWhenLocalOrParameterWouldShadowMember()
+    public void ThisQualification_KeepsQualificationWhenLocalOrParameterWouldShadowMember()
     {
         const string source = "class C { int f; int M(int f) { return this.f + f; } }";
         FormatOptions options = new();
@@ -32,7 +32,7 @@ public class ThisQualificationTests
     }
 
     [Fact]
-    public void SkipsCommentsAndIsDisabledByDefault()
+    public void ThisQualification_SkipsCommentsAndIsDisabledByDefault()
     {
         const string source = "class C { int f; int M() => this./*keep*/f; }";
         FormatOptions options = new();
@@ -45,7 +45,7 @@ public class ThisQualificationTests
     }
 
     [Fact]
-    public void TomlConfiguresEachMemberKind()
+    public void ThisQualification_TomlConfiguresEachMemberKind()
     {
         var config = ConfigurationToml.Deserialize("[format.qualification]\nomit_this_for_fields = true\nomit_this_for_properties = true\nomit_this_for_methods = true\nomit_this_for_events = true");
         Assert.True(config.Format.Qualification.OmitThisForFields);

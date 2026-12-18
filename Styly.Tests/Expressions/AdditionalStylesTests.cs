@@ -9,7 +9,7 @@ namespace Styly.Tests.Expressions;
 public class AdditionalStylesTests
 {
     [Fact]
-    public void ChangesOnlyObjectTypeChecksAndPreservesComments()
+    public void AdditionalStyles_ChangesOnlyObjectTypeChecksAndPreservesComments()
     {
         const string source = "class C { bool M(object x) => x is object; bool N(object x) => x is /* keep */ object; bool P(object x) => x is string; }";
         FormatOptions o = new(); o.Expressions.PreferNullCheckOverObjectTypeCheck = true;
@@ -21,7 +21,7 @@ public class AdditionalStylesTests
     }
 
     [Fact]
-    public void LeavesExpressionTreeTypeChecksAndScopedPatternConditionsAlone()
+    public void AdditionalStyles_LeavesExpressionTreeTypeChecksAndScopedPatternConditionsAlone()
     {
         const string source = "using System; using System.Linq.Expressions; class C { Expression<Func<object, bool>> e = x => x is object; bool M(object o) { return o is int i ? true : false; } }";
         FormatOptions o = new(); o.Expressions.PreferNullCheckOverObjectTypeCheck = true; o.Expressions.PreferIfOverBooleanConditionalReturn = true;
@@ -31,7 +31,7 @@ public class AdditionalStylesTests
     }
 
     [Fact]
-    public void ConvertsBooleanLiteralConditionalReturns()
+    public void AdditionalStyles_ConvertsBooleanLiteralConditionalReturns()
     {
         const string source = "class C { bool M(bool b) { return b ? true : false; } bool N(bool b) { return b ? /* keep */ true : false; } }";
         FormatOptions o = new(); o.Expressions.PreferIfOverBooleanConditionalReturn = true;
@@ -44,7 +44,7 @@ public class AdditionalStylesTests
     }
 
     [Fact]
-    public void AddsStaticOnlyToLiteralBodiesWithKnownDelegateTarget()
+    public void AdditionalStyles_AddsStaticOnlyToLiteralBodiesWithKnownDelegateTarget()
     {
         const string source = "using System; using System.Linq.Expressions; class C { Func<int> f = () => 1; Expression<Func<int>> e = () => 1; void M() { int L() => 1; int N(int x) => x; } }";
         FormatOptions o = new(); o.Expressions.PreferStaticLiteralLambdas = true; o.Expressions.PreferStaticLiteralLocalFunctions = true;
@@ -60,7 +60,7 @@ public class AdditionalStylesTests
     }
 
     [Fact]
-    public void CoalescesOnlyUncapturedStringParameters()
+    public void AdditionalStyles_CoalescesOnlyUncapturedStringParameters()
     {
         const string source = "class C { string M(string x) => x is null ? \"fallback\" : x; string N(string x) { System.Func<string> f = () => x; return x is null ? \"fallback\" : x; } }";
         FormatOptions o = new(); o.Expressions.PreferCoalesceForNullParameter = true;
@@ -74,7 +74,7 @@ public class AdditionalStylesTests
     }
 
     [Fact]
-    public void ConvertsOnlyGenericTypesWithinNameof()
+    public void AdditionalStyles_ConvertsOnlyGenericTypesWithinNameof()
     {
         const string source = "using System.Collections.Generic; class C { string M() => nameof(List<int>); string N() => nameof(List</* keep */ int>); }";
         FormatOptions o = new(); o.Expressions.PreferUnboundGenericInNameof = true;
@@ -85,7 +85,7 @@ public class AdditionalStylesTests
     }
 
     [Fact]
-    public void NewRulesDefaultOffAndParseFromToml()
+    public void AdditionalStyles_NewRulesDefaultOffAndParseFromToml()
     {
         var config = ConfigurationToml.Deserialize("[format.expressions]\nprefer_null_check_over_object_type_check = true\nprefer_if_over_boolean_conditional_return = true\nprefer_static_literal_local_functions = true\nprefer_static_literal_lambdas = true\nprefer_coalesce_for_null_parameter = true\nprefer_unbound_generic_in_nameof = true");
         Assert.True(config.Format.Expressions.PreferUnboundGenericInNameof);

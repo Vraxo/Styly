@@ -9,7 +9,7 @@ namespace Styly.Tests.Expressions;
 public class SimplifiedBooleanTests
 {
     [Fact]
-    public void SimplifiesBoolComparisonsWithoutLosingPrecedence()
+    public void SimplifiedBoolean_SimplifiesBoolComparisonsWithoutLosingPrecedence()
     {
         const string source = "class C { bool M(bool x, bool y) => (x == true) && (false != y); }";
         FormatOptions options = new();
@@ -22,7 +22,7 @@ public class SimplifiedBooleanTests
     }
 
     [Fact]
-    public void LeavesNullableBoolAndCommentedCasesAlone()
+    public void SimplifiedBoolean_LeavesNullableBoolAndCommentedCasesAlone()
     {
         const string source = "class C { bool M(bool? x, bool y) => (x == true) && (y == /*keep*/ true); }";
         FormatOptions options = new();
@@ -34,7 +34,7 @@ public class SimplifiedBooleanTests
     }
 
     [Fact]
-    public void BooleanRuleIsOptInAndConfigurable()
+    public void SimplifiedBoolean_BooleanRuleIsOptInAndConfigurable()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
         Assert.False(defaults.Format.Expressions.PreferSimplifiedBooleanExpressions);

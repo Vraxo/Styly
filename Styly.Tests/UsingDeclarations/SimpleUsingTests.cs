@@ -7,7 +7,7 @@ namespace Styly.Tests.UsingDeclarations;
 public class SimpleUsingTests
 {
     [Fact]
-    public void ConvertsOnlyEmptyLastUsingInBlock()
+    public void SimpleUsing_ConvertsOnlyEmptyLastUsingInBlock()
     {
         const string source = "using System.IO; class C { void M() { using (var a = new MemoryStream()) { } } void N() { using (var b = new MemoryStream()) { } M(); } void O() { using (var c = new MemoryStream()) { M(); } } }";
         FormatOptions o = new();

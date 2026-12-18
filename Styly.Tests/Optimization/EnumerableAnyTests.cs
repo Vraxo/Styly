@@ -7,7 +7,7 @@ namespace Styly.Tests.Optimization;
 public class EnumerableAnyTests : FormatterTestBase
 {
     [Fact]
-    public static void Any_To_Count_List()
+    public static void Any_ToCountList()
     {
         string input = """
             using System.Collections.Generic;
@@ -43,7 +43,7 @@ public class EnumerableAnyTests : FormatterTestBase
     }
 
     [Fact]
-    public static void Any_To_Length_Array()
+    public static void Any_ToLengthArray()
     {
         string input = """
             using System.Linq;
@@ -77,7 +77,7 @@ public class EnumerableAnyTests : FormatterTestBase
     }
 
     [Fact]
-    public static void Any_Ignored_When_No_Count_Or_Length()
+    public static void Any_IgnoredWhenNoCountOrLength()
     {
         string input = """
             using System.Collections.Generic;
@@ -111,7 +111,7 @@ public class EnumerableAnyTests : FormatterTestBase
     }
 
     [Fact]
-    public static void Any_Ignored_With_Predicate()
+    public static void Any_IgnoredWithPredicate()
     {
         string input = """
             using System.Collections.Generic;
@@ -147,7 +147,7 @@ public class EnumerableAnyTests : FormatterTestBase
     }
 
     [Fact]
-    public static void Any_Is_Converted_And_UnusedUsing_Removed()
+    public static void Any_IsConvertedAndUnusedUsingRemoved()
     {
         string input = """
             using System.Collections.Generic;
@@ -190,7 +190,7 @@ public class EnumerableAnyTests : FormatterTestBase
     }
 
     [Fact]
-    public static void Any_To_Count_Operator_Spacing()
+    public static void Any_ToCountOperatorSpacing()
     {
         string input = """
             using System.Collections.Generic;

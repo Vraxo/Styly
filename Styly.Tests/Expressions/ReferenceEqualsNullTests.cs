@@ -8,7 +8,7 @@ namespace Styly.Tests.Expressions;
 public class ReferenceEqualsNullTests
 {
     [Fact]
-    public void RewritesVerifiedFrameworkCallsAndPreservesNegationPrecedence()
+    public void ReferenceEqualsNull_RewritesVerifiedFrameworkCallsAndPreservesNegationPrecedence()
     {
         const string source = "class C { bool M(object x) => !object.ReferenceEquals(x, null) && object.ReferenceEquals(null, x); }";
         FormatOptions options = new();
@@ -22,7 +22,7 @@ public class ReferenceEqualsNullTests
     }
 
     [Fact]
-    public void SkipsOtherMethodsAndComments()
+    public void ReferenceEqualsNull_SkipsOtherMethodsAndComments()
     {
         const string source = "class C { static bool ReferenceEquals(object x, object y) => false; bool M(object x) => ReferenceEquals(x, null) || object.ReferenceEquals(x, /*keep*/ null); }";
         FormatOptions options = new();
@@ -34,7 +34,7 @@ public class ReferenceEqualsNullTests
     }
 
     [Fact]
-    public void IsOptInAndConfigurable()
+    public void ReferenceEqualsNull_IsOptInAndConfigurable()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
         Assert.False(defaults.Format.Expressions.PreferNullPatternOverReferenceEquals);

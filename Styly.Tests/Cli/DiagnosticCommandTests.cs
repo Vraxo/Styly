@@ -25,7 +25,7 @@ public class DiagnosticCommandTests
     }
 
     [Fact]
-    public async Task CheckLogLoadsNearestConfig()
+    public async Task DiagnosticCommand_CheckLogLoadsNearestConfig()
     {
         string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString());
         string nested = System.IO.Path.Combine(directory, "nested");

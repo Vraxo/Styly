@@ -8,7 +8,7 @@ namespace Styly.Tests.Cli;
 public sealed class ProjectFormatOutputTests
 {
     [Fact]
-    public async Task ProjectFormatHidesFileDetailsUnlessVerboseAndReportsCounts()
+    public async Task ProjectFormatOutput_ProjectFormatHidesFileDetailsUnlessVerboseAndReportsCounts()
     {
         string previousDirectory = Directory.GetCurrentDirectory();
         IAnsiConsole previousConsole = AnsiConsole.Console;
@@ -51,7 +51,7 @@ public sealed class ProjectFormatOutputTests
         }
     }
     [Fact]
-    public async Task CheckDoesNotWriteAndSignalsNeededChanges()
+    public async Task ProjectFormatOutput_CheckDoesNotWriteAndSignalsNeededChanges()
     {
         string previousDirectory = Directory.GetCurrentDirectory();
         string directory = Path.Combine(Path.GetTempPath(), $"styly-check-{Guid.NewGuid():N}");
@@ -78,7 +78,7 @@ public sealed class ProjectFormatOutputTests
     }
 
     [Fact]
-    public async Task CheckReportsEnabledNamingFindingsWithoutRenaming()
+    public async Task ProjectFormatOutput_CheckReportsEnabledNamingFindingsWithoutRenaming()
     {
         string previousDirectory = Directory.GetCurrentDirectory();
         string directory = Path.Combine(Path.GetTempPath(), $"styly-naming-{Guid.NewGuid():N}");
@@ -142,7 +142,7 @@ public sealed class ProjectFormatOutputTests
     }
 
     [Fact]
-    public async Task IndividualNativeChecksRunWithoutWritingAndFormattingCanBeDisabled()
+    public async Task ProjectFormatOutput_IndividualNativeChecksRunWithoutWritingAndFormattingCanBeDisabled()
     {
         string previousDirectory = Directory.GetCurrentDirectory();
         string directory = Path.Combine(Path.GetTempPath(), $"styly-native-check-{Guid.NewGuid():N}");
@@ -167,7 +167,7 @@ public sealed class ProjectFormatOutputTests
     }
 
     [Fact]
-    public async Task NamingCategoryCanSuppressEnabledNamingChecks()
+    public async Task ProjectFormatOutput_NamingCategoryCanSuppressEnabledNamingChecks()
     {
         string previousDirectory = Directory.GetCurrentDirectory();
         string directory = Path.Combine(Path.GetTempPath(), $"styly-naming-category-{Guid.NewGuid():N}");
