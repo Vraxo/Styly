@@ -41,8 +41,8 @@ public static class CodeFormatter
             throw new InvalidOperationException($"Syntax error at {firstError.Location.GetLineSpan().StartLinePosition}: {firstError.GetMessage()}");
         }
 
-        if (formatOptions.Whitespace.HasPreservation())
-            root = TriviaPreservation.Capture(root, formatOptions.Whitespace);
+        if (formatOptions.Whitespace.Preservation.HasAny())
+            root = TriviaPreservation.Capture(root, formatOptions.Whitespace.Preservation);
 
         if (formatOptions.Expressions.PreferInferredTupleNames || formatOptions.Expressions.PreferInferredAnonymousTypeMemberNames)
         {
@@ -104,8 +104,8 @@ public static class CodeFormatter
         document = await ApplySemanticRewritersAsync(document, formatOptions);
         root = await document.GetSyntaxRootAsync() ?? throw new InvalidOperationException();
         root = ApplySyntacticRewriters(root, formatOptions);
-        if (formatOptions.Whitespace.HasPreservation())
-            root = TriviaPreservation.Restore(root!, formatOptions.Whitespace);
+        if (formatOptions.Whitespace.Preservation.HasAny())
+            root = TriviaPreservation.Restore(root!, formatOptions.Whitespace.LineEndings);
 
         root = IndentationRewriter.Apply(root!, formatOptions.Whitespace);
         return document.WithSyntaxRoot(root);
