@@ -59,7 +59,7 @@ public static class ConfigurationToml
             return;
         TomlTable defaults = TomlSerializer.Deserialize<TomlTable>(TomlSerializer.Serialize(new StylyConfig(), Options))!;
         TomlTable defaultNaming = (TomlTable)defaults["naming"]!;
-        foreach (string name in new[] { "interfaces", "types", "members" })
+        foreach (string name in new[] { "interfaces", "types", "members", "test_methods" })
         {
             if (!naming.TryGetValue(name, out object? value) || value is not TomlTable rule)
                 continue;

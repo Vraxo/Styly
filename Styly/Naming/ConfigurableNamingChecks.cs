@@ -7,7 +7,7 @@ namespace Styly.Naming;
 /// <summary>Syntax-only naming scopes and styles. Never renames declarations.</summary>
 internal static class ConfigurableNamingChecks
 {
-    public static void Analyze(SyntaxNode root, NamingOptions options, List<NamingFinding> findings)
+    public static void Analyze(SyntaxNode root, NamingOptions options, List<NamingFinding> findings, SemanticModel? semanticModel = null)
     {
         foreach (NativeNamingRule rule in new[] { options.Interfaces, options.Types, options.Members })
         {
@@ -18,6 +18,9 @@ internal static class ConfigurableNamingChecks
                 throw new InvalidDataException("Invalid naming rule severity, style, or required modifier.");
             foreach (SyntaxNode node in root.DescendantNodes())
             {
+                if (ReferenceEquals(rule, options.Members) && node is MethodDeclarationSyntax method &&
+                    TestMethodNamingChecks.OwnsMethod(method, options, semanticModel))
+                    continue;
                 if (!TryDeclaration(node, rule, out SyntaxTokenList modifiers, out IEnumerable<SyntaxToken> names)) continue;
                 if (!MatchesAccessibility(node, modifiers, rule) ||
                     rule.RequiredModifiers.Any(m => !modifiers.Any(t => t.ValueText == m))) continue;
