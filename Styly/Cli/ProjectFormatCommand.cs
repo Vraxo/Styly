@@ -166,7 +166,13 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             if (check && naming.HasEnabledRules())
             {
                 SyntaxNode root = await document.GetSyntaxRootAsync() ?? throw new InvalidOperationException("Could not get syntax root.");
-                IReadOnlyList<NamingFinding> findings = NamingChecks.Analyze(root, naming);
+                SemanticModel? semanticModel = null;
+                if (naming.TestMethods.Severity != NamingSeverity.Off)
+                {
+                    semanticModel = await document.GetSemanticModelAsync() ??
+                        throw new InvalidOperationException("Could not get semantic model.");
+                }
+                IReadOnlyList<NamingFinding> findings = NamingChecks.Analyze(root, naming, semanticModel);
                 foreach (NamingFinding finding in findings)
                 {
                     CheckSeverity severity = checks.Categories.Apply((CheckSeverity)finding.Severity, CheckCategory.Naming);

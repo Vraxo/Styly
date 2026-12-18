@@ -6,8 +6,10 @@ public sealed class NamingOptions
     public NativeNamingRule Interfaces { get; set; } = new() { IncludeInterfaces = true, RequiredPrefix = "I" };
     public NativeNamingRule Types { get; set; } = new() { IncludeClasses = true, IncludeStructs = true, IncludeInterfaces = true, IncludeEnums = true };
     public NativeNamingRule Members { get; set; } = new() { IncludeMethods = true, IncludeProperties = true, IncludeEvents = true };
+    public TestMethodNamingOptions TestMethods { get; set; } = new();
     public bool HasEnabledRules() => CheckInterfacePrefix || CheckTypesPascalCase || CheckMembersPascalCase ||
-        Interfaces.Severity != NamingSeverity.Off || Types.Severity != NamingSeverity.Off || Members.Severity != NamingSeverity.Off;
+        Interfaces.Severity != NamingSeverity.Off || Types.Severity != NamingSeverity.Off || Members.Severity != NamingSeverity.Off ||
+        TestMethods.Severity != NamingSeverity.Off;
     public bool CheckInterfacePrefix { get; set; }
     public string InterfacePrefix { get; set; } = "I";
     public bool CheckTypesPascalCase { get; set; }
@@ -38,5 +40,13 @@ public sealed class NativeNamingRule
     public NamingCapitalization Capitalization { get; set; } = NamingCapitalization.PascalCase;
 }
 
+/// <summary>Configures the optional xUnit test-method naming convention.</summary>
+public sealed class TestMethodNamingOptions
+{
+    public NamingSeverity Severity { get; set; } = NamingSeverity.Off;
+    public TestMethodNamingStyle Style { get; set; } = TestMethodNamingStyle.UnitOfWorkScenarioExpectedResult;
+}
+
 public enum NamingSeverity { Off, Suggestion, Warning, Error }
 public enum NamingCapitalization { PascalCase, CamelCase, UpperCase, LowerCase, Any }
+public enum TestMethodNamingStyle { UnitOfWorkScenarioExpectedResult }

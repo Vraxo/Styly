@@ -135,10 +135,11 @@ check_members_pascal_case = true # default: false
 
 `styly --check` reports naming findings with file, line and column and returns
 1 when any are found. Plain `styly` does not run these checks. Styly never
-renames symbols. These syntax-only checks cover interface prefixes, class,
-struct, record, interface and enum names, and method, property and event names.
-Styly's simple PascalCase check requires an uppercase first character and no
-underscores; it is not identical to Roslyn's naming rules. It doesn't evaluate
+renames symbols. The general syntax-only checks cover interface prefixes, class,
+struct, record, interface and enum names, and method, property and event names;
+the optional xUnit test-method rule below can also use semantic attribute
+identity. Styly's simple PascalCase check requires an uppercase first character
+and no underscores; it is not identical to Roslyn's naming rules. It doesn't evaluate
 EditorConfig accessibilities, required modifiers, symbol kinds outside this list,
 project-level symbol identity or automatic naming fixes. All checks are opt-in.
 
@@ -249,6 +250,43 @@ regardless of its displayed severity. They do not rename or support VB and do
 not import EditorConfig. Matching is syntax-based, excludes explicit interface
 implementations, and uses a simple capitalization check rather than Roslyn's
 full word-breaking rules. The old flat `[naming]` switches remain available.
+
+### xUnit test-method naming
+
+Test projects can opt into the test-method naming convention independently of
+the general member rules. The scenario segment is optional:
+
+```toml
+[naming.test_methods]
+severity = "error" # off (default), suggestion, warning, or error
+style = "unit_of_work_scenario_expected_result"
+```
+
+For example, both `Create_ReturnsBadRequest` (unit of work and expected result)
+and `Create_WithNullRequest_ReturnsBadRequest` (with a distinct scenario) are
+valid. The rule accepts two or three nonempty segments, each using Styly's simple
+PascalCase check (an uppercase first character and no underscores). It validates
+the name's shape; it cannot determine whether a two-segment name's second part
+is intended as a scenario or an expected result. The existing style value retains
+the full three-part name for configuration compatibility. The rule applies to
+methods with `Fact`/`Theory` attribute syntax, including their `Attribute`-suffixed
+and qualified forms. When a semantic model can resolve an attribute, Styly checks
+its xUnit identity and also recognizes attributes derived from xUnit's
+`FactAttribute` or `TheoryAttribute`; a resolved non-xUnit attribute with the
+same spelling is not treated as a test.
+
+Enable this table in the test project's `.styly.toml` (or otherwise limit the
+configuration's include patterns to the intended test files). Styly does not
+currently infer test-project boundaries from a solution. The current project
+loader does not load the target project's package references, so unresolved
+attributes use the syntax fallback; aliases and custom attributes can require a
+semantic project context for reliable discovery.
+
+Recognized test methods are owned by this rule when it is enabled, so the
+legacy and configurable generic member rules do not also reject their
+underscores. Findings are reported by `styly --check` with file, line, column,
+and severity, and make the check fail. Plain `styly` does not run the rule, and
+Styly never renames test methods automatically.
 
 Additional opt-in expression controls are `prefer_null_check_over_object_type_check`
 (simple `x is object` outside lambdas), `prefer_if_over_boolean_conditional_return` (identifier condition and literal

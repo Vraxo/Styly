@@ -107,6 +107,41 @@ public sealed class ProjectFormatOutputTests
     }
 
     [Fact]
+    public async Task Check_WithTestMethodNaming_ReportsWithoutRenaming()
+    {
+        string previousDirectory = Directory.GetCurrentDirectory();
+        string directory = Path.Combine(Path.GetTempPath(), $"styly-test-naming-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Directory.SetCurrentDirectory(directory);
+            await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']\n[naming.test_methods]\nseverity = 'error'");
+            string source = CodeFormatter.Reformat(
+                "class WidgetTests { [Fact] public void Create_WithNullRequest_ReturnsBadRequest() { } [Fact] public void CreateWithNullRequest() { } }",
+                new FormatOptions());
+            await File.WriteAllTextAsync("WidgetTests.cs", source);
+
+            Assert.Equal(1, await Styly.Cli.Program.Main(["--check"]));
+            Assert.Equal(source, await File.ReadAllTextAsync("WidgetTests.cs"));
+            Assert.Equal(0, await Styly.Cli.Program.Main([]));
+            Assert.Equal(source, await File.ReadAllTextAsync("WidgetTests.cs"));
+
+            string validSource = source.Replace(
+                "CreateWithNullRequest",
+                "Update_ReturnsBadRequest",
+                StringComparison.Ordinal);
+            await File.WriteAllTextAsync("WidgetTests.cs", validSource);
+            Assert.Equal(0, await Styly.Cli.Program.Main(["--check"]));
+            Assert.Equal(validSource, await File.ReadAllTextAsync("WidgetTests.cs"));
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(previousDirectory);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task IndividualNativeChecksRunWithoutWritingAndFormattingCanBeDisabled()
     {
         string previousDirectory = Directory.GetCurrentDirectory();
