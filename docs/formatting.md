@@ -1,12 +1,12 @@
 # Project formatting output
 
-Run `styly` in a directory with a `.styly.toml` file (or beneath one) to format
+Run `styly format` (or bare `styly`) in a directory with a `.styly.toml` file (or beneath one) to format
 matching files. In an interactive terminal, Styly shows a spinner while formatting.
 Redirected output and verbose mode use a plain status line instead. Styly prints errors and a summary of checked, changed, unchanged,
-and failed files. Use `styly --verbose` (or `-v`) to list changed and unchanged
+and failed files. Use `styly format --verbose` (or `-v`) to list changed and unchanged
 files and print full exception details, including stack
 traces, for failures. Exception details can contain local paths or other sensitive
-information; review them before sharing. The single-file `styly format <file>` command
+information; review them before sharing. The single-file `styly format-file <file>` command
 continues to report whether that file was changed.
 
 ## Record primary-constructor parameters
@@ -35,7 +35,7 @@ are reported as errors rather than silently choosing a behavior.
 
 ## Native check and control-flow braces
 
-`styly --check` runs Styly's configured formatter without writing files. It
+`styly format --check` runs Styly's configured formatter without writing files. It
 returns 1 if any file would change or formatting fails, and 0 if all checked
 files are unchanged. Combine it with `--verbose` to list files. Unlike the
 optional SDK-backed command, this operation uses Styly's own formatting and
@@ -133,8 +133,8 @@ check_types_pascal_case = true  # default: false
 check_members_pascal_case = true # default: false
 ```
 
-`styly --check` reports naming findings with file, line and column and returns
-1 when any are found. Plain `styly` does not run these checks. Styly never
+`styly format --check` reports naming findings with file, line and column and returns
+1 when any are found. Plain `styly format` does not run these checks. Styly never
 renames symbols. The general syntax-only checks cover interface prefixes, class,
 struct, record, interface and enum names, and method, property and event names;
 the optional xUnit test-method rule below can also use semantic attribute
@@ -245,7 +245,7 @@ severity = "warning"
 required_modifiers = ["static"]
 ```
 
-These checks run only with `styly --check`; every finding makes check fail,
+These checks run only with `styly format --check`; every finding makes check fail,
 regardless of its displayed severity. They do not rename or support VB and do
 not import EditorConfig. Matching is syntax-based, excludes explicit interface
 implementations, and uses a simple capitalization check rather than Roslyn's
@@ -284,8 +284,8 @@ semantic project context for reliable discovery.
 
 Recognized test methods are owned by this rule when it is enabled, so the
 legacy and configurable generic member rules do not also reject their
-underscores. Findings are reported by `styly --check` with file, line, column,
-and severity, and make the check fail. Plain `styly` does not run the rule, and
+underscores. Findings are reported by `styly format --check` with file, line, column,
+and severity, and make the check fail. Plain `styly format` does not run the rule, and
 Styly never renames test methods automatically.
 
 Additional opt-in expression controls are `prefer_null_check_over_object_type_check`
@@ -394,13 +394,13 @@ limits the rewrite to avoid user callbacks between construction and assignment.
 
 ## Individual native checks
 
-`styly --check` can report additional C# findings without modifying source. Each
+`styly format --check` can report additional C# findings without modifying source. Each
 setting in `[checks]` accepts `off`, `suggestion`, `warning`, or `error`; the
 reported severity is informational and **every enabled finding makes check
 return 1**, including suggestions. All are off by default except `formatting`,
 which defaults to `warning` and retains the existing nonzero exit on formatting
 changes. Setting `formatting = "off"` ignores formatting differences for the
-check exit status; it does not prevent ordinary `styly` from formatting files.
+check exit status; it does not prevent ordinary `styly format` from formatting files.
 
 ```toml
 [checks]
@@ -450,7 +450,7 @@ naming = "inherit"
 ```
 
 Each category accepts `inherit`, `off`, `suggestion`, `warning`, or `error`.
-A category override applies to *already enabled* native `styly --check` findings;
+A category override applies to *already enabled* native `styly format --check` findings;
 it does not enable individual rules. Specific categories override `default`;
 `inherit` falls back to `default`, and an individual rule set to `off` remains
 off. Style applies to formatting and style findings, performance to the native

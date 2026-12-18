@@ -132,7 +132,7 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             AnsiConsole.WriteLine($"{nativeCount} native check finding(s). These checks do not modify source.");
         if (failedCount > 0 && !verbose)
         {
-            CliOutput.Error("Run styly --verbose for exception details.");
+            CliOutput.Error("Run styly format --verbose for exception details.");
         }
         return failedCount > 0 || (check && (changedCount > 0 && formattingSeverity != CheckSeverity.Off || namingCount > 0 || nativeCount > 0)) ? 1 : 0;
     }
