@@ -4,7 +4,7 @@ Styly is moving toward native `.styly.toml`-configured checks and fixes. This is
 incremental: most settings in the inventory do not yet have native equivalents.
 Styly currently has two distinct approaches:
 
-- Project formatting (`styly`) uses Styly's C# rewriters and `.styly.toml`.
+- Project formatting (`styly format`, or bare `styly`) uses Styly's C# rewriters and `.styly.toml`.
   It does not translate `.editorconfig` rules into Styly options.
 - `styly editorconfig [project-or-solution]` delegates to the installed SDK's
   `dotnet format --verify-no-changes`, including whitespace, style, and analyzer
@@ -32,5 +32,5 @@ It does not make EditorConfig-only settings configurable via `.styly.toml`.
 
 Native opt-in naming checks exist for interface prefixes and PascalCase type,
 method, property and event names under `[naming]`; see [formatting](formatting.md).
-These report only in `styly --check`, never rename symbols, and are not full
+These report only in `styly format --check`, never rename symbols, and are not full
 replacements for EditorConfig's naming symbol/accessibility/modifier rules.

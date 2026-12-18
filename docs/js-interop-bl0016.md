@@ -25,7 +25,7 @@ guardUnguardedCalls = true
 Or for a single file:
 
 ```bash
-styly format path/to/TagSelector.razor.cs --guard-js-interop
+styly format-file path/to/TagSelector.razor.cs --guard-js-interop
 ```
 
 The option is off by default: wrapping a call changes runtime behaviour, so Styly only

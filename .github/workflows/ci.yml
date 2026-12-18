@@ -31,7 +31,7 @@ jobs:
 
       - name: Check test method naming
         working-directory: Styly.Tests
-        run: dotnet ../artifacts/bin/Styly/debug/Styly.dll --check
+        run: dotnet ../artifacts/bin/Styly/debug/Styly.dll format --check
 
       - name: Test
         run: |

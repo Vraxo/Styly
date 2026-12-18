@@ -62,12 +62,12 @@ public sealed class ProjectFormatOutputTests
             await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']");
             const string original = "class Changed{}";
             await File.WriteAllTextAsync("Changed.cs", original);
-            Assert.Equal(1, await Styly.Cli.Program.Main(["--check"]));
+            Assert.Equal(1, await Styly.Cli.Program.Main(["format", "--check"]));
             Assert.Equal(original, await File.ReadAllTextAsync("Changed.cs"));
             Assert.Equal(0, await Styly.Cli.Program.Main([]));
             string formatted = await File.ReadAllTextAsync("Changed.cs");
             Assert.NotEqual(original, formatted);
-            Assert.Equal(0, await Styly.Cli.Program.Main(["--check"]));
+            Assert.Equal(0, await Styly.Cli.Program.Main(["format", "--check"]));
             Assert.Equal(formatted, await File.ReadAllTextAsync("Changed.cs"));
         }
         finally

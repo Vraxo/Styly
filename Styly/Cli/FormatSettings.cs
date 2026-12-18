@@ -6,7 +6,7 @@ using System.ComponentModel;
 namespace Styly.Cli;
 
 /// <summary>
-/// Settings for the format command.
+/// Settings for the format-file command.
 /// </summary>
 public sealed class FormatSettings : CommandSettings
 {
