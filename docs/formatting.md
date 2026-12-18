@@ -331,18 +331,28 @@ reviewed and tested for the consuming project.
 
 ### Preserving selected whitespace
 
-`[format.whitespace]` can opt in to preserving certain gaps already present in
-input: `preserve_blank_lines_after_conditional_tokens`,
-`preserve_blank_lines_after_arrow`, `preserve_blank_lines_after_constructor_colon`,
-`preserve_blank_lines_between_closing_braces`, `preserve_blank_lines_after_block_statements`,
-`preserve_multiple_blank_lines`, `preserve_adjacent_statement_after_block`, and
-`preserve_inline_if_invocation`. All default to false. The latter preserves only
-an existing same-line invocation directly inside an `if` without `else`; it does
-not create inline statements. Only whitespace-only gaps are preserved; comments,
-directives, replaced tokens and unsupported constructs may prevent preservation.
-These opt-ins overlap with, but do not fully implement, the experimental
-EditorConfig whitespace rules. Explicit Styly spacing and syntax transformations
-can interact with these preferences; review the resulting formatting.
+`[format.whitespace.preservation]` can opt in to preserving selected gaps already
+present in input:
+
+```toml
+[format.whitespace.preservation]
+after_conditional_tokens = true
+after_arrow = true
+after_constructor_colon = true
+between_closing_braces = true
+after_block_statements = true
+adjacent_statement_after_block = true
+multiple_blank_lines = true
+inline_if_invocation = true
+```
+
+All settings default to false. `inline_if_invocation` preserves only an existing
+same-line invocation directly inside an `if` without `else`; it does not create
+inline statements. Only whitespace-only gaps are preserved; comments, directives,
+replaced tokens and unsupported constructs may prevent preservation. These opt-ins
+overlap with, but do not fully implement, the experimental EditorConfig whitespace
+rules. Explicit Styly spacing and syntax transformations can interact with these
+preferences; review the resulting formatting.
 
 `[format.usings]` `move_global_qualified_outside_namespace` moves namespace
 imports only in a single-namespace file with no other imports, aliases,

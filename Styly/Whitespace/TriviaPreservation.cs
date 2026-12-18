@@ -12,7 +12,7 @@ internal static class TriviaPreservation
     private const string InlineStart = "Styly.PreserveInlineStart";
     private const string InlineEnd = "Styly.PreserveInlineEnd";
 
-    public static SyntaxNode Capture(SyntaxNode root, WhitespaceOptions options)
+    public static SyntaxNode Capture(SyntaxNode root, WhitespacePreservationOptions options)
     {
         var annotations = new Dictionary<SyntaxToken, List<SyntaxAnnotation>>();
         var tokens = root.DescendantTokens().ToArray();
@@ -23,17 +23,17 @@ internal static class TriviaPreservation
             var gap = previous.TrailingTrivia.Concat(current.LeadingTrivia).ToArray();
             if (!gap.All(IsWhitespace)) continue;
             int lines = gap.Count(t => t.IsKind(SyntaxKind.EndOfLineTrivia));
-            bool conditional = options.PreserveBlankLinesAfterConditionalTokens && previous.Parent is ConditionalExpressionSyntax conditionalExpression &&
+            bool conditional = options.AfterConditionalTokens && previous.Parent is ConditionalExpressionSyntax conditionalExpression &&
                 (previous == conditionalExpression.QuestionToken || previous == conditionalExpression.ColonToken);
-            bool arrow = options.PreserveBlankLinesAfterArrow && previous.Parent is ArrowExpressionClauseSyntax arrowExpression && previous == arrowExpression.ArrowToken;
-            bool colon = options.PreserveBlankLinesAfterConstructorColon && previous.Parent is ConstructorInitializerSyntax initializer && previous == initializer.ColonToken;
-            bool braces = options.PreserveBlankLinesBetweenClosingBraces && previous.IsKind(SyntaxKind.CloseBraceToken) && current.IsKind(SyntaxKind.CloseBraceToken);
-            bool statement = options.PreserveBlankLinesAfterBlockStatements && IsFollowingBlockStatement(previous, current);
-            if (lines >= 2 && (conditional || arrow || colon || braces || statement || options.PreserveMultipleBlankLines && lines >= 3))
+            bool arrow = options.AfterArrow && previous.Parent is ArrowExpressionClauseSyntax arrowExpression && previous == arrowExpression.ArrowToken;
+            bool colon = options.AfterConstructorColon && previous.Parent is ConstructorInitializerSyntax initializer && previous == initializer.ColonToken;
+            bool braces = options.BetweenClosingBraces && previous.IsKind(SyntaxKind.CloseBraceToken) && current.IsKind(SyntaxKind.CloseBraceToken);
+            bool statement = options.AfterBlockStatements && IsFollowingBlockStatement(previous, current);
+            if (lines >= 2 && (conditional || arrow || colon || braces || statement || options.MultipleBlankLines && lines >= 3))
                 Add(annotations, current, new SyntaxAnnotation(Blank, lines.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-            if (lines == 1 && options.PreserveAdjacentStatementAfterBlock && IsFollowingBlockStatement(previous, current))
+            if (lines == 1 && options.AdjacentStatementAfterBlock && IsFollowingBlockStatement(previous, current))
                 Add(annotations, current, new SyntaxAnnotation(Adjacent));
-            if (lines == 0 && options.PreserveInlineIfInvocation && IsInlineIfInvocation(previous, current))
+            if (lines == 0 && options.InlineIfInvocation && IsInlineIfInvocation(previous, current))
             {
                 Add(annotations, previous, new SyntaxAnnotation(InlineEnd));
                 Add(annotations, current, new SyntaxAnnotation(InlineStart));
@@ -42,7 +42,7 @@ internal static class TriviaPreservation
         return root.ReplaceTokens(annotations.Keys, (original, rewritten) => rewritten.WithAdditionalAnnotations(annotations[original].ToArray()));
     }
 
-    public static SyntaxNode Restore(SyntaxNode root, WhitespaceOptions options)
+    public static SyntaxNode Restore(SyntaxNode root, LineEndingStyle lineEndings)
     {
         SyntaxToken[] tokens = root.DescendantTokens().ToArray();
         var replacements = new Dictionary<SyntaxToken, SyntaxToken>();
@@ -60,7 +60,7 @@ internal static class TriviaPreservation
             if (current.HasAnnotations(Adjacent) && IsFollowingBlockStatement(previous, current) &&
                 gap.Count(t => t.IsKind(SyntaxKind.EndOfLineTrivia)) > 1)
             {
-                string eol = options.LineEndings == LineEndingStyle.Crlf ? "\r\n" : options.LineEndings == LineEndingStyle.Lf ? "\n" :
+                string eol = lineEndings == LineEndingStyle.Crlf ? "\r\n" : lineEndings == LineEndingStyle.Lf ? "\n" :
                     gap.FirstOrDefault(t => t.IsKind(SyntaxKind.EndOfLineTrivia)).ToFullString();
                 SyntaxTrivia indentation = current.LeadingTrivia.LastOrDefault(t => t.IsKind(SyntaxKind.WhitespaceTrivia));
                 replacements[previous] = previous.WithTrailingTrivia(SyntaxFactory.EndOfLine(eol));
@@ -73,7 +73,7 @@ internal static class TriviaPreservation
             int existing = gap.Count(t => t.IsKind(SyntaxKind.EndOfLineTrivia));
             int missing = Math.Max(0, wanted - existing);
             if (missing == 0) continue;
-            string newline = options.LineEndings == LineEndingStyle.Crlf ? "\r\n" : options.LineEndings == LineEndingStyle.Lf ? "\n" :
+            string newline = lineEndings == LineEndingStyle.Crlf ? "\r\n" : lineEndings == LineEndingStyle.Lf ? "\n" :
                 gap.FirstOrDefault(t => t.IsKind(SyntaxKind.EndOfLineTrivia)).ToFullString() switch { "\r\n" => "\r\n", _ => "\n" };
             replacements[current] = current.WithLeadingTrivia(current.LeadingTrivia.InsertRange(0, Enumerable.Repeat(SyntaxFactory.EndOfLine(newline), missing)));
         }
