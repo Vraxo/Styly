@@ -9,7 +9,7 @@ namespace Styly.Tests.Modifier;
 public class ConservativeModifierTests
 {
     [Fact]
-    public void AddsInternalOnlyForNonPartialTopLevelTypes()
+    public void ConservativeModifier_AddsInternalOnlyForNonPartialTopLevelTypes()
     {
         const string source = "class C { class Nested {} } struct S {} interface I {} enum E { A } partial class P {}";
         FormatOptions o = new(); o.Modifiers.AddInternalToTopLevelTypes = true;
@@ -22,7 +22,7 @@ public class ConservativeModifierTests
     }
 
     [Fact]
-    public void ReadonlyChangesAreLimitedToEmptyStructsUnreadFieldsAndLiteralMembers()
+    public void ConservativeModifier_ReadonlyChangesAreLimitedToEmptyStructsUnreadFieldsAndLiteralMembers()
     {
         const string source = "struct Empty {} struct S { private int unused = 1; private int used = 2; int Value() => 1; int Read() => used; } partial struct P { private int x = 1; }";
         FormatOptions o = new();
@@ -41,7 +41,7 @@ public class ConservativeModifierTests
     }
 
     [Fact]
-    public void OptionsDefaultOffAndAreConfigurable()
+    public void ConservativeModifier_OptionsDefaultOffAndAreConfigurable()
     {
         Assert.False(ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Modifiers.AddInternalToTopLevelTypes);
         var config = ConfigurationToml.Deserialize("[format.modifiers]\nadd_internal_to_top_level_types = true\nprefer_readonly_empty_structs = true\nprefer_readonly_unused_private_fields = true\nprefer_readonly_literal_struct_members = true");

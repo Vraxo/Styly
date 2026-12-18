@@ -8,7 +8,7 @@ namespace Styly.Tests.Checks;
 public class NativeChecksTests
 {
     [Fact]
-    public async Task ReportsEnabledChecksWithSeverityAndSkipsDisabledChecks()
+    public async Task NativeChecks_ReportsEnabledChecksWithSeverityAndSkipsDisabledChecks()
     {
         const string source = "using System; class C(int x) { private readonly object gate = new(); private int _field; public int P { get { return _field; } set { _field = value; } } private static void M(int unused, int used) { Console.WriteLine(used); } void N(Action a) { lock (gate) { } if (a is not null) a(); int[] values = new int[] { 1, 2 }; Console.ReadLine(); } }";
         CheckOptions options = new()
@@ -33,7 +33,7 @@ public class NativeChecksTests
     }
 
     [Fact]
-    public async Task DoesNotReportEscapingFieldsVoidCallsOrUsedParameters()
+    public async Task NativeChecks_DoesNotReportEscapingFieldsVoidCallsOrUsedParameters()
     {
         const string source = "using System; class C { private readonly object gate = new(); private int _field; public int P { get { return _field; } set { _field = value; } } void N() { lock (gate) {} Console.WriteLine(gate); Console.WriteLine(_field); Console.WriteLine(1); object x = new int[] { 1 }; } private static void M(int used) => Console.WriteLine(used); }";
         CheckOptions options = new() { PreferDedicatedLock = CheckSeverity.Warning, IgnoredInvocationResult = CheckSeverity.Warning, PreferCollectionExpression = CheckSeverity.Warning, PreferAutoProperty = CheckSeverity.Warning, UnusedPrivateStaticParameter = CheckSeverity.Warning };
@@ -41,7 +41,7 @@ public class NativeChecksTests
     }
 
     [Fact]
-    public async Task ReportsSimpleProgramEntryPointOnly()
+    public async Task NativeChecks_ReportsSimpleProgramEntryPointOnly()
     {
         CheckOptions options = new() { PreferTopLevelEntryPoint = CheckSeverity.Suggestion };
         var findings = await Analyze("class Program { static void Main() { System.Console.WriteLine(1); } }", options);
@@ -51,7 +51,7 @@ public class NativeChecksTests
     }
 
     [Fact]
-    public async Task NamespaceFolderCheckUsesConfiguredRootAndSkipsInvalidPaths()
+    public async Task NativeChecks_NamespaceFolderCheckUsesConfiguredRootAndSkipsInvalidPaths()
     {
         string baseDirectory = Path.Combine(Path.GetTempPath(), "styly-check-project");
         CheckOptions options = new() { NamespaceMatchesFolder = CheckSeverity.Suggestion, NamespaceFolderRoot = "Example" };
@@ -65,7 +65,7 @@ public class NativeChecksTests
     }
 
     [Fact]
-    public async Task ReportsTupleDeconstructionLocalFunctionAndUtf8Candidates()
+    public async Task NativeChecks_ReportsTupleDeconstructionLocalFunctionAndUtf8Candidates()
     {
         const string source = "using System; using System.Text; class C { void M() { var pair = (1, 2); int a = pair.Item1; int b = pair.Item2; Func<int> f = delegate { return 1; }; int result = f(); ReadOnlySpan<byte> bytes = Encoding.UTF8.GetBytes(\"hello\"); } }";
         CheckOptions options = new() { PreferDeconstructedTuple = CheckSeverity.Suggestion, PreferLocalFunction = CheckSeverity.Warning, PreferUtf8StringLiteral = CheckSeverity.Warning };
@@ -77,7 +77,7 @@ public class NativeChecksTests
     }
 
     [Fact]
-    public async Task CategoryOverridesApplyOnlyToIndividuallyEnabledChecks()
+    public async Task NativeChecks_CategoryOverridesApplyOnlyToIndividuallyEnabledChecks()
     {
         const string source = "using System.Collections.Generic; using System.Linq; class C { bool M(List<int> xs) => xs.Any(); }";
         CheckOptions o = new() { PreferCollectionCountOverAny = CheckSeverity.Suggestion };
@@ -94,7 +94,7 @@ public class NativeChecksTests
     }
 
     [Fact]
-    public void ChecksRoundTripAndDefaultOffExceptFormatting()
+    public void NativeChecks_ChecksRoundTripAndDefaultOffExceptFormatting()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
         Assert.Equal(CheckSeverity.Warning, defaults.Checks.Formatting);

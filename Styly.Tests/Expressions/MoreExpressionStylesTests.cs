@@ -8,7 +8,7 @@ namespace Styly.Tests.Expressions;
 public class MoreExpressionStylesTests
 {
     [Fact]
-    public void FlattensSingleNestedPropertyPatternButKeepsComments()
+    public void MoreExpressionStyles_FlattensSingleNestedPropertyPatternButKeepsComments()
     {
         const string source = "class C { bool M(C c) => c is { Next: { Value: 1 } }; bool N(C c) => c is { Next: { Value: /* keep */ 1 } }; C Next => this; int Value => 1; }";
         FormatOptions o = new(); o.Expressions.PreferExtendedPropertyPattern = true;
@@ -19,7 +19,7 @@ public class MoreExpressionStylesTests
     }
 
     [Fact]
-    public void OnlySimplifiesInterpolationOfStringLiteral()
+    public void MoreExpressionStyles_OnlySimplifiesInterpolationOfStringLiteral()
     {
         const string source = "class C { string M(string x) => $\"{\"abc\".ToString()} {x.ToString()}\"; }";
         FormatOptions o = new(); o.Expressions.PreferSimplifiedInterpolation = true;
@@ -31,7 +31,7 @@ public class MoreExpressionStylesTests
     }
 
     [Fact]
-    public void InfersOnlyExactlyMatchedDelegateParameters()
+    public void MoreExpressionStyles_InfersOnlyExactlyMatchedDelegateParameters()
     {
         const string source = "using System; using System.Linq.Expressions; class C { Func<int,int> f = (int x) => x; Expression<Func<int,int>> e = (int x) => x; Func<int,int> g = (int /*keep*/ x) => x; }";
         FormatOptions o = new(); o.Expressions.PreferImplicitLambdaParameters = true;
@@ -44,7 +44,7 @@ public class MoreExpressionStylesTests
     }
 
     [Fact]
-    public void NewOptionsDefaultOffAndParseFromToml()
+    public void MoreExpressionStyles_NewOptionsDefaultOffAndParseFromToml()
     {
         Assert.False(ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Expressions.PreferImplicitLambdaParameters);
         var options = ConfigurationToml.Deserialize("[format.expressions]\nprefer_implicit_lambda_parameters = true\nprefer_extended_property_pattern = true\nprefer_simplified_interpolation = true");

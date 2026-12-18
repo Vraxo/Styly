@@ -5,7 +5,7 @@ namespace Styly.Tests.Diagnostics;
 public class DiagnosticOperationTests
 {
     [Fact]
-    public async Task CheckBuildsWithoutRunningFixes()
+    public async Task DiagnosticOperation_CheckBuildsWithoutRunningFixes()
     {
         List<string[]> calls = [];
         DiagnosticOperation operation = Fake(calls, new SdkResult(0, "warning CA1852: Seal A"));
@@ -16,7 +16,7 @@ public class DiagnosticOperationTests
     }
 
     [Fact]
-    public async Task FailedInitialBuildDoesNotModifySources()
+    public async Task DiagnosticOperation_FailedInitialBuildDoesNotModifySources()
     {
         List<string[]> calls = [];
         DiagnosticOperation operation = Fake(calls, new SdkResult(1, "error CS0103: Undefined name"));
@@ -26,7 +26,7 @@ public class DiagnosticOperationTests
     }
 
     [Fact]
-    public async Task FixRunsProviderAndRebuildsReportingOnlyRemainingFindings()
+    public async Task DiagnosticOperation_FixRunsProviderAndRebuildsReportingOnlyRemainingFindings()
     {
         List<string[]> calls = [];
         DiagnosticOperation operation = Fake(calls,
@@ -43,7 +43,7 @@ public class DiagnosticOperationTests
     }
 
     [Fact]
-    public async Task SuccessfulFixReturnsZero()
+    public async Task DiagnosticOperation_SuccessfulFixReturnsZero()
     {
         List<string[]> calls = [];
         DiagnosticOperation operation = Fake(calls,
@@ -54,7 +54,7 @@ public class DiagnosticOperationTests
     }
 
     [Fact]
-    public async Task FailedFixIsNotReportedAsSuccess()
+    public async Task DiagnosticOperation_FailedFixIsNotReportedAsSuccess()
     {
         List<string[]> calls = [];
         DiagnosticOperation operation = Fake(calls, new SdkResult(0, ""), new SdkResult(1, "Provider failed"));
@@ -65,7 +65,7 @@ public class DiagnosticOperationTests
     }
 
     [Fact]
-    public async Task FailedVerificationIsNotReportedAsSuccess()
+    public async Task DiagnosticOperation_FailedVerificationIsNotReportedAsSuccess()
     {
         List<string[]> calls = [];
         DiagnosticOperation operation = Fake(calls,
@@ -76,7 +76,7 @@ public class DiagnosticOperationTests
     }
 
     [Fact]
-    public async Task CancellationReachesSdkRunner()
+    public async Task DiagnosticOperation_CancellationReachesSdkRunner()
     {
         using CancellationTokenSource cancellation = new();
         cancellation.Cancel();
@@ -90,7 +90,7 @@ public class DiagnosticOperationTests
     }
 
     [Fact]
-    public async Task ConfigSelectsActionsPerRule()
+    public async Task DiagnosticOperation_ConfigSelectsActionsPerRule()
     {
         List<string[]> calls = [];
         DiagnosticOperation operation = Fake(calls,
@@ -105,7 +105,7 @@ public class DiagnosticOperationTests
     }
 
     [Fact]
-    public async Task AllFixesDisabledNeverInvokesUnrestrictedFormat()
+    public async Task DiagnosticOperation_AllFixesDisabledNeverInvokesUnrestrictedFormat()
     {
         List<string[]> calls = [];
         DiagnosticOperation operation = Fake(calls, new SdkResult(0, ""));
@@ -116,7 +116,7 @@ public class DiagnosticOperationTests
     }
 
     [Fact]
-    public async Task InvalidActionIsRejectedBeforeBuild()
+    public async Task DiagnosticOperation_InvalidActionIsRejectedBeforeBuild()
     {
         List<string[]> calls = [];
         DiagnosticOperation operation = Fake(calls);

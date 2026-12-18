@@ -8,7 +8,7 @@ namespace Styly.Tests.Expressions;
 public class PreferNotPatternTests
 {
     [Fact]
-    public void ConvertsNegatedNullPatternAndIsIdempotent()
+    public void PreferNotPattern_ConvertsNegatedNullPatternAndIsIdempotent()
     {
         const string source = "class C { bool M(object x) => !(x is null); }";
         FormatOptions options = new();
@@ -21,7 +21,7 @@ public class PreferNotPatternTests
     }
 
     [Fact]
-    public void SkipsVariablePatternsAndComments()
+    public void PreferNotPattern_SkipsVariablePatternsAndComments()
     {
         const string source = "class C { bool M(object x) => !(x is string s) || !(x is /*keep*/ null); }";
         FormatOptions options = new();
@@ -33,7 +33,7 @@ public class PreferNotPatternTests
     }
 
     [Fact]
-    public void LeavesCompoundPatternsUnchangedToPreservePrecedence()
+    public void PreferNotPattern_LeavesCompoundPatternsUnchangedToPreservePrecedence()
     {
         const string source = "class C { bool M(int x) => !(x is < 0 or > 10); }";
         FormatOptions options = new();
@@ -45,7 +45,7 @@ public class PreferNotPatternTests
     }
 
     [Fact]
-    public void NotPatternRuleIsOptInAndConfigurable()
+    public void PreferNotPattern_NotPatternRuleIsOptInAndConfigurable()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
         Assert.False(defaults.Format.Expressions.PreferNotPattern);

@@ -9,7 +9,7 @@ namespace Styly.Tests.Expressions;
 public class SimpleDefaultExpressionTests
 {
     [Fact]
-    public void SimplifiesExplicitlyTypedVariablesWhenEnabled()
+    public void SimpleDefaultExpression_SimplifiesExplicitlyTypedVariablesWhenEnabled()
     {
         const string source = "class C { int x = default(int); void M() { string y = default(string); } }";
         FormatOptions options = new();
@@ -22,7 +22,7 @@ public class SimpleDefaultExpressionTests
     }
 
     [Fact]
-    public void SkipsInferenceConversionsCommentsAndArguments()
+    public void SimpleDefaultExpression_SkipsInferenceConversionsCommentsAndArguments()
     {
         const string source = "class C { void M() { var x = default(int); int? y = default(int); int z = default(/*keep*/ int); N(default(int)); } void N(int x) {} }";
         FormatOptions options = new();
@@ -34,7 +34,7 @@ public class SimpleDefaultExpressionTests
     }
 
     [Fact]
-    public void IsDisabledByDefaultAndConfigurableInToml()
+    public void SimpleDefaultExpression_IsDisabledByDefaultAndConfigurableInToml()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
         Assert.False(defaults.Format.Expressions.PreferSimpleDefaultExpression);

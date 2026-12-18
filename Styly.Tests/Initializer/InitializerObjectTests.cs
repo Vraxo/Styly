@@ -45,7 +45,7 @@ public class InitializerObjectTests : FormatterTestBase
     }
 
     [Fact]
-    public static void Initializers_Object_Preserve_Comments()
+    public static void Initializers_Object_PreserveComments()
     {
         string input = "var o = new Obj { /* comment */ A = 1 };";
         string expected = "var o = new Obj { /* comment */ A = 1 };";

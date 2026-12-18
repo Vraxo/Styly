@@ -12,7 +12,7 @@ public class LineEndingTests
     [Theory]
     [InlineData(LineEndingStyle.Lf, "\n")]
     [InlineData(LineEndingStyle.Crlf, "\r\n")]
-    public void NormalizesTriviaWithoutChangingVerbatimStringValue(LineEndingStyle style, string newline)
+    public void LineEnding_NormalizesTriviaWithoutChangingVerbatimStringValue(LineEndingStyle style, string newline)
     {
         const string source = "class C\r\n{\n    string S = @\"one\r\ntwo\";\n    int X;\r\n}";
         string originalValue = CSharpSyntaxTree.ParseText(source).GetRoot().DescendantNodes()
@@ -30,7 +30,7 @@ public class LineEndingTests
     }
 
     [Fact]
-    public void ConfigIsNamedAndDefaultIsBackwardCompatible()
+    public void LineEnding_ConfigIsNamedAndDefaultIsBackwardCompatible()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
         Assert.Equal(LineEndingStyle.FormatterDefault, defaults.Format.Whitespace.LineEndings);

@@ -8,7 +8,7 @@ namespace Styly.Tests.Expressions;
 public class InferredNameTests
 {
     [Fact]
-    public void RemovesMatchingTupleNamesOnlyWhenEnabled()
+    public void InferredName_RemovesMatchingTupleNamesOnlyWhenEnabled()
     {
         const string source = "class C { object M(int count, int value) => (count: count, different: value); }";
         FormatOptions options = new();
@@ -21,7 +21,7 @@ public class InferredNameTests
     }
 
     [Fact]
-    public void LeavesReservedDuplicateAndCommentedTupleNamesAlone()
+    public void InferredName_LeavesReservedDuplicateAndCommentedTupleNamesAlone()
     {
         const string source = "class C { object M(int Item1, int x) => (Item1: Item1, x: /*keep*/ x); }";
         FormatOptions options = new();
@@ -33,7 +33,7 @@ public class InferredNameTests
     }
 
     [Fact]
-    public void KeepsExplicitNamesWhenOtherTupleElementsMayInferCollidingNames()
+    public void InferredName_KeepsExplicitNamesWhenOtherTupleElementsMayInferCollidingNames()
     {
         const string source = "class C { static int x; object M(int x) => (x: x, C.x); }";
         FormatOptions options = new();
@@ -44,7 +44,7 @@ public class InferredNameTests
     }
 
     [Fact]
-    public void RemovesMatchingAnonymousNamesButPreservesDifferentNamesAndComments()
+    public void InferredName_RemovesMatchingAnonymousNamesButPreservesDifferentNamesAndComments()
     {
         const string source = "class C { object M(int x, int y) => new { x = x, other = y, y = /*keep*/ y }; }";
         FormatOptions options = new();
@@ -59,7 +59,7 @@ public class InferredNameTests
     }
 
     [Fact]
-    public void OptionsAreOptInAndUseToml()
+    public void InferredName_OptionsAreOptInAndUseToml()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
         Assert.False(defaults.Format.Expressions.PreferInferredTupleNames);

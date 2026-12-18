@@ -10,7 +10,7 @@ namespace Styly.Tests.ControlFlow;
 public class ControlFlowBraceTests
 {
     [Fact]
-    public void AddsBracesToIfElseAndLoopsAndIsIdempotent()
+    public void ControlFlowBrace_AddsBracesToIfElseAndLoopsAndIsIdempotent()
     {
         const string source = "class C { void M(bool x) { if (x) A(); else B(); while (x) A(); for (;;) B(); } void A() {} void B() {} }";
         FormatOptions options = new() { ControlFlow = new() { Braces = BraceStyle.Always } };
@@ -25,7 +25,7 @@ public class ControlFlowBraceTests
     }
 
     [Fact]
-    public void PreservesElseIfChainsAndTheirAssociation()
+    public void ControlFlowBrace_PreservesElseIfChainsAndTheirAssociation()
     {
         const string source = "class C { void M(bool a, bool b) { if (a) A(); else if (b) B(); else Cc(); } void A() {} void B() {} void Cc() {} }";
         FormatOptions options = new() { ControlFlow = new() { Braces = BraceStyle.Always } };
@@ -38,7 +38,7 @@ public class ControlFlowBraceTests
     }
 
     [Fact]
-    public void DefaultPreservesUnbracedStatementsAndCommentedStatementsAreSkipped()
+    public void ControlFlowBrace_DefaultPreservesUnbracedStatementsAndCommentedStatementsAreSkipped()
     {
         const string source = "class C { void M(bool b) { if (b) A(); } void A() {} }";
         SyntaxNode normal = CSharpSyntaxTree.ParseText(CodeFormatter.Reformat(source, new())).GetRoot();
@@ -53,7 +53,7 @@ public class ControlFlowBraceTests
     }
 
     [Fact]
-    public void TomlSetsTheNativeOption()
+    public void ControlFlowBrace_TomlSetsTheNativeOption()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
         Assert.Equal(BraceStyle.Preserve, defaults.Format.ControlFlow.Braces);

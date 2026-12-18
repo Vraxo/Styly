@@ -1,0 +1,10 @@
+# Dogfood the native test-method naming rule without requiring all test files
+# to match Styly's formatter output.
+include = ["**/*.cs"]
+
+[checks]
+formatting = "off"
+
+[naming.test_methods]
+severity = "error"
+style = "unit_of_work_scenario_expected_result"

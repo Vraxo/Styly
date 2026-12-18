@@ -8,7 +8,7 @@ namespace Styly.Tests.Expressions;
 public class TargetTypedNewTests
 {
     [Fact]
-    public void ConvertsOnlyWhenAnExplicitVariableTypeExactlyMatches()
+    public void TargetTypedNew_ConvertsOnlyWhenAnExplicitVariableTypeExactlyMatches()
     {
         const string source = "class C { C field = new C(); void M() { C value = new C(); var inferred = new C(); object different = new C(); } }";
         FormatOptions options = new();
@@ -21,7 +21,7 @@ public class TargetTypedNewTests
     }
 
     [Fact]
-    public void SkipsCommentsAndUnresolvedTypes()
+    public void TargetTypedNew_SkipsCommentsAndUnresolvedTypes()
     {
         const string source = "class C { C field = new /*keep*/ C(); Unknown x = new Unknown(); }";
         FormatOptions options = new();
@@ -34,7 +34,7 @@ public class TargetTypedNewTests
     }
 
     [Fact]
-    public void RuleIsOptInAndConfigurable()
+    public void TargetTypedNew_RuleIsOptInAndConfigurable()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
         Assert.False(defaults.Format.Expressions.PreferTargetTypedNew);

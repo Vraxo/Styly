@@ -8,7 +8,7 @@ namespace Styly.Tests.Spacing;
 public class LabelIndentTests
 {
     [Fact]
-    public void OutdentsLabelsRelativeToOtherStatements()
+    public void LabelIndent_OutdentsLabelsRelativeToOtherStatements()
     {
         const string source = "class C { void M() { Label: System.Console.WriteLine(1); System.Console.WriteLine(2); } }";
         FormatOptions o = new(); o.Spacing.IndentLabelsOneLevelLess = true;
@@ -20,7 +20,7 @@ public class LabelIndentTests
     }
 
     [Fact]
-    public void OptionDefaultsOffAndParses()
+    public void LabelIndent_OptionDefaultsOffAndParses()
     {
         Assert.False(ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Spacing.IndentLabelsOneLevelLess);
         Assert.True(ConfigurationToml.Deserialize("[format.spacing]\nindent_labels_one_level_less = true").Format.Spacing.IndentLabelsOneLevelLess);

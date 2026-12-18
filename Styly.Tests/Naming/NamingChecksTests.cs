@@ -7,7 +7,7 @@ namespace Styly.Tests.Naming;
 public class NamingChecksTests
 {
     [Fact]
-    public void ChecksPrefixAndPascalCaseWithSourceLocations()
+    public void NamingChecks_ChecksPrefixAndPascalCaseWithSourceLocations()
     {
         const string source = "interface dog { void talk(); }\nclass Bad_name { public int value { get; } public event System.Action wrongEvent; }";
         var options = new NamingOptions
@@ -27,7 +27,7 @@ public class NamingChecksTests
     }
 
     [Fact]
-    public void DefaultsDoNotReportAndDoNotModifySource()
+    public void NamingChecks_DefaultsDoNotReportAndDoNotModifySource()
     {
         const string source = "interface dog { void talk(); }";
         var root = CSharpSyntaxTree.ParseText(source).GetRoot();
@@ -36,7 +36,7 @@ public class NamingChecksTests
     }
 
     [Fact]
-    public void SupportsCustomPrefixAndVerbatimIdentifiers()
+    public void NamingChecks_SupportsCustomPrefixAndVerbatimIdentifiers()
     {
         var options = new NamingOptions { CheckInterfacePrefix = true, InterfacePrefix = "IX", CheckTypesPascalCase = true };
         var root = CSharpSyntaxTree.ParseText("interface @IXWidget {} interface IWidget {} ").GetRoot();
@@ -45,14 +45,14 @@ public class NamingChecksTests
     }
 
     [Fact]
-    public void RejectsEmptyPrefixWhenEnabled()
+    public void NamingChecks_RejectsEmptyPrefixWhenEnabled()
     {
         var options = new NamingOptions { CheckInterfacePrefix = true, InterfacePrefix = "" };
         Assert.Throws<InvalidDataException>(() => NamingChecks.Analyze(CSharpSyntaxTree.ParseText("class C {}").GetRoot(), options));
     }
 
     [Fact]
-    public void OptionsRoundTripFromToml()
+    public void NamingChecks_OptionsRoundTripFromToml()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
         Assert.False(defaults.Naming.CheckTypesPascalCase);

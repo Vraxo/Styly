@@ -8,7 +8,7 @@ namespace Styly.Tests.Parentheses;
 public class ParenthesesTests
 {
     [Fact]
-    public void AddsSelectedClarityParenthesesAndRemovesSimpleOperands()
+    public void Parentheses_AddsSelectedClarityParenthesesAndRemovesSimpleOperands()
     {
         const string source = "class C { bool M(int a, int b, int c) => (a) + b * c > 0 && a < b || b < c; }";
         FormatOptions o = new();
@@ -23,7 +23,7 @@ public class ParenthesesTests
     }
 
     [Fact]
-    public void LeavesCommentsAndAlreadyParenthesizedExpressionsAlone()
+    public void Parentheses_LeavesCommentsAndAlreadyParenthesizedExpressionsAlone()
     {
         const string source = "class C { int M(int a, int b, int c) => (a /* keep */) + (b * c); }";
         FormatOptions o = new();
@@ -35,7 +35,7 @@ public class ParenthesesTests
     }
 
     [Fact]
-    public void OptionsDefaultOffAndDeserialize()
+    public void Parentheses_OptionsDefaultOffAndDeserialize()
     {
         Assert.False(ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Parentheses.AddArithmeticClarity);
         Assert.True(ConfigurationToml.Deserialize("[format.parentheses]\nadd_arithmetic_clarity = true").Format.Parentheses.AddArithmeticClarity);

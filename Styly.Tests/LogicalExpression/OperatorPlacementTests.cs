@@ -9,7 +9,7 @@ public class OperatorPlacementTests
     [Theory]
     [InlineData(OperatorPlacement.BeginningOfLine)]
     [InlineData(OperatorPlacement.EndOfLine)]
-    public void WrapsLogicalOperatorsInSelectedPositionAndIsIdempotent(OperatorPlacement placement)
+    public void OperatorPlacement_WrapsLogicalOperatorsInSelectedPositionAndIsIdempotent(OperatorPlacement placement)
     {
         const string source = "class C { bool M(bool a, bool b, bool c) => a && b || c; }";
         FormatOptions o = new(); o.LogicalExpressions.Style = LogicalExpressionStyle.MultiLine; o.LogicalExpressions.OperatorPlacement = placement;
@@ -20,7 +20,7 @@ public class OperatorPlacementTests
     }
 
     [Fact]
-    public void DoesNotRemoveCommentsAndReadsConfig()
+    public void OperatorPlacement_DoesNotRemoveCommentsAndReadsConfig()
     {
         const string source = "class C { bool M(bool a, bool b) => a /* keep */ && b; }";
         var config = ConfigurationToml.Deserialize("[format.logical_expressions]\nstyle = 'multi_line'\noperator_placement = 'end_of_line'");

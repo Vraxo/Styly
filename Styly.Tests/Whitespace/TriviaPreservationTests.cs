@@ -9,7 +9,7 @@ namespace Styly.Tests.Whitespace;
 public class TriviaPreservationTests
 {
     [Fact]
-    public void PreservesSelectedBlankGapsAndIsIdempotent()
+    public void TriviaPreservation_PreservesSelectedBlankGapsAndIsIdempotent()
     {
         const string source = "class C { C() :\n\nthis(1) {} C(int x) {} int M(bool b) =>\n\nb ?\n\n1 :\n\n2; void N(bool b) { if (b) { M(b); }\n\nM(b); if (b) {\n\n}\n\n} }";
         FormatOptions o = new();
@@ -32,7 +32,7 @@ public class TriviaPreservationTests
     }
 
     [Fact]
-    public void PreservesMultipleBlankLinesButDoesNotMoveComments()
+    public void TriviaPreservation_PreservesMultipleBlankLinesButDoesNotMoveComments()
     {
         const string source = "class C { void M() { int a = 1;\n\n\n\nint b = 2;\n\n// keep\nM(); } }";
         FormatOptions o = new(); o.Whitespace.PreserveMultipleBlankLines = true;
@@ -44,7 +44,7 @@ public class TriviaPreservationTests
     }
 
     [Fact]
-    public void PreservesOriginallyInlineIfInvocationOnly()
+    public void TriviaPreservation_PreservesOriginallyInlineIfInvocationOnly()
     {
         const string source = "class C { void M(bool b) { if (b) M(b); if (b)\nM(b); } }";
         FormatOptions o = new(); o.Whitespace.PreserveInlineIfInvocation = true;
@@ -56,7 +56,7 @@ public class TriviaPreservationTests
     }
 
     [Fact]
-    public void KeepsOriginallyAdjacentStatementAfterBlock()
+    public void TriviaPreservation_KeepsOriginallyAdjacentStatementAfterBlock()
     {
         const string source = "class C { void M(bool b) { if (b) { M(b); }\nM(b); } }";
         FormatOptions o = new();
@@ -69,7 +69,7 @@ public class TriviaPreservationTests
     }
 
     [Fact]
-    public void SettingsAreOptInAndConfigurable()
+    public void TriviaPreservation_SettingsAreOptInAndConfigurable()
     {
         Assert.False(ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Whitespace.PreserveMultipleBlankLines);
         var config = ConfigurationToml.Deserialize("[format.whitespace]\npreserve_blank_lines_after_arrow = true\npreserve_inline_if_invocation = true");

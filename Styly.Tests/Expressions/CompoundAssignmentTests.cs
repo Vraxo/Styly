@@ -9,7 +9,7 @@ namespace Styly.Tests.Expressions;
 public class CompoundAssignmentTests
 {
     [Fact]
-    public void SimplifiesMatchingIntegralLocalAndParameterAssignments()
+    public void CompoundAssignment_SimplifiesMatchingIntegralLocalAndParameterAssignments()
     {
         const string source = "class C { void M(int x, int y) { int a = 0; a = a + y; x = x - y; } }";
         FormatOptions options = new();
@@ -23,7 +23,7 @@ public class CompoundAssignmentTests
     }
 
     [Fact]
-    public void SkipsFieldsOtherTypesDifferentSymbolsAndComments()
+    public void CompoundAssignment_SkipsFieldsOtherTypesDifferentSymbolsAndComments()
     {
         const string source = "class C { int field; void M(int x, int y, double d) { field = field + x; d = d + d; x = y + x; x = x + /*keep*/ y; } }";
         FormatOptions options = new();
@@ -35,7 +35,7 @@ public class CompoundAssignmentTests
     }
 
     [Fact]
-    public void RuleIsOptInAndConfigurable()
+    public void CompoundAssignment_RuleIsOptInAndConfigurable()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
         Assert.False(defaults.Format.Expressions.PreferCompoundAssignment);

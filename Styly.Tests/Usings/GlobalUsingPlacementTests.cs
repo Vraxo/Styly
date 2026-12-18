@@ -8,7 +8,7 @@ namespace Styly.Tests.Usings;
 public class GlobalUsingPlacementTests
 {
     [Fact]
-    public void MovesOnlyGlobalQualifiedImportsWhenNoMemberNameCanRebind()
+    public void GlobalUsingPlacement_MovesOnlyGlobalQualifiedImportsWhenNoMemberNameCanRebind()
     {
         const string source = "namespace N { using global::System; class C { int x; void M() {} } }";
         FormatOptions o = new(); o.Usings.MoveGlobalQualifiedOutsideNamespace = true;
@@ -24,7 +24,7 @@ public class GlobalUsingPlacementTests
     [InlineData("namespace N { using global::System; class C { Console c; } }")]
     [InlineData("namespace N { using global::System; class C {} } namespace Other {}")]
     [InlineData("namespace N { using global::System; /* keep */ class C {} }")]
-    public void LeavesPotentialBindingChangesAndCommentsAlone(string source)
+    public void GlobalUsingPlacement_LeavesPotentialBindingChangesAndCommentsAlone(string source)
     {
         FormatOptions o = new(); o.Usings.MoveGlobalQualifiedOutsideNamespace = true;
         string text = CodeFormatter.Reformat(source, o);
@@ -33,7 +33,7 @@ public class GlobalUsingPlacementTests
     }
 
     [Fact]
-    public void SettingIsOptInAndTomlConfigurable()
+    public void GlobalUsingPlacement_SettingIsOptInAndTomlConfigurable()
     {
         Assert.False(ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Usings.MoveGlobalQualifiedOutsideNamespace);
         Assert.True(ConfigurationToml.Deserialize("[format.usings]\nmove_global_qualified_outside_namespace = true").Format.Usings.MoveGlobalQualifiedOutsideNamespace);

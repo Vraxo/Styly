@@ -6,7 +6,7 @@ namespace Styly.Tests.PredefinedTypes;
 public class PredefinedTypeTests
 {
     [Fact]
-    public void RewritesResolvedDeclarationTypesWhenEnabled()
+    public void PredefinedType_RewritesResolvedDeclarationTypesWhenEnabled()
     {
         const string source = "class C { System.Int32 field; System.String M(System.Int32 n) { System.Int32 x = n; return null; } }";
         FormatOptions options = new();
@@ -19,7 +19,7 @@ public class PredefinedTypeTests
     }
 
     [Fact]
-    public void RewritesStaticMemberAccessButNotNameof()
+    public void PredefinedType_RewritesStaticMemberAccessButNotNameof()
     {
         const string source = "class C { int M() => System.Int32.Parse(\"1\"); string N() => nameof(System.Int32.MaxValue); }";
         FormatOptions options = new();
@@ -30,7 +30,7 @@ public class PredefinedTypeTests
     }
 
     [Fact]
-    public void LeavesNullableDeclarationsAndCommentsUntouched()
+    public void PredefinedType_LeavesNullableDeclarationsAndCommentsUntouched()
     {
         const string source = "class C { System.Int32? maybe; System./*keep*/Int32 value; }";
         FormatOptions options = new();
@@ -41,7 +41,7 @@ public class PredefinedTypeTests
     }
 
     [Fact]
-    public void SettingsAreOptInAndConfigurable()
+    public void PredefinedType_SettingsAreOptInAndConfigurable()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
         Assert.False(defaults.Format.PredefinedTypes.PreferKeywordsInDeclarations);
