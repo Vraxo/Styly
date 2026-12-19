@@ -50,7 +50,7 @@ public class ConfigurableNamingChecksTests
         var root = CSharpSyntaxTree.ParseText("class outer { class inner {} public class publicInner {} } interface iface { class nested {} }").GetRoot();
         var findings = NamingChecks.Analyze(root, o);
         findings.Should().Contain(f => f.Name == "outer");
-        findings.Should().NotContain(f => f.Name is "inner" or "publicInner" or "nested");
+        findings.Should().NotContain(f => f.Name == "inner" || f.Name == "publicInner" || f.Name == "nested");
         o.Types.Severity = NamingSeverity.Off;
         NamingChecks.Analyze(root, o).Should().BeEmpty();
     }
