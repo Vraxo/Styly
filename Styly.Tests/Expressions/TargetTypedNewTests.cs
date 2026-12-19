@@ -15,9 +15,9 @@ public class TargetTypedNewTests
         options.Expressions.PreferTargetTypedNew = true;
         string result = CodeFormatter.Reformat(source, options);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.Equal(2, root.DescendantNodes().OfType<ImplicitObjectCreationExpressionSyntax>().Count());
-        Assert.Equal(2, root.DescendantNodes().OfType<ObjectCreationExpressionSyntax>().Count());
-        Assert.Equal(result, CodeFormatter.Reformat(result, options));
+        root.DescendantNodes().OfType<ImplicitObjectCreationExpressionSyntax>().Count().Should().Be(2);
+        root.DescendantNodes().OfType<ObjectCreationExpressionSyntax>().Count().Should().Be(2);
+        CodeFormatter.Reformat(result, options).Should().Be(result);
     }
 
     [Fact]
@@ -28,17 +28,17 @@ public class TargetTypedNewTests
         options.Expressions.PreferTargetTypedNew = true;
         string result = CodeFormatter.Reformat(source, options);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.Equal(2, root.DescendantNodes().OfType<ObjectCreationExpressionSyntax>().Count());
-        Assert.Empty(root.DescendantNodes().OfType<ImplicitObjectCreationExpressionSyntax>());
-        Assert.Contains("/*keep*/", result);
+        root.DescendantNodes().OfType<ObjectCreationExpressionSyntax>().Count().Should().Be(2);
+        root.DescendantNodes().OfType<ImplicitObjectCreationExpressionSyntax>().Should().BeEmpty();
+        result.Should().Contain("/*keep*/");
     }
 
     [Fact]
     public void TargetTypedNew_RuleIsOptInAndConfigurable()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
-        Assert.False(defaults.Format.Expressions.PreferTargetTypedNew);
+        defaults.Format.Expressions.PreferTargetTypedNew.Should().BeFalse();
         var config = ConfigurationToml.Deserialize("[format.expressions]\nprefer_target_typed_new = true");
-        Assert.True(config.Format.Expressions.PreferTargetTypedNew);
+        config.Format.Expressions.PreferTargetTypedNew.Should().BeTrue();
     }
 }

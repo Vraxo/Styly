@@ -15,14 +15,14 @@ public class LabelIndentTests
         string text = CodeFormatter.Reformat(source, o);
         var root = CSharpSyntaxTree.ParseText(text).GetRoot();
         var label = root.DescendantNodes().OfType<LabeledStatementSyntax>().Single();
-        Assert.Equal(4, label.Identifier.GetLocation().GetLineSpan().StartLinePosition.Character);
-        Assert.Equal(text, CodeFormatter.Reformat(text, o));
+        label.Identifier.GetLocation().GetLineSpan().StartLinePosition.Character.Should().Be(4);
+        CodeFormatter.Reformat(text, o).Should().Be(text);
     }
 
     [Fact]
     public void LabelIndent_OptionDefaultsOffAndParses()
     {
-        Assert.False(ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Spacing.IndentLabelsOneLevelLess);
-        Assert.True(ConfigurationToml.Deserialize("[format.spacing]\nindent_labels_one_level_less = true").Format.Spacing.IndentLabelsOneLevelLess);
+        ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Spacing.IndentLabelsOneLevelLess.Should().BeFalse();
+        ConfigurationToml.Deserialize("[format.spacing]\nindent_labels_one_level_less = true").Format.Spacing.IndentLabelsOneLevelLess.Should().BeTrue();
     }
 }

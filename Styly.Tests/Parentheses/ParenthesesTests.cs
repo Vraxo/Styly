@@ -17,9 +17,9 @@ public class ParenthesesTests
         o.Parentheses.AddOtherBinaryClarity = true;
         o.Parentheses.RemoveSimpleOperandParentheses = true;
         string result = CodeFormatter.Reformat(source, o);
-        Assert.Contains("b * c)", result);
-        Assert.DoesNotContain("(a)", result);
-        Assert.Equal(result, CodeFormatter.Reformat(result, o));
+        result.Should().Contain("b * c)");
+        result.Should().NotContain("(a)");
+        CodeFormatter.Reformat(result, o).Should().Be(result);
     }
 
     [Fact]
@@ -30,14 +30,14 @@ public class ParenthesesTests
         o.Parentheses.AddArithmeticClarity = true;
         o.Parentheses.RemoveSimpleOperandParentheses = true;
         string result = CodeFormatter.Reformat(source, o);
-        Assert.Contains("/* keep */", result);
-        Assert.Equal(2, CSharpSyntaxTree.ParseText(result).GetRoot().DescendantNodes().OfType<ParenthesizedExpressionSyntax>().Count());
+        result.Should().Contain("/* keep */");
+        CSharpSyntaxTree.ParseText(result).GetRoot().DescendantNodes().OfType<ParenthesizedExpressionSyntax>().Count().Should().Be(2);
     }
 
     [Fact]
     public void Parentheses_OptionsDefaultOffAndDeserialize()
     {
-        Assert.False(ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Parentheses.AddArithmeticClarity);
-        Assert.True(ConfigurationToml.Deserialize("[format.parentheses]\nadd_arithmetic_clarity = true").Format.Parentheses.AddArithmeticClarity);
+        ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Parentheses.AddArithmeticClarity.Should().BeFalse();
+        ConfigurationToml.Deserialize("[format.parentheses]\nadd_arithmetic_clarity = true").Format.Parentheses.AddArithmeticClarity.Should().BeTrue();
     }
 }

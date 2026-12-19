@@ -15,10 +15,10 @@ public class ThisQualificationTests
         options.Qualification.OmitThisForFields = true;
         options.Qualification.OmitThisForMethods = true;
         string result = CodeFormatter.Reformat(source, options);
-        Assert.DoesNotContain("this.f", result);
-        Assert.DoesNotContain("this.N", result);
-        Assert.Contains("this.P", result);
-        Assert.Equal(result, CodeFormatter.Reformat(result, options));
+        result.Should().NotContain("this.f");
+        result.Should().NotContain("this.N");
+        result.Should().Contain("this.P");
+        CodeFormatter.Reformat(result, options).Should().Be(result);
     }
 
     [Fact]
@@ -28,7 +28,7 @@ public class ThisQualificationTests
         FormatOptions options = new();
         options.Qualification.OmitThisForFields = true;
         string result = CodeFormatter.Reformat(source, options);
-        Assert.Contains("this.f", result);
+        result.Should().Contain("this.f");
     }
 
     [Fact]
@@ -39,18 +39,18 @@ public class ThisQualificationTests
         options.Qualification.OmitThisForFields = true;
         string result = CodeFormatter.Reformat(source, options);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.Single(root.DescendantNodes().OfType<ThisExpressionSyntax>());
-        Assert.Contains("/*keep*/", result);
-        Assert.Contains("this.f", CodeFormatter.Reformat("class C { int f; int M() => this.f; }", new()));
+        root.DescendantNodes().OfType<ThisExpressionSyntax>().Should().ContainSingle();
+        result.Should().Contain("/*keep*/");
+        CodeFormatter.Reformat("class C { int f; int M() => this.f; }", new()).Should().Contain("this.f");
     }
 
     [Fact]
     public void ThisQualification_TomlConfiguresEachMemberKind()
     {
         var config = ConfigurationToml.Deserialize("[format.qualification]\nomit_this_for_fields = true\nomit_this_for_properties = true\nomit_this_for_methods = true\nomit_this_for_events = true");
-        Assert.True(config.Format.Qualification.OmitThisForFields);
-        Assert.True(config.Format.Qualification.OmitThisForProperties);
-        Assert.True(config.Format.Qualification.OmitThisForMethods);
-        Assert.True(config.Format.Qualification.OmitThisForEvents);
+        config.Format.Qualification.OmitThisForFields.Should().BeTrue();
+        config.Format.Qualification.OmitThisForProperties.Should().BeTrue();
+        config.Format.Qualification.OmitThisForMethods.Should().BeTrue();
+        config.Format.Qualification.OmitThisForEvents.Should().BeTrue();
     }
 }

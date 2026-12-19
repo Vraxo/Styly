@@ -17,10 +17,10 @@ public sealed class FormatCommandTests
             const string original = "class Changed{}";
             await File.WriteAllTextAsync("Changed.cs", original, TestContext.Current.CancellationToken);
 
-            Assert.Equal(0, await Styly.Cli.Program.Main(["format-file", "Changed.cs"]));
+            (await Styly.Cli.Program.Main(["format-file", "Changed.cs"])).Should().Be(0);
 
             string formatted = await File.ReadAllTextAsync("Changed.cs", TestContext.Current.CancellationToken);
-            Assert.Equal(CodeFormatter.Reformat(original, new FormatOptions()), formatted);
+            formatted.Should().Be(CodeFormatter.Reformat(original, new FormatOptions()));
         }
         finally
         {

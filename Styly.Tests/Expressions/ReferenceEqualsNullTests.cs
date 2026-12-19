@@ -15,10 +15,10 @@ public class ReferenceEqualsNullTests
         options.Expressions.PreferNullPatternOverReferenceEquals = true;
         string result = CodeFormatter.Reformat(source, options);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.Empty(root.DescendantNodes().OfType<InvocationExpressionSyntax>());
-        Assert.Equal(2, root.DescendantNodes().OfType<IsPatternExpressionSyntax>().Count());
-        Assert.Contains("!(x is null)", result);
-        Assert.Equal(result, CodeFormatter.Reformat(result, options));
+        root.DescendantNodes().OfType<InvocationExpressionSyntax>().Should().BeEmpty();
+        root.DescendantNodes().OfType<IsPatternExpressionSyntax>().Count().Should().Be(2);
+        result.Should().Contain("!(x is null)");
+        CodeFormatter.Reformat(result, options).Should().Be(result);
     }
 
     [Fact]
@@ -29,18 +29,18 @@ public class ReferenceEqualsNullTests
         options.Expressions.PreferNullPatternOverReferenceEquals = true;
         string result = CodeFormatter.Reformat(source, options);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.Equal(2, root.DescendantNodes().OfType<InvocationExpressionSyntax>().Count());
-        Assert.Contains("/*keep*/", result);
+        root.DescendantNodes().OfType<InvocationExpressionSyntax>().Count().Should().Be(2);
+        result.Should().Contain("/*keep*/");
     }
 
     [Fact]
     public void ReferenceEqualsNull_IsOptInAndConfigurable()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
-        Assert.False(defaults.Format.Expressions.PreferNullPatternOverReferenceEquals);
+        defaults.Format.Expressions.PreferNullPatternOverReferenceEquals.Should().BeFalse();
         var config = ConfigurationToml.Deserialize("[format.expressions]\nprefer_null_pattern_over_reference_equals = true");
-        Assert.True(config.Format.Expressions.PreferNullPatternOverReferenceEquals);
+        config.Format.Expressions.PreferNullPatternOverReferenceEquals.Should().BeTrue();
         string result = CodeFormatter.Reformat("class C { bool M(object x) => object.ReferenceEquals(x, null); }", new());
-        Assert.Contains("ReferenceEquals", result);
+        result.Should().Contain("ReferenceEquals");
     }
 }

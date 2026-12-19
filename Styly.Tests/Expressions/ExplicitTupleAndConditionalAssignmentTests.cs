@@ -13,11 +13,11 @@ public class ExplicitTupleAndConditionalAssignmentTests
         const string source = "class C { int M((int count, int total) t) => t.Item1 + t.Item2; string N((int count, int total) t) => nameof(t.Item1); int P((int count, int total) t) => t./*keep*/Item1; }";
         FormatOptions o = new(); o.Expressions.PreferExplicitTupleElementNames = true;
         string text = CodeFormatter.Reformat(source, o);
-        Assert.Contains("t.count", text);
-        Assert.Contains("t.total", text);
-        Assert.Contains("nameof(t.Item1)", text);
-        Assert.Contains("/*keep*/", text);
-        Assert.Equal(text, CodeFormatter.Reformat(text, o));
+        text.Should().Contain("t.count");
+        text.Should().Contain("t.total");
+        text.Should().Contain("nameof(t.Item1)");
+        text.Should().Contain("/*keep*/");
+        CodeFormatter.Reformat(text, o).Should().Be(text);
     }
 
     [Fact]
@@ -26,8 +26,8 @@ public class ExplicitTupleAndConditionalAssignmentTests
         const string source = "class C { int M((int @class, int x) t) => t.Item1; }";
         FormatOptions o = new(); o.Expressions.PreferExplicitTupleElementNames = true;
         string text = CodeFormatter.Reformat(source, o);
-        Assert.Contains("t.@class", text);
-        Assert.Equal(text, CodeFormatter.Reformat(text, o));
+        text.Should().Contain("t.@class");
+        CodeFormatter.Reformat(text, o).Should().Be(text);
     }
 
     [Fact]
@@ -37,18 +37,18 @@ public class ExplicitTupleAndConditionalAssignmentTests
         FormatOptions o = new(); o.Expressions.PreferIfOverBooleanConditionalAssignment = true;
         string text = CodeFormatter.Reformat(source, o);
         var root = CSharpSyntaxTree.ParseText(text).GetRoot();
-        Assert.Single(root.DescendantNodes().OfType<IfStatementSyntax>());
-        Assert.Equal(2, root.DescendantNodes().OfType<ConditionalExpressionSyntax>().Count());
-        Assert.Contains("/*keep*/", text);
-        Assert.Equal(text, CodeFormatter.Reformat(text, o));
+        root.DescendantNodes().OfType<IfStatementSyntax>().Should().ContainSingle();
+        root.DescendantNodes().OfType<ConditionalExpressionSyntax>().Count().Should().Be(2);
+        text.Should().Contain("/*keep*/");
+        CodeFormatter.Reformat(text, o).Should().Be(text);
     }
 
     [Fact]
     public void ExplicitTupleAndConditionalAssignment_OptionsDefaultOffAndCanBeReadFromToml()
     {
-        Assert.False(ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Expressions.PreferExplicitTupleElementNames);
+        ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Expressions.PreferExplicitTupleElementNames.Should().BeFalse();
         var config = ConfigurationToml.Deserialize("[format.expressions]\nprefer_explicit_tuple_element_names = true\nprefer_if_over_boolean_conditional_assignment = true");
-        Assert.True(config.Format.Expressions.PreferExplicitTupleElementNames);
-        Assert.True(config.Format.Expressions.PreferIfOverBooleanConditionalAssignment);
+        config.Format.Expressions.PreferExplicitTupleElementNames.Should().BeTrue();
+        config.Format.Expressions.PreferIfOverBooleanConditionalAssignment.Should().BeTrue();
     }
 }

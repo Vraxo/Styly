@@ -16,9 +16,9 @@ public class SimplifiedBooleanTests
         options.Expressions.PreferSimplifiedBooleanExpressions = true;
         string result = CodeFormatter.Reformat(source, options);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.DoesNotContain(root.DescendantNodes().OfType<BinaryExpressionSyntax>(), n =>
+        root.DescendantNodes().OfType<BinaryExpressionSyntax>().Should().NotContain(n =>
             n.IsKind(SyntaxKind.EqualsExpression) || n.IsKind(SyntaxKind.NotEqualsExpression));
-        Assert.Equal(result, CodeFormatter.Reformat(result, options));
+        CodeFormatter.Reformat(result, options).Should().Be(result);
     }
 
     [Fact]
@@ -29,16 +29,16 @@ public class SimplifiedBooleanTests
         options.Expressions.PreferSimplifiedBooleanExpressions = true;
         string result = CodeFormatter.Reformat(source, options);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.Equal(2, root.DescendantNodes().OfType<BinaryExpressionSyntax>().Count(n => n.IsKind(SyntaxKind.EqualsExpression)));
-        Assert.Contains("/*keep*/", result);
+        root.DescendantNodes().OfType<BinaryExpressionSyntax>().Count(n => n.IsKind(SyntaxKind.EqualsExpression)).Should().Be(2);
+        result.Should().Contain("/*keep*/");
     }
 
     [Fact]
     public void SimplifiedBoolean_BooleanRuleIsOptInAndConfigurable()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
-        Assert.False(defaults.Format.Expressions.PreferSimplifiedBooleanExpressions);
+        defaults.Format.Expressions.PreferSimplifiedBooleanExpressions.Should().BeFalse();
         var config = ConfigurationToml.Deserialize("[format.expressions]\nprefer_simplified_boolean_expressions = true");
-        Assert.True(config.Format.Expressions.PreferSimplifiedBooleanExpressions);
+        config.Format.Expressions.PreferSimplifiedBooleanExpressions.Should().BeTrue();
     }
 }

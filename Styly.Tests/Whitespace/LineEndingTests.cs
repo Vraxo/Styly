@@ -23,18 +23,18 @@ public class LineEndingTests
         string result = CodeFormatter.Reformat(source, options);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
         var endings = root.DescendantTrivia(descendIntoTrivia: true).Where(t => t.IsKind(SyntaxKind.EndOfLineTrivia)).ToArray();
-        Assert.NotEmpty(endings);
-        Assert.All(endings, trivia => Assert.Equal(newline, trivia.ToFullString()));
-        Assert.Equal(originalValue, root.DescendantNodes().OfType<LiteralExpressionSyntax>().Single().Token.ValueText);
-        Assert.Equal(result, CodeFormatter.Reformat(result, options));
+        endings.Should().NotBeEmpty();
+        endings.Should().AllSatisfy(trivia => trivia.ToFullString().Should().Be(newline));
+        root.DescendantNodes().OfType<LiteralExpressionSyntax>().Single().Token.ValueText.Should().Be(originalValue);
+        CodeFormatter.Reformat(result, options).Should().Be(result);
     }
 
     [Fact]
     public void LineEnding_ConfigIsNamedAndDefaultIsBackwardCompatible()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
-        Assert.Equal(LineEndingStyle.FormatterDefault, defaults.Format.Whitespace.LineEndings);
+        defaults.Format.Whitespace.LineEndings.Should().Be(LineEndingStyle.FormatterDefault);
         var config = ConfigurationToml.Deserialize("[format.whitespace]\nline_endings = 'crlf'");
-        Assert.Equal(LineEndingStyle.Crlf, config.Format.Whitespace.LineEndings);
+        config.Format.Whitespace.LineEndings.Should().Be(LineEndingStyle.Crlf);
     }
 }

@@ -16,9 +16,9 @@ public class SimpleDefaultExpressionTests
         options.Expressions.PreferSimpleDefaultExpression = true;
         string result = CodeFormatter.Reformat(source, options);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.Empty(root.DescendantNodes().OfType<DefaultExpressionSyntax>());
-        Assert.Equal(2, root.DescendantNodes().OfType<LiteralExpressionSyntax>().Count(n => n.IsKind(SyntaxKind.DefaultLiteralExpression)));
-        Assert.Equal(result, CodeFormatter.Reformat(result, options));
+        root.DescendantNodes().OfType<DefaultExpressionSyntax>().Should().BeEmpty();
+        root.DescendantNodes().OfType<LiteralExpressionSyntax>().Count(n => n.IsKind(SyntaxKind.DefaultLiteralExpression)).Should().Be(2);
+        CodeFormatter.Reformat(result, options).Should().Be(result);
     }
 
     [Fact]
@@ -29,18 +29,18 @@ public class SimpleDefaultExpressionTests
         options.Expressions.PreferSimpleDefaultExpression = true;
         string result = CodeFormatter.Reformat(source, options);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.Equal(4, root.DescendantNodes().OfType<DefaultExpressionSyntax>().Count());
-        Assert.Contains("/*keep*/", result);
+        root.DescendantNodes().OfType<DefaultExpressionSyntax>().Count().Should().Be(4);
+        result.Should().Contain("/*keep*/");
     }
 
     [Fact]
     public void SimpleDefaultExpression_IsDisabledByDefaultAndConfigurableInToml()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
-        Assert.False(defaults.Format.Expressions.PreferSimpleDefaultExpression);
+        defaults.Format.Expressions.PreferSimpleDefaultExpression.Should().BeFalse();
         var config = ConfigurationToml.Deserialize("[format.expressions]\nprefer_simple_default_expression = true");
-        Assert.True(config.Format.Expressions.PreferSimpleDefaultExpression);
+        config.Format.Expressions.PreferSimpleDefaultExpression.Should().BeTrue();
         var root = CSharpSyntaxTree.ParseText(CodeFormatter.Reformat("class C { int x = default(int); }", new())).GetRoot();
-        Assert.Single(root.DescendantNodes().OfType<DefaultExpressionSyntax>());
+        root.DescendantNodes().OfType<DefaultExpressionSyntax>().Should().ContainSingle();
     }
 }

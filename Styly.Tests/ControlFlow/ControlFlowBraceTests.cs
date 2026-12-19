@@ -16,12 +16,12 @@ public class ControlFlowBraceTests
         FormatOptions options = new() { ControlFlow = new() { Braces = BraceStyle.Always } };
         string result = CodeFormatter.Reformat(source, options);
         SyntaxNode root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        IfStatementSyntax conditional = Assert.Single(root.DescendantNodes().OfType<IfStatementSyntax>());
-        Assert.IsType<BlockSyntax>(conditional.Statement);
-        Assert.IsType<BlockSyntax>(conditional.Else!.Statement);
-        Assert.IsType<BlockSyntax>(Assert.Single(root.DescendantNodes().OfType<WhileStatementSyntax>()).Statement);
-        Assert.IsType<BlockSyntax>(Assert.Single(root.DescendantNodes().OfType<ForStatementSyntax>()).Statement);
-        Assert.Equal(result, CodeFormatter.Reformat(result, options));
+        IfStatementSyntax conditional = root.DescendantNodes().OfType<IfStatementSyntax>().Should().ContainSingle().Which;
+        conditional.Statement.Should().BeOfType<BlockSyntax>();
+        conditional.Else!.Statement.Should().BeOfType<BlockSyntax>();
+        root.DescendantNodes().OfType<WhileStatementSyntax>().Should().ContainSingle().Which.Statement.Should().BeOfType<BlockSyntax>();
+        root.DescendantNodes().OfType<ForStatementSyntax>().Should().ContainSingle().Which.Statement.Should().BeOfType<BlockSyntax>();
+        CodeFormatter.Reformat(result, options).Should().Be(result);
     }
 
     [Fact]
@@ -31,10 +31,10 @@ public class ControlFlowBraceTests
         FormatOptions options = new() { ControlFlow = new() { Braces = BraceStyle.Always } };
         SyntaxNode root = CSharpSyntaxTree.ParseText(CodeFormatter.Reformat(source, options)).GetRoot();
         IfStatementSyntax outer = root.DescendantNodes().OfType<IfStatementSyntax>().First();
-        IfStatementSyntax inner = Assert.IsType<IfStatementSyntax>(outer.Else!.Statement);
-        Assert.IsType<BlockSyntax>(outer.Statement);
-        Assert.IsType<BlockSyntax>(inner.Statement);
-        Assert.IsType<BlockSyntax>(inner.Else!.Statement);
+        IfStatementSyntax inner = outer.Else!.Statement.Should().BeOfType<IfStatementSyntax>().Which;
+        outer.Statement.Should().BeOfType<BlockSyntax>();
+        inner.Statement.Should().BeOfType<BlockSyntax>();
+        inner.Else!.Statement.Should().BeOfType<BlockSyntax>();
     }
 
     [Fact]
@@ -42,22 +42,22 @@ public class ControlFlowBraceTests
     {
         const string source = "class C { void M(bool b) { if (b) A(); } void A() {} }";
         SyntaxNode normal = CSharpSyntaxTree.ParseText(CodeFormatter.Reformat(source, new())).GetRoot();
-        Assert.IsNotType<BlockSyntax>(Assert.Single(normal.DescendantNodes().OfType<IfStatementSyntax>()).Statement);
+        normal.DescendantNodes().OfType<IfStatementSyntax>().Should().ContainSingle().Which.Statement.Should().NotBeOfType<BlockSyntax>();
 
         const string commented = "class C { void M(bool b) { if (b) /* keep */ A(); } void A() {} }";
         FormatOptions options = new() { ControlFlow = new() { Braces = BraceStyle.Always } };
         string result = CodeFormatter.Reformat(commented, options);
         SyntaxNode root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.Contains("/* keep */", result);
-        Assert.IsNotType<BlockSyntax>(Assert.Single(root.DescendantNodes().OfType<IfStatementSyntax>()).Statement);
+        result.Should().Contain("/* keep */");
+        root.DescendantNodes().OfType<IfStatementSyntax>().Should().ContainSingle().Which.Statement.Should().NotBeOfType<BlockSyntax>();
     }
 
     [Fact]
     public void ControlFlowBrace_TomlSetsTheNativeOption()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
-        Assert.Equal(BraceStyle.Preserve, defaults.Format.ControlFlow.Braces);
+        defaults.Format.ControlFlow.Braces.Should().Be(BraceStyle.Preserve);
         var configured = ConfigurationToml.Deserialize("[format.control_flow]\nbraces = 'always'");
-        Assert.Equal(BraceStyle.Always, configured.Format.ControlFlow.Braces);
+        configured.Format.ControlFlow.Braces.Should().Be(BraceStyle.Always);
     }
 }

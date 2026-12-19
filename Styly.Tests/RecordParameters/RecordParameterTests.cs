@@ -14,51 +14,51 @@ public class RecordParameterTests
     public void RecordParameter_DefaultPreservesMultilineRecordParameters()
     {
         string result = Format(Multiline, RecordParameterStyle.Preserve);
-        Assert.Contains("ArgumentMetadata(\n    string Name,\n    string Description,\n    bool IsOptional)", result);
-        Assert.Equal(result, Format(result, RecordParameterStyle.Preserve));
+        result.Should().Contain("ArgumentMetadata(\n    string Name,\n    string Description,\n    bool IsOptional)");
+        Format(result, RecordParameterStyle.Preserve).Should().Be(result);
     }
 
     [Fact]
     public void RecordParameter_PreserveLeavesSingleLineRecordsSingleLine()
     {
-        Assert.Contains(SingleLine, Format(SingleLine, RecordParameterStyle.Preserve));
+        Format(SingleLine, RecordParameterStyle.Preserve).Should().Contain(SingleLine);
     }
 
     [Fact]
     public void RecordParameter_SingleLineFlattensRecordParameters()
     {
-        Assert.Contains(SingleLine, Format(Multiline, RecordParameterStyle.SingleLine));
+        Format(Multiline, RecordParameterStyle.SingleLine).Should().Contain(SingleLine);
     }
 
     [Fact]
     public void RecordParameter_MultiLineExpandsAndIsIdempotent()
     {
         string result = Format(SingleLine, RecordParameterStyle.MultiLine);
-        Assert.Contains("ArgumentMetadata(\n    string Name,\n    string Description,\n    bool IsOptional)", result);
-        Assert.Equal(result, Format(result, RecordParameterStyle.MultiLine));
+        result.Should().Contain("ArgumentMetadata(\n    string Name,\n    string Description,\n    bool IsOptional)");
+        Format(result, RecordParameterStyle.MultiLine).Should().Be(result);
     }
 
     [Fact]
     public void RecordParameter_NestedRecordUsesContainingIndent()
     {
         string result = Format("class Container { record R(int X, int Y); }", RecordParameterStyle.MultiLine);
-        Assert.Contains("record R(\n        int X,\n        int Y)", result);
+        result.Should().Contain("record R(\n        int X,\n        int Y)");
     }
 
     [Fact]
     public void RecordParameter_DoesNotApplyToMethodsOrEmptyRecords()
     {
         string result = Format("record Empty(); class C { void M(int x, int y) { } }", RecordParameterStyle.MultiLine);
-        Assert.Contains("record Empty()", result);
-        Assert.Contains("M(int x, int y)", result);
+        result.Should().Contain("record Empty()");
+        result.Should().Contain("M(int x, int y)");
     }
 
     [Fact]
     public void RecordParameter_DoesNotMoveCommentsOrIntroduceParseErrors()
     {
         string result = Format("record R(\n    int X, // explanation\n    int Y);", RecordParameterStyle.SingleLine);
-        Assert.Contains("// explanation", result);
-        Assert.DoesNotContain(CSharpSyntaxTree.ParseText(result).GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        result.Should().Contain("// explanation");
+        CSharpSyntaxTree.ParseText(result).GetDiagnostics().Should().NotContain(d => d.Severity == DiagnosticSeverity.Error);
     }
 
     private static string Format(string source, RecordParameterStyle style)

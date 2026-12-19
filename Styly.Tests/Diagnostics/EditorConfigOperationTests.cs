@@ -14,28 +14,28 @@ public class EditorConfigOperationTests
         EditorConfigOperation operation = new((args, token) =>
         {
             arguments.AddRange(args);
-            Assert.Equal(cancellation.Token, token);
+            token.Should().Be(cancellation.Token);
             return Task.FromResult(new SdkResult(3, "SDK output"));
         });
 
         SdkResult result = await operation.RunAsync("App.slnx", fix, cancellation.Token);
-        Assert.Equal(3, result.ExitCode);
-        Assert.Equal("SDK output", result.Output);
-        Assert.Equal("format", arguments[0]);
-        Assert.Contains("App.slnx", arguments);
-        Assert.Contains("--severity", arguments);
-        Assert.Contains("info", arguments);
-        Assert.Equal(!fix, arguments.Contains("--verify-no-changes"));
+        result.ExitCode.Should().Be(3);
+        result.Output.Should().Be("SDK output");
+        arguments[0].Should().Be("format");
+        arguments.Should().Contain("App.slnx");
+        arguments.Should().Contain("--severity");
+        arguments.Should().Contain("info");
+        arguments.Contains("--verify-no-changes").Should().Be(!fix);
     }
 
     [Fact]
     public void EditorConfigOperation_SettingsDefaultToVerificationAndValidateTheTarget()
     {
         Styly.Cli.EditorConfigSettings settings = new();
-        Assert.False(settings.Fix);
-        Assert.True(settings.Validate().Successful);
+        settings.Fix.Should().BeFalse();
+        settings.Validate().Successful.Should().BeTrue();
         settings.Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString());
-        Assert.False(settings.Validate().Successful);
+        settings.Validate().Successful.Should().BeFalse();
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public class EditorConfigOperationTests
             token.ThrowIfCancellationRequested();
             return Task.FromResult(new SdkResult(0, ""));
         });
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            operation.RunAsync("App.csproj", false, cancellation.Token));
+        await ((Func<Task>)(() =>
+            operation.RunAsync("App.csproj", false, cancellation.Token))).Should().ThrowAsync<OperationCanceledException>();
     }
 }
