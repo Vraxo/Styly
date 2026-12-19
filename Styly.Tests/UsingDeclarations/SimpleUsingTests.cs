@@ -14,8 +14,8 @@ public class SimpleUsingTests
         o.Expressions.PreferSimpleUsingStatement = true;
         string result = CodeFormatter.Reformat(source, o);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.Single(root.DescendantNodes().OfType<LocalDeclarationStatementSyntax>().Where(x => x.UsingKeyword != default));
-        Assert.Equal(2, root.DescendantNodes().OfType<UsingStatementSyntax>().Count());
-        Assert.Equal(result, CodeFormatter.Reformat(result, o));
+        root.DescendantNodes().OfType<LocalDeclarationStatementSyntax>().Where(x => x.UsingKeyword != default).Should().ContainSingle();
+        root.DescendantNodes().OfType<UsingStatementSyntax>().Count().Should().Be(2);
+        CodeFormatter.Reformat(result, o).Should().Be(result);
     }
 }

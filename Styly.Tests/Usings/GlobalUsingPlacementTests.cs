@@ -14,9 +14,9 @@ public class GlobalUsingPlacementTests
         FormatOptions o = new(); o.Usings.MoveGlobalQualifiedOutsideNamespace = true;
         string text = CodeFormatter.Reformat(source, o);
         var root = (CompilationUnitSyntax)CSharpSyntaxTree.ParseText(text).GetRoot();
-        Assert.Single(root.Usings);
-        Assert.Empty(root.DescendantNodes().OfType<BaseNamespaceDeclarationSyntax>().Single().Usings);
-        Assert.Equal(text, CodeFormatter.Reformat(text, o));
+        root.Usings.Should().ContainSingle();
+        root.DescendantNodes().OfType<BaseNamespaceDeclarationSyntax>().Single().Usings.Should().BeEmpty();
+        CodeFormatter.Reformat(text, o).Should().Be(text);
     }
 
     [Theory]
@@ -29,13 +29,13 @@ public class GlobalUsingPlacementTests
         FormatOptions o = new(); o.Usings.MoveGlobalQualifiedOutsideNamespace = true;
         string text = CodeFormatter.Reformat(source, o);
         var root = (CompilationUnitSyntax)CSharpSyntaxTree.ParseText(text).GetRoot();
-        Assert.Empty(root.Usings);
+        root.Usings.Should().BeEmpty();
     }
 
     [Fact]
     public void GlobalUsingPlacement_SettingIsOptInAndTomlConfigurable()
     {
-        Assert.False(ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Usings.MoveGlobalQualifiedOutsideNamespace);
-        Assert.True(ConfigurationToml.Deserialize("[format.usings]\nmove_global_qualified_outside_namespace = true").Format.Usings.MoveGlobalQualifiedOutsideNamespace);
+        ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault()).Format.Usings.MoveGlobalQualifiedOutsideNamespace.Should().BeFalse();
+        ConfigurationToml.Deserialize("[format.usings]\nmove_global_qualified_outside_namespace = true").Format.Usings.MoveGlobalQualifiedOutsideNamespace.Should().BeTrue();
     }
 }

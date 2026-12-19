@@ -21,14 +21,14 @@ public class ExpressionBodyTests
         o.ExpressionBodies.UseExpressionAccessors = true;
         string result = CodeFormatter.Reformat(source, o);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.NotNull(root.DescendantNodes().OfType<ConstructorDeclarationSyntax>().Single().Body);
-        Assert.NotNull(root.DescendantNodes().OfType<MethodDeclarationSyntax>().First().Body);
-        Assert.NotNull(root.DescendantNodes().OfType<OperatorDeclarationSyntax>().Single().Body);
-        Assert.NotNull(root.DescendantNodes().OfType<LocalFunctionStatementSyntax>().Single().Body);
-        Assert.NotNull(root.DescendantNodes().OfType<PropertyDeclarationSyntax>().First().ExpressionBody);
-        Assert.NotNull(root.DescendantNodes().OfType<IndexerDeclarationSyntax>().Single().ExpressionBody);
-        Assert.Equal(2, root.DescendantNodes().OfType<AccessorDeclarationSyntax>().Count(a => a.ExpressionBody is not null));
-        Assert.Equal(result, CodeFormatter.Reformat(result, o));
+        root.DescendantNodes().OfType<ConstructorDeclarationSyntax>().Single().Body.Should().NotBeNull();
+        root.DescendantNodes().OfType<MethodDeclarationSyntax>().First().Body.Should().NotBeNull();
+        root.DescendantNodes().OfType<OperatorDeclarationSyntax>().Single().Body.Should().NotBeNull();
+        root.DescendantNodes().OfType<LocalFunctionStatementSyntax>().Single().Body.Should().NotBeNull();
+        root.DescendantNodes().OfType<PropertyDeclarationSyntax>().First().ExpressionBody.Should().NotBeNull();
+        root.DescendantNodes().OfType<IndexerDeclarationSyntax>().Single().ExpressionBody.Should().NotBeNull();
+        root.DescendantNodes().OfType<AccessorDeclarationSyntax>().Count(a => a.ExpressionBody is not null).Should().Be(2);
+        CodeFormatter.Reformat(result, o).Should().Be(result);
     }
 
     [Fact]
@@ -40,9 +40,9 @@ public class ExpressionBodyTests
         o.ExpressionBodies.UseExpressionProperties = true;
         string result = CodeFormatter.Reformat(source, o);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.NotNull(root.DescendantNodes().OfType<MethodDeclarationSyntax>().First().ExpressionBody);
-        Assert.NotNull(root.DescendantNodes().OfType<PropertyDeclarationSyntax>().First().AccessorList);
-        Assert.Contains("/*keep*/", result);
+        root.DescendantNodes().OfType<MethodDeclarationSyntax>().First().ExpressionBody.Should().NotBeNull();
+        root.DescendantNodes().OfType<PropertyDeclarationSyntax>().First().AccessorList.Should().NotBeNull();
+        result.Should().Contain("/*keep*/");
     }
 
     [Fact]
@@ -53,9 +53,9 @@ public class ExpressionBodyTests
         o.ExpressionBodies.UseExpressionLambdas = true;
         string result = CodeFormatter.Reformat(source, o);
         var lambdas = CSharpSyntaxTree.ParseText(result).GetRoot().DescendantNodes().OfType<SimpleLambdaExpressionSyntax>().ToArray();
-        Assert.NotNull(lambdas[0].ExpressionBody);
-        Assert.NotNull(lambdas[1].Block);
-        Assert.Equal(result, CodeFormatter.Reformat(result, o));
+        lambdas[0].ExpressionBody.Should().NotBeNull();
+        lambdas[1].Block.Should().NotBeNull();
+        CodeFormatter.Reformat(result, o).Should().Be(result);
     }
 
     [Fact]
@@ -66,18 +66,18 @@ public class ExpressionBodyTests
         o.ExpressionBodies.PreferSimplePropertyAccessors = true;
         string result = CodeFormatter.Reformat(source, o);
         var properties = CSharpSyntaxTree.ParseText(result).GetRoot().DescendantNodes().OfType<PropertyDeclarationSyntax>().ToArray();
-        Assert.Null(properties[0].AccessorList!.Accessors[0].Body);
-        Assert.NotNull(properties[1].AccessorList!.Accessors[0].Body);
-        Assert.Equal(result, CodeFormatter.Reformat(result, o));
+        properties[0].AccessorList!.Accessors[0].Body.Should().BeNull();
+        properties[1].AccessorList!.Accessors[0].Body.Should().NotBeNull();
+        CodeFormatter.Reformat(result, o).Should().Be(result);
     }
 
     [Fact]
     public void ExpressionBody_OptionsAreOptInAndReadFromToml()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
-        Assert.False(defaults.Format.ExpressionBodies.UseBlockMethods);
+        defaults.Format.ExpressionBodies.UseBlockMethods.Should().BeFalse();
         var config = ConfigurationToml.Deserialize("[format.expression_bodies]\nuse_block_methods = true\nprefer_simple_property_accessors = true");
-        Assert.True(config.Format.ExpressionBodies.UseBlockMethods);
-        Assert.True(config.Format.ExpressionBodies.PreferSimplePropertyAccessors);
+        config.Format.ExpressionBodies.UseBlockMethods.Should().BeTrue();
+        config.Format.ExpressionBodies.PreferSimplePropertyAccessors.Should().BeTrue();
     }
 }

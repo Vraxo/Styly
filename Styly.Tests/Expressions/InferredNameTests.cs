@@ -15,9 +15,9 @@ public class InferredNameTests
         options.Expressions.PreferInferredTupleNames = true;
         string result = CodeFormatter.Reformat(source, options);
         var tuple = CSharpSyntaxTree.ParseText(result).GetRoot().DescendantNodes().OfType<TupleExpressionSyntax>().Single();
-        Assert.Null(tuple.Arguments[0].NameColon);
-        Assert.NotNull(tuple.Arguments[1].NameColon);
-        Assert.Equal(result, CodeFormatter.Reformat(result, options));
+        tuple.Arguments[0].NameColon.Should().BeNull();
+        tuple.Arguments[1].NameColon.Should().NotBeNull();
+        CodeFormatter.Reformat(result, options).Should().Be(result);
     }
 
     [Fact]
@@ -28,8 +28,8 @@ public class InferredNameTests
         options.Expressions.PreferInferredTupleNames = true;
         string result = CodeFormatter.Reformat(source, options);
         var tuple = CSharpSyntaxTree.ParseText(result).GetRoot().DescendantNodes().OfType<TupleExpressionSyntax>().Single();
-        Assert.All(tuple.Arguments, a => Assert.NotNull(a.NameColon));
-        Assert.Contains("/*keep*/", result);
+        tuple.Arguments.Should().AllSatisfy(a => a.NameColon.Should().NotBeNull());
+        result.Should().Contain("/*keep*/");
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public class InferredNameTests
         options.Expressions.PreferInferredTupleNames = true;
         string result = CodeFormatter.Reformat(source, options);
         var tuple = CSharpSyntaxTree.ParseText(result).GetRoot().DescendantNodes().OfType<TupleExpressionSyntax>().Single();
-        Assert.NotNull(tuple.Arguments[0].NameColon);
+        tuple.Arguments[0].NameColon.Should().NotBeNull();
     }
 
     [Fact]
@@ -51,21 +51,21 @@ public class InferredNameTests
         options.Expressions.PreferInferredAnonymousTypeMemberNames = true;
         string result = CodeFormatter.Reformat(source, options);
         var anonymous = CSharpSyntaxTree.ParseText(result).GetRoot().DescendantNodes().OfType<AnonymousObjectCreationExpressionSyntax>().Single();
-        Assert.Null(anonymous.Initializers[0].NameEquals);
-        Assert.NotNull(anonymous.Initializers[1].NameEquals);
-        Assert.NotNull(anonymous.Initializers[2].NameEquals);
-        Assert.Contains("/*keep*/", result);
-        Assert.Equal(result, CodeFormatter.Reformat(result, options));
+        anonymous.Initializers[0].NameEquals.Should().BeNull();
+        anonymous.Initializers[1].NameEquals.Should().NotBeNull();
+        anonymous.Initializers[2].NameEquals.Should().NotBeNull();
+        result.Should().Contain("/*keep*/");
+        CodeFormatter.Reformat(result, options).Should().Be(result);
     }
 
     [Fact]
     public void InferredName_OptionsAreOptInAndUseToml()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
-        Assert.False(defaults.Format.Expressions.PreferInferredTupleNames);
-        Assert.False(defaults.Format.Expressions.PreferInferredAnonymousTypeMemberNames);
+        defaults.Format.Expressions.PreferInferredTupleNames.Should().BeFalse();
+        defaults.Format.Expressions.PreferInferredAnonymousTypeMemberNames.Should().BeFalse();
         var configured = ConfigurationToml.Deserialize("[format.expressions]\nprefer_inferred_tuple_names = true\nprefer_inferred_anonymous_type_member_names = true");
-        Assert.True(configured.Format.Expressions.PreferInferredTupleNames);
-        Assert.True(configured.Format.Expressions.PreferInferredAnonymousTypeMemberNames);
+        configured.Format.Expressions.PreferInferredTupleNames.Should().BeTrue();
+        configured.Format.Expressions.PreferInferredAnonymousTypeMemberNames.Should().BeTrue();
     }
 }

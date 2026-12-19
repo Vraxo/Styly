@@ -29,19 +29,19 @@ public sealed class ProjectFormatOutputTests
             await File.WriteAllTextAsync("Changed.cs", "class Changed{}");
             await File.WriteAllTextAsync("Broken.cs", "class {");
 
-            Assert.Equal(1, await Styly.Cli.Program.Main([]));
+            (await Styly.Cli.Program.Main([])).Should().Be(1);
             string text = StripAnsi(output.ToString());
-            Assert.DoesNotContain("Formatted: Changed.cs", text);
-            Assert.DoesNotContain("Unchanged: Stable.cs", text);
-            Assert.Contains("3 files checked, 1 changed, 1 unchanged, 1 failed", text);
+            text.Should().NotContain("Formatted: Changed.cs");
+            text.Should().NotContain("Unchanged: Stable.cs");
+            text.Should().Contain("3 files checked, 1 changed, 1 unchanged, 1 failed");
 
             output.GetStringBuilder().Clear();
             await File.WriteAllTextAsync("Changed.cs", "class Changed{}");
-            Assert.Equal(1, await Styly.Cli.Program.Main(["--verbose"]));
+            (await Styly.Cli.Program.Main(["--verbose"])).Should().Be(1);
             text = StripAnsi(output.ToString());
-            Assert.Contains("Unchanged: Stable.cs", text);
-            Assert.Contains("Formatted: Changed.cs", text);
-            Assert.Contains("3 files checked, 1 changed, 1 unchanged, 1 failed", text);
+            text.Should().Contain("Unchanged: Stable.cs");
+            text.Should().Contain("Formatted: Changed.cs");
+            text.Should().Contain("3 files checked, 1 changed, 1 unchanged, 1 failed");
         }
         finally
         {
@@ -62,13 +62,13 @@ public sealed class ProjectFormatOutputTests
             await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']");
             const string original = "class Changed{}";
             await File.WriteAllTextAsync("Changed.cs", original);
-            Assert.Equal(1, await Styly.Cli.Program.Main(["format", "--check"]));
-            Assert.Equal(original, await File.ReadAllTextAsync("Changed.cs"));
-            Assert.Equal(0, await Styly.Cli.Program.Main([]));
+            (await Styly.Cli.Program.Main(["format", "--check"])).Should().Be(1);
+            (await File.ReadAllTextAsync("Changed.cs")).Should().Be(original);
+            (await Styly.Cli.Program.Main([])).Should().Be(0);
             string formatted = await File.ReadAllTextAsync("Changed.cs");
-            Assert.NotEqual(original, formatted);
-            Assert.Equal(0, await Styly.Cli.Program.Main(["format", "--check"]));
-            Assert.Equal(formatted, await File.ReadAllTextAsync("Changed.cs"));
+            formatted.Should().NotBe(original);
+            (await Styly.Cli.Program.Main(["format", "--check"])).Should().Be(0);
+            (await File.ReadAllTextAsync("Changed.cs")).Should().Be(formatted);
         }
         finally
         {
@@ -89,15 +89,15 @@ public sealed class ProjectFormatOutputTests
             await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']\n[naming]\ncheck_interface_prefix = true");
             string source = CodeFormatter.Reformat("interface Widget {}", new FormatOptions());
             await File.WriteAllTextAsync("Widget.cs", source);
-            Assert.Equal(1, await Styly.Cli.Program.Main(["--check"]));
-            Assert.Equal(source, await File.ReadAllTextAsync("Widget.cs"));
+            (await Styly.Cli.Program.Main(["--check"])).Should().Be(1);
+            (await File.ReadAllTextAsync("Widget.cs")).Should().Be(source);
             // The newer grouped rule must also be run by the CLI, independently of legacy switches.
             await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']\n[naming.interfaces]\nseverity = 'suggestion'");
-            Assert.Equal(1, await Styly.Cli.Program.Main(["--check"]));
-            Assert.Equal(source, await File.ReadAllTextAsync("Widget.cs"));
+            (await Styly.Cli.Program.Main(["--check"])).Should().Be(1);
+            (await File.ReadAllTextAsync("Widget.cs")).Should().Be(source);
             // Plain formatting does not turn opt-in naming checks into unsafe renames.
-            Assert.Equal(0, await Styly.Cli.Program.Main([]));
-            Assert.Equal(source, await File.ReadAllTextAsync("Widget.cs"));
+            (await Styly.Cli.Program.Main([])).Should().Be(0);
+            (await File.ReadAllTextAsync("Widget.cs")).Should().Be(source);
         }
         finally
         {
@@ -121,18 +121,18 @@ public sealed class ProjectFormatOutputTests
                 new FormatOptions());
             await File.WriteAllTextAsync("WidgetTests.cs", source);
 
-            Assert.Equal(1, await Styly.Cli.Program.Main(["--check"]));
-            Assert.Equal(source, await File.ReadAllTextAsync("WidgetTests.cs"));
-            Assert.Equal(0, await Styly.Cli.Program.Main([]));
-            Assert.Equal(source, await File.ReadAllTextAsync("WidgetTests.cs"));
+            (await Styly.Cli.Program.Main(["--check"])).Should().Be(1);
+            (await File.ReadAllTextAsync("WidgetTests.cs")).Should().Be(source);
+            (await Styly.Cli.Program.Main([])).Should().Be(0);
+            (await File.ReadAllTextAsync("WidgetTests.cs")).Should().Be(source);
 
             string validSource = source.Replace(
                 "CreateWithNullRequest",
                 "Update_ReturnsBadRequest",
                 StringComparison.Ordinal);
             await File.WriteAllTextAsync("WidgetTests.cs", validSource);
-            Assert.Equal(0, await Styly.Cli.Program.Main(["--check"]));
-            Assert.Equal(validSource, await File.ReadAllTextAsync("WidgetTests.cs"));
+            (await Styly.Cli.Program.Main(["--check"])).Should().Be(0);
+            (await File.ReadAllTextAsync("WidgetTests.cs")).Should().Be(validSource);
         }
         finally
         {
@@ -153,11 +153,11 @@ public sealed class ProjectFormatOutputTests
             const string source = "class C { int M() => 1; void N() { M(); } }";
             await File.WriteAllTextAsync("C.cs", source);
             await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']\n[checks]\nformatting = 'off'\nignored_invocation_result = 'warning'");
-            Assert.Equal(1, await Styly.Cli.Program.Main(["--check"]));
-            Assert.Equal(source, await File.ReadAllTextAsync("C.cs"));
+            (await Styly.Cli.Program.Main(["--check"])).Should().Be(1);
+            (await File.ReadAllTextAsync("C.cs")).Should().Be(source);
             await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']\n[checks]\nformatting = 'off'\nignored_invocation_result = 'off'");
-            Assert.Equal(0, await Styly.Cli.Program.Main(["--check"]));
-            Assert.Equal(source, await File.ReadAllTextAsync("C.cs"));
+            (await Styly.Cli.Program.Main(["--check"])).Should().Be(0);
+            (await File.ReadAllTextAsync("C.cs")).Should().Be(source);
         }
         finally
         {
@@ -178,8 +178,8 @@ public sealed class ProjectFormatOutputTests
             await File.WriteAllTextAsync(".styly.toml", "include = ['*.cs']\n[naming]\ncheck_interface_prefix = true\n[checks.categories]\nnaming = 'off'");
             string source = CodeFormatter.Reformat("interface Widget {}", new FormatOptions());
             await File.WriteAllTextAsync("Widget.cs", source);
-            Assert.Equal(0, await Styly.Cli.Program.Main(["--check"]));
-            Assert.Equal(source, await File.ReadAllTextAsync("Widget.cs"));
+            (await Styly.Cli.Program.Main(["--check"])).Should().Be(0);
+            (await File.ReadAllTextAsync("Widget.cs")).Should().Be(source);
         }
         finally
         {

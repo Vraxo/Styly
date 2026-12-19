@@ -18,13 +18,13 @@ public sealed class InitCommandTests
         {
             int result = await Styly.Cli.Program.Main(["init"]);
 
-            Assert.Equal(0, result);
+            result.Should().Be(0);
             string toml = await File.ReadAllTextAsync(".styly.toml");
-            Assert.NotEmpty(toml);
-            Assert.Contains("make_static_when_possible", toml);
-            Assert.Contains("[format.js_interop]", toml);
-            Assert.Contains(Environment.NewLine + Environment.NewLine + "[format]", toml);
-            Assert.NotNull(ConfigurationToml.Deserialize(toml));
+            toml.Should().NotBeEmpty();
+            toml.Should().Contain("make_static_when_possible");
+            toml.Should().Contain("[format.js_interop]");
+            toml.Should().Contain(Environment.NewLine + Environment.NewLine + "[format]");
+            ConfigurationToml.Deserialize(toml).Should().NotBeNull();
         });
     }
 
@@ -38,8 +38,8 @@ public sealed class InitCommandTests
 
             int result = await Styly.Cli.Program.Main(["init"]);
 
-            Assert.Equal(1, result);
-            Assert.Equal(original, await File.ReadAllTextAsync(".styly.toml"));
+            result.Should().Be(1);
+            (await File.ReadAllTextAsync(".styly.toml")).Should().Be(original);
         });
     }
 

@@ -17,13 +17,13 @@ public class NamingChecksTests
             CheckMembersPascalCase = true
         };
         var findings = NamingChecks.Analyze(CSharpSyntaxTree.ParseText(source).GetRoot(), options);
-        Assert.Contains(findings, f => f.Name == "dog" && f.Message.Contains("start with") && f.Line == 1);
-        Assert.Contains(findings, f => f.Name == "dog" && f.Message.Contains("PascalCase"));
-        Assert.Contains(findings, f => f.Name == "talk");
-        Assert.Contains(findings, f => f.Name == "Bad_name");
-        Assert.Contains(findings, f => f.Name == "value");
-        Assert.Contains(findings, f => f.Name == "wrongEvent");
-        Assert.Equal(6, findings.Count);
+        findings.Should().Contain(f => f.Name == "dog" && f.Message.Contains("start with") && f.Line == 1);
+        findings.Should().Contain(f => f.Name == "dog" && f.Message.Contains("PascalCase"));
+        findings.Should().Contain(f => f.Name == "talk");
+        findings.Should().Contain(f => f.Name == "Bad_name");
+        findings.Should().Contain(f => f.Name == "value");
+        findings.Should().Contain(f => f.Name == "wrongEvent");
+        findings.Count.Should().Be(6);
     }
 
     [Fact]
@@ -31,8 +31,8 @@ public class NamingChecksTests
     {
         const string source = "interface dog { void talk(); }";
         var root = CSharpSyntaxTree.ParseText(source).GetRoot();
-        Assert.Empty(NamingChecks.Analyze(root, new NamingOptions()));
-        Assert.Equal(source, root.ToFullString());
+        NamingChecks.Analyze(root, new NamingOptions()).Should().BeEmpty();
+        root.ToFullString().Should().Be(source);
     }
 
     [Fact]
@@ -40,26 +40,26 @@ public class NamingChecksTests
     {
         var options = new NamingOptions { CheckInterfacePrefix = true, InterfacePrefix = "IX", CheckTypesPascalCase = true };
         var root = CSharpSyntaxTree.ParseText("interface @IXWidget {} interface IWidget {} ").GetRoot();
-        var finding = Assert.Single(NamingChecks.Analyze(root, options));
-        Assert.Equal("IWidget", finding.Name);
+        var finding = NamingChecks.Analyze(root, options).Should().ContainSingle().Which;
+        finding.Name.Should().Be("IWidget");
     }
 
     [Fact]
     public void NamingChecks_RejectsEmptyPrefixWhenEnabled()
     {
         var options = new NamingOptions { CheckInterfacePrefix = true, InterfacePrefix = "" };
-        Assert.Throws<InvalidDataException>(() => NamingChecks.Analyze(CSharpSyntaxTree.ParseText("class C {}").GetRoot(), options));
+        ((Action)(() => NamingChecks.Analyze(CSharpSyntaxTree.ParseText("class C {}").GetRoot(), options))).Should().ThrowExactly<InvalidDataException>();
     }
 
     [Fact]
     public void NamingChecks_OptionsRoundTripFromToml()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
-        Assert.False(defaults.Naming.CheckTypesPascalCase);
+        defaults.Naming.CheckTypesPascalCase.Should().BeFalse();
         var config = ConfigurationToml.Deserialize("[naming]\ncheck_interface_prefix = true\ninterface_prefix = 'IX'\ncheck_types_pascal_case = true\ncheck_members_pascal_case = true");
-        Assert.True(config.Naming.CheckInterfacePrefix);
-        Assert.Equal("IX", config.Naming.InterfacePrefix);
-        Assert.True(config.Naming.CheckTypesPascalCase);
-        Assert.True(config.Naming.CheckMembersPascalCase);
+        config.Naming.CheckInterfacePrefix.Should().BeTrue();
+        config.Naming.InterfacePrefix.Should().Be("IX");
+        config.Naming.CheckTypesPascalCase.Should().BeTrue();
+        config.Naming.CheckMembersPascalCase.Should().BeTrue();
     }
 }

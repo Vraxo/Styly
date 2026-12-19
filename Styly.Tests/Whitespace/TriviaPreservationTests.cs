@@ -21,14 +21,14 @@ public class TriviaPreservationTests
         string result = CodeFormatter.Reformat(source, o);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
         var condition = root.DescendantNodes().OfType<ConditionalExpressionSyntax>().Single();
-        Assert.True(GapAfter(condition.QuestionToken) >= 2);
-        Assert.True(GapAfter(condition.ColonToken) >= 2);
-        Assert.True(GapAfter(root.DescendantNodes().OfType<ArrowExpressionClauseSyntax>().Single().ArrowToken) >= 2);
-        Assert.True(GapAfter(root.DescendantNodes().OfType<ConstructorInitializerSyntax>().Single().ColonToken) >= 2);
+        (GapAfter(condition.QuestionToken) >= 2).Should().BeTrue();
+        (GapAfter(condition.ColonToken) >= 2).Should().BeTrue();
+        (GapAfter(root.DescendantNodes().OfType<ArrowExpressionClauseSyntax>().Single().ArrowToken) >= 2).Should().BeTrue();
+        (GapAfter(root.DescendantNodes().OfType<ConstructorInitializerSyntax>().Single().ColonToken) >= 2).Should().BeTrue();
         var blocks = root.DescendantNodes().OfType<BlockSyntax>().ToArray();
-        Assert.Contains(blocks, b => b.Parent is IfStatementSyntax && GapAfter(b.CloseBraceToken) >= 2);
-        Assert.Contains(blocks, b => b.CloseBraceToken.GetNextToken().IsKind(SyntaxKind.CloseBraceToken) && GapAfter(b.CloseBraceToken) >= 2);
-        Assert.Equal(result, CodeFormatter.Reformat(result, o));
+        blocks.Should().Contain(b => b.Parent is IfStatementSyntax && GapAfter(b.CloseBraceToken) >= 2);
+        blocks.Should().Contain(b => b.CloseBraceToken.GetNextToken().IsKind(SyntaxKind.CloseBraceToken) && GapAfter(b.CloseBraceToken) >= 2);
+        CodeFormatter.Reformat(result, o).Should().Be(result);
     }
 
     [Fact]
@@ -38,9 +38,9 @@ public class TriviaPreservationTests
         FormatOptions o = new(); o.Whitespace.Preservation.MultipleBlankLines = true;
         string result = CodeFormatter.Reformat(source, o);
         var first = CSharpSyntaxTree.ParseText(result).GetRoot().DescendantNodes().OfType<LocalDeclarationStatementSyntax>().First();
-        Assert.True(GapAfter(first.GetLastToken()) >= 4);
-        Assert.Contains("// keep", result);
-        Assert.Equal(result, CodeFormatter.Reformat(result, o));
+        (GapAfter(first.GetLastToken()) >= 4).Should().BeTrue();
+        result.Should().Contain("// keep");
+        CodeFormatter.Reformat(result, o).Should().Be(result);
     }
 
     [Fact]
@@ -50,9 +50,9 @@ public class TriviaPreservationTests
         FormatOptions o = new(); o.Whitespace.Preservation.InlineIfInvocation = true;
         string result = CodeFormatter.Reformat(source, o);
         var nodes = CSharpSyntaxTree.ParseText(result).GetRoot().DescendantNodes().OfType<IfStatementSyntax>().ToArray();
-        Assert.Equal(0, GapAfter(nodes[0].CloseParenToken));
-        Assert.True(GapAfter(nodes[1].CloseParenToken) >= 1);
-        Assert.Equal(result, CodeFormatter.Reformat(result, o));
+        GapAfter(nodes[0].CloseParenToken).Should().Be(0);
+        (GapAfter(nodes[1].CloseParenToken) >= 1).Should().BeTrue();
+        CodeFormatter.Reformat(result, o).Should().Be(result);
     }
 
     [Fact]
@@ -64,19 +64,19 @@ public class TriviaPreservationTests
         o.Whitespace.Preservation.AdjacentStatementAfterBlock = true;
         string result = CodeFormatter.Reformat(source, o);
         var statement = CSharpSyntaxTree.ParseText(result).GetRoot().DescendantNodes().OfType<IfStatementSyntax>().Single();
-        Assert.Equal(1, GapAfter(statement.GetLastToken()));
-        Assert.Equal(result, CodeFormatter.Reformat(result, o));
+        GapAfter(statement.GetLastToken()).Should().Be(1);
+        CodeFormatter.Reformat(result, o).Should().Be(result);
     }
 
     [Fact]
     public void TriviaPreservation_SettingsAreOptInAndConfigurable()
     {
         string serializedDefaults = ConfigurationToml.SerializeDefault();
-        Assert.Contains("[format.whitespace.preservation]", serializedDefaults);
-        Assert.Contains("after_arrow = false", serializedDefaults);
-        Assert.DoesNotContain("preserve_blank_lines_", serializedDefaults);
+        serializedDefaults.Should().Contain("[format.whitespace.preservation]");
+        serializedDefaults.Should().Contain("after_arrow = false");
+        serializedDefaults.Should().NotContain("preserve_blank_lines_");
         var defaults = ConfigurationToml.Deserialize(serializedDefaults);
-        Assert.False(defaults.Format.Whitespace.Preservation.HasAny());
+        defaults.Format.Whitespace.Preservation.HasAny().Should().BeFalse();
 
         var config = ConfigurationToml.Deserialize(
             "[format.whitespace.preservation]\n" +
@@ -89,15 +89,15 @@ public class TriviaPreservationTests
             "multiple_blank_lines = true\n" +
             "inline_if_invocation = true");
         var preservation = config.Format.Whitespace.Preservation;
-        Assert.True(preservation.AfterConditionalTokens);
-        Assert.True(preservation.AfterArrow);
-        Assert.True(preservation.AfterConstructorColon);
-        Assert.True(preservation.BetweenClosingBraces);
-        Assert.True(preservation.AfterBlockStatements);
-        Assert.True(preservation.AdjacentStatementAfterBlock);
-        Assert.True(preservation.MultipleBlankLines);
-        Assert.True(preservation.InlineIfInvocation);
-        Assert.Equal(4, config.Format.Whitespace.IndentSize);
+        preservation.AfterConditionalTokens.Should().BeTrue();
+        preservation.AfterArrow.Should().BeTrue();
+        preservation.AfterConstructorColon.Should().BeTrue();
+        preservation.BetweenClosingBraces.Should().BeTrue();
+        preservation.AfterBlockStatements.Should().BeTrue();
+        preservation.AdjacentStatementAfterBlock.Should().BeTrue();
+        preservation.MultipleBlankLines.Should().BeTrue();
+        preservation.InlineIfInvocation.Should().BeTrue();
+        config.Format.Whitespace.IndentSize.Should().Be(4);
     }
 
     private static int GapAfter(SyntaxToken token) => token.TrailingTrivia.Concat(token.GetNextToken().LeadingTrivia).Count(t => t.IsKind(SyntaxKind.EndOfLineTrivia));

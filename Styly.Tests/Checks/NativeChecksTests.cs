@@ -22,14 +22,14 @@ public class NativeChecksTests
             UnusedPrivateStaticParameter = CheckSeverity.Error
         };
         var findings = await Analyze(source, options);
-        Assert.Contains(findings, f => f.Message.Contains("primary constructors") && f.Severity == CheckSeverity.Warning);
-        Assert.Contains(findings, f => f.Message.Contains("dedicated System.Threading.Lock") && f.Severity == CheckSeverity.Suggestion);
-        Assert.Contains(findings, f => f.Message.Contains("Invocation result") && f.Severity == CheckSeverity.Warning);
-        Assert.Contains(findings, f => f.Message.Contains("collection expression"));
-        Assert.Contains(findings, f => f.Message.Contains("auto-property"));
-        Assert.Contains(findings, f => f.Message.Contains("conditional delegate"));
-        Assert.Single(findings.Where(f => f.Message.Contains("parameter is unused") && f.Severity == CheckSeverity.Error));
-        Assert.Empty(await Analyze(source, new CheckOptions()));
+        findings.Should().Contain(f => f.Message.Contains("primary constructors") && f.Severity == CheckSeverity.Warning);
+        findings.Should().Contain(f => f.Message.Contains("dedicated System.Threading.Lock") && f.Severity == CheckSeverity.Suggestion);
+        findings.Should().Contain(f => f.Message.Contains("Invocation result") && f.Severity == CheckSeverity.Warning);
+        findings.Should().Contain(f => f.Message.Contains("collection expression"));
+        findings.Should().Contain(f => f.Message.Contains("auto-property"));
+        findings.Should().Contain(f => f.Message.Contains("conditional delegate"));
+        findings.Where(f => f.Message.Contains("parameter is unused") && f.Severity == CheckSeverity.Error).Should().ContainSingle();
+        (await Analyze(source, new CheckOptions())).Should().BeEmpty();
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public class NativeChecksTests
     {
         const string source = "using System; class C { private readonly object gate = new(); private int _field; public int P { get { return _field; } set { _field = value; } } void N() { lock (gate) {} Console.WriteLine(gate); Console.WriteLine(_field); Console.WriteLine(1); object x = new int[] { 1 }; } private static void M(int used) => Console.WriteLine(used); }";
         CheckOptions options = new() { PreferDedicatedLock = CheckSeverity.Warning, IgnoredInvocationResult = CheckSeverity.Warning, PreferCollectionExpression = CheckSeverity.Warning, PreferAutoProperty = CheckSeverity.Warning, UnusedPrivateStaticParameter = CheckSeverity.Warning };
-        Assert.Empty(await Analyze(source, options));
+        (await Analyze(source, options)).Should().BeEmpty();
     }
 
     [Fact]
@@ -45,9 +45,9 @@ public class NativeChecksTests
     {
         CheckOptions options = new() { PreferTopLevelEntryPoint = CheckSeverity.Suggestion };
         var findings = await Analyze("class Program { static void Main() { System.Console.WriteLine(1); } }", options);
-        Assert.Single(findings);
-        Assert.Contains("top-level", findings[0].Message);
-        Assert.Empty(await Analyze("class Program { static void Main() {} static int x; }", options));
+        findings.Should().ContainSingle();
+        findings[0].Message.Should().Contain("top-level");
+        (await Analyze("class Program { static void Main() {} static int x; }", options)).Should().BeEmpty();
     }
 
     [Fact]
@@ -56,12 +56,12 @@ public class NativeChecksTests
         string baseDirectory = Path.Combine(Path.GetTempPath(), "styly-check-project");
         CheckOptions options = new() { NamespaceMatchesFolder = CheckSeverity.Suggestion, NamespaceFolderRoot = "Example" };
         var findings = await Analyze("namespace Wrong { class C {} }", options, Path.Combine(baseDirectory, "Services", "C.cs"), baseDirectory);
-        Assert.Single(findings);
-        Assert.Contains("Example.Services", findings[0].Message);
-        Assert.Empty(await Analyze("namespace Example.Services { class C {} }", options, Path.Combine(baseDirectory, "Services", "C.cs"), baseDirectory));
-        Assert.Empty(await Analyze("namespace Wrong { class C {} }", options, Path.Combine(baseDirectory, "bad-name", "C.cs"), baseDirectory));
+        findings.Should().ContainSingle();
+        findings[0].Message.Should().Contain("Example.Services");
+        (await Analyze("namespace Example.Services { class C {} }", options, Path.Combine(baseDirectory, "Services", "C.cs"), baseDirectory)).Should().BeEmpty();
+        (await Analyze("namespace Wrong { class C {} }", options, Path.Combine(baseDirectory, "bad-name", "C.cs"), baseDirectory)).Should().BeEmpty();
         options.NamespaceFolderRoot = "";
-        await Assert.ThrowsAsync<InvalidDataException>(() => Analyze("namespace Wrong { class C {} }", options, Path.Combine(baseDirectory, "Services", "C.cs"), baseDirectory));
+        await ((Func<Task>)(() => Analyze("namespace Wrong { class C {} }", options, Path.Combine(baseDirectory, "Services", "C.cs"), baseDirectory))).Should().ThrowExactlyAsync<InvalidDataException>();
     }
 
     [Fact]
@@ -70,10 +70,10 @@ public class NativeChecksTests
         const string source = "using System; using System.Text; class C { void M() { var pair = (1, 2); int a = pair.Item1; int b = pair.Item2; Func<int> f = delegate { return 1; }; int result = f(); ReadOnlySpan<byte> bytes = Encoding.UTF8.GetBytes(\"hello\"); } }";
         CheckOptions options = new() { PreferDeconstructedTuple = CheckSeverity.Suggestion, PreferLocalFunction = CheckSeverity.Warning, PreferUtf8StringLiteral = CheckSeverity.Warning };
         var findings = await Analyze(source, options);
-        Assert.Contains(findings, f => f.Message.Contains("deconstructing"));
-        Assert.Contains(findings, f => f.Message.Contains("local function"));
-        Assert.Contains(findings, f => f.Message.Contains("UTF-8 string literal"));
-        Assert.Empty(await Analyze("using System.Text; class C { byte[] M() => Encoding.UTF8.GetBytes(\"hello\"); }", options));
+        findings.Should().Contain(f => f.Message.Contains("deconstructing"));
+        findings.Should().Contain(f => f.Message.Contains("local function"));
+        findings.Should().Contain(f => f.Message.Contains("UTF-8 string literal"));
+        (await Analyze("using System.Text; class C { byte[] M() => Encoding.UTF8.GetBytes(\"hello\"); }", options)).Should().BeEmpty();
     }
 
     [Fact]
@@ -82,33 +82,33 @@ public class NativeChecksTests
         const string source = "using System.Collections.Generic; using System.Linq; class C { bool M(List<int> xs) => xs.Any(); }";
         CheckOptions o = new() { PreferCollectionCountOverAny = CheckSeverity.Suggestion };
         o.Categories.Default = CategorySeverity.Off;
-        Assert.Empty(await Analyze(source, o));
+        (await Analyze(source, o)).Should().BeEmpty();
         o.Categories.Performance = CategorySeverity.Warning;
-        var finding = Assert.Single(await Analyze(source, o));
-        Assert.Equal(CheckSeverity.Warning, finding.Severity);
-        Assert.Equal(CheckCategory.Performance, finding.Category);
+        var finding = (await Analyze(source, o)).Should().ContainSingle().Which;
+        finding.Severity.Should().Be(CheckSeverity.Warning);
+        finding.Category.Should().Be(CheckCategory.Performance);
         o.PreferCollectionCountOverAny = CheckSeverity.Off;
-        Assert.Empty(await Analyze(source, o));
-        Assert.Equal(CheckSeverity.Off, o.Categories.Apply(CheckSeverity.Warning, CheckCategory.Style));
-        Assert.Equal(CheckSeverity.Off, o.Categories.Apply(CheckSeverity.Warning, CheckCategory.Naming));
+        (await Analyze(source, o)).Should().BeEmpty();
+        o.Categories.Apply(CheckSeverity.Warning, CheckCategory.Style).Should().Be(CheckSeverity.Off);
+        o.Categories.Apply(CheckSeverity.Warning, CheckCategory.Naming).Should().Be(CheckSeverity.Off);
     }
 
     [Fact]
     public void NativeChecks_ChecksRoundTripAndDefaultOffExceptFormatting()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
-        Assert.Equal(CheckSeverity.Warning, defaults.Checks.Formatting);
-        Assert.False(defaults.Checks.HasNativeChecks());
+        defaults.Checks.Formatting.Should().Be(CheckSeverity.Warning);
+        defaults.Checks.HasNativeChecks().Should().BeFalse();
         var config = ConfigurationToml.Deserialize("[checks]\nformatting = 'off'\nignored_invocation_result = 'warning'\nnamespace_matches_folder = 'suggestion'\nnamespace_folder_root = 'Example'");
-        Assert.Equal(CheckSeverity.Off, config.Checks.Formatting);
-        Assert.Equal(CheckSeverity.Warning, config.Checks.IgnoredInvocationResult);
-        Assert.Equal(CheckSeverity.Suggestion, config.Checks.NamespaceMatchesFolder);
-        Assert.Equal("Example", config.Checks.NamespaceFolderRoot);
+        config.Checks.Formatting.Should().Be(CheckSeverity.Off);
+        config.Checks.IgnoredInvocationResult.Should().Be(CheckSeverity.Warning);
+        config.Checks.NamespaceMatchesFolder.Should().Be(CheckSeverity.Suggestion);
+        config.Checks.NamespaceFolderRoot.Should().Be("Example");
         var categories = ConfigurationToml.Deserialize("[checks.categories]\ndefault = 'warning'\nstyle = 'off'\nperformance = 'error'\nnaming = 'suggestion'").Checks.Categories;
-        Assert.Equal(CategorySeverity.Warning, categories.Default);
-        Assert.Equal(CategorySeverity.Off, categories.Style);
-        Assert.Equal(CategorySeverity.Error, categories.Performance);
-        Assert.Equal(CategorySeverity.Suggestion, categories.Naming);
+        categories.Default.Should().Be(CategorySeverity.Warning);
+        categories.Style.Should().Be(CategorySeverity.Off);
+        categories.Performance.Should().Be(CategorySeverity.Error);
+        categories.Naming.Should().Be(CategorySeverity.Suggestion);
     }
 
     private static async Task<IReadOnlyList<NativeFinding>> Analyze(string source, CheckOptions options, string? path = null, string? directory = null)

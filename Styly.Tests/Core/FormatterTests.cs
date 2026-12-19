@@ -12,7 +12,7 @@ public abstract class FormatterTestBase
         string normalizedResult = CleanString(result);
         string normalizedExpected = CleanString(expected);
         // 3. Compare the "clean" versions
-        Assert.Equal(normalizedExpected, normalizedResult);
+        normalizedResult.Should().Be(normalizedExpected);
     }
 
     private static string CleanString(string text)

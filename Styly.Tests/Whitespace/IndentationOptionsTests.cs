@@ -12,9 +12,9 @@ public class IndentationOptionsTests
         const string source = "class C { void M() { int x = 1; if (x > 0) { x++; } } }";
         FormatOptions o = new(); o.Whitespace.IndentSize = 2;
         string text = CodeFormatter.Reformat(source, o);
-        Assert.Contains("\n  void M", text);
-        Assert.Contains("\n    int x", text);
-        Assert.Equal(text, CodeFormatter.Reformat(text, o));
+        text.Should().Contain("\n  void M");
+        text.Should().Contain("\n    int x");
+        CodeFormatter.Reformat(text, o).Should().Be(text);
     }
 
     [Fact]
@@ -23,10 +23,10 @@ public class IndentationOptionsTests
         const string source = "class C { void M() { string s = \\\"a    b\\\"; } }";
         FormatOptions o = new(); o.Whitespace.IndentStyle = IndentationMode.Tabs; o.Whitespace.IndentSize = 2; o.Whitespace.TabWidth = 2;
         string text = CodeFormatter.Reformat(source.Replace("\\\"", "\""), o);
-        Assert.Contains("\n\tvoid M", text);
-        Assert.Contains("\n\t\tstring s", text);
-        Assert.Contains("\"a    b\"", text);
-        Assert.Equal(text, CodeFormatter.Reformat(text, o));
+        text.Should().Contain("\n\tvoid M");
+        text.Should().Contain("\n\t\tstring s");
+        text.Should().Contain("\"a    b\"");
+        CodeFormatter.Reformat(text, o).Should().Be(text);
     }
 
     [Theory]
@@ -36,17 +36,17 @@ public class IndentationOptionsTests
     public void IndentationOptions_FailsClearlyRatherThanReindentingUnsupportedTriviaOrTokens(string source)
     {
         FormatOptions o = new(); o.Whitespace.IndentSize = 2;
-        Assert.Throws<InvalidOperationException>(() => CodeFormatter.Reformat(source, o));
+        ((Action)(() => CodeFormatter.Reformat(source, o))).Should().ThrowExactly<InvalidOperationException>();
     }
 
     [Fact]
     public void IndentationOptions_ValidatesBoundsAndReadsConfig()
     {
         var config = ConfigurationToml.Deserialize("[format.whitespace]\nindent_size = 2\ntab_width = 8\nindent_style = 'tabs'");
-        Assert.Equal(2, config.Format.Whitespace.IndentSize);
-        Assert.Equal(8, config.Format.Whitespace.TabWidth);
-        Assert.Equal(IndentationMode.Tabs, config.Format.Whitespace.IndentStyle);
+        config.Format.Whitespace.IndentSize.Should().Be(2);
+        config.Format.Whitespace.TabWidth.Should().Be(8);
+        config.Format.Whitespace.IndentStyle.Should().Be(IndentationMode.Tabs);
         config.Format.Whitespace.TabWidth = 0;
-        Assert.Throws<InvalidDataException>(() => CodeFormatter.Reformat("class C {}", config.Format));
+        ((Action)(() => CodeFormatter.Reformat("class C {}", config.Format))).Should().ThrowExactly<InvalidDataException>();
     }
 }

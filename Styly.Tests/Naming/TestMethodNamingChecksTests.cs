@@ -32,16 +32,16 @@ public sealed class TestMethodNamingChecksTests
 
         var findings = NamingChecks.Analyze(CSharpSyntaxTree.ParseText(source).GetRoot(), options);
 
-        Assert.Equal(2, findings.Count);
-        Assert.Contains(findings, finding => finding.Name == "CreateWithValidRequest");
-        Assert.Contains(findings, finding => finding.Name == "UpdateWithValidRequest");
-        Assert.All(findings, finding =>
+        findings.Count.Should().Be(2);
+        findings.Should().Contain(finding => finding.Name == "CreateWithValidRequest");
+        findings.Should().Contain(finding => finding.Name == "UpdateWithValidRequest");
+        findings.Should().AllSatisfy(finding =>
         {
-            Assert.Equal(NamingSeverity.Error, finding.Severity);
-            Assert.Contains("[UnitOfWork]_[ExpectedResult]", finding.Message);
-            Assert.Contains("[UnitOfWork]_[Scenario]_[ExpectedResult]", finding.Message);
-            Assert.True(finding.Line > 0);
-            Assert.True(finding.Column > 0);
+            finding.Severity.Should().Be(NamingSeverity.Error);
+            finding.Message.Should().Contain("[UnitOfWork]_[ExpectedResult]");
+            finding.Message.Should().Contain("[UnitOfWork]_[Scenario]_[ExpectedResult]");
+            (finding.Line > 0).Should().BeTrue();
+            (finding.Column > 0).Should().BeTrue();
         });
     }
 
@@ -60,9 +60,9 @@ public sealed class TestMethodNamingChecksTests
 
         var findings = NamingChecks.Analyze(CSharpSyntaxTree.ParseText(source).GetRoot(), options);
 
-        NamingFinding finding = Assert.Single(findings);
-        Assert.Equal(name, finding.Name);
-        Assert.Equal(NamingSeverity.Warning, finding.Severity);
+        NamingFinding finding = findings.Should().ContainSingle().Which;
+        finding.Name.Should().Be(name);
+        finding.Severity.Should().Be(NamingSeverity.Warning);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class TestMethodNamingChecksTests
     {
         const string source = "class C { [Fact] public void invalid_name() { } }";
 
-        Assert.Empty(NamingChecks.Analyze(CSharpSyntaxTree.ParseText(source).GetRoot(), new NamingOptions()));
+        NamingChecks.Analyze(CSharpSyntaxTree.ParseText(source).GetRoot(), new NamingOptions()).Should().BeEmpty();
     }
 
     [Fact]
@@ -90,11 +90,11 @@ public sealed class TestMethodNamingChecksTests
 
         var findings = NamingChecks.Analyze(CSharpSyntaxTree.ParseText(source).GetRoot(), options);
 
-        Assert.DoesNotContain(findings, finding => finding.Name == "Valid_Name_Result");
-        NamingFinding testFinding = Assert.Single(findings.Where(finding => finding.Name == "invalid"));
-        Assert.Equal(NamingSeverity.Warning, testFinding.Severity);
-        Assert.Contains("Test method name", testFinding.Message);
-        Assert.Equal(2, findings.Count(finding => finding.Name == "invalid_helper"));
+        findings.Should().NotContain(finding => finding.Name == "Valid_Name_Result");
+        NamingFinding testFinding = findings.Where(finding => finding.Name == "invalid").Should().ContainSingle().Which;
+        testFinding.Severity.Should().Be(NamingSeverity.Warning);
+        testFinding.Message.Should().Contain("Test method name");
+        findings.Count(finding => finding.Name == "invalid_helper").Should().Be(2);
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public sealed class TestMethodNamingChecksTests
 
         var findings = await AnalyzeSemantic(source, options);
 
-        Assert.Single(findings);
+        findings.Should().ContainSingle();
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class TestMethodNamingChecksTests
 
         var findings = await AnalyzeSemantic(source, options);
 
-        Assert.Empty(findings);
+        findings.Should().BeEmpty();
     }
 
     [Fact]
@@ -147,21 +147,21 @@ public sealed class TestMethodNamingChecksTests
     {
         string serializedDefaults = ConfigurationToml.SerializeDefault();
         var defaults = ConfigurationToml.Deserialize(serializedDefaults);
-        Assert.Equal(NamingSeverity.Off, defaults.Naming.TestMethods.Severity);
-        Assert.Equal(TestMethodNamingStyle.UnitOfWorkScenarioExpectedResult, defaults.Naming.TestMethods.Style);
-        Assert.False(defaults.Naming.HasEnabledRules());
-        Assert.Contains("[naming.test_methods]", serializedDefaults);
+        defaults.Naming.TestMethods.Severity.Should().Be(NamingSeverity.Off);
+        defaults.Naming.TestMethods.Style.Should().Be(TestMethodNamingStyle.UnitOfWorkScenarioExpectedResult);
+        defaults.Naming.HasEnabledRules().Should().BeFalse();
+        serializedDefaults.Should().Contain("[naming.test_methods]");
 
         var configured = ConfigurationToml.Deserialize("[naming.test_methods]\nseverity = 'error'");
-        Assert.Equal(NamingSeverity.Error, configured.Naming.TestMethods.Severity);
-        Assert.True(configured.Naming.HasEnabledRules());
-        Assert.Equal(TestMethodNamingStyle.UnitOfWorkScenarioExpectedResult, configured.Naming.TestMethods.Style);
+        configured.Naming.TestMethods.Severity.Should().Be(NamingSeverity.Error);
+        configured.Naming.HasEnabledRules().Should().BeTrue();
+        configured.Naming.TestMethods.Style.Should().Be(TestMethodNamingStyle.UnitOfWorkScenarioExpectedResult);
 
         var explicitStyle = ConfigurationToml.Deserialize(
             "[naming.test_methods]\nseverity = 'suggestion'\nstyle = 'unit_of_work_scenario_expected_result'");
-        Assert.Equal(NamingSeverity.Suggestion, explicitStyle.Naming.TestMethods.Severity);
-        Assert.Equal(TestMethodNamingStyle.UnitOfWorkScenarioExpectedResult, explicitStyle.Naming.TestMethods.Style);
-        Assert.Throws<InvalidDataException>(() => ConfigurationToml.Deserialize("[naming.test_methods]\nstyle = 'unknown'"));
+        explicitStyle.Naming.TestMethods.Severity.Should().Be(NamingSeverity.Suggestion);
+        explicitStyle.Naming.TestMethods.Style.Should().Be(TestMethodNamingStyle.UnitOfWorkScenarioExpectedResult);
+        ((Action)(() => ConfigurationToml.Deserialize("[naming.test_methods]\nstyle = 'unknown'"))).Should().ThrowExactly<InvalidDataException>();
     }
 
     [Fact]
@@ -171,8 +171,8 @@ public sealed class TestMethodNamingChecksTests
         options.TestMethods.Severity = NamingSeverity.Warning;
         options.TestMethods.Style = (TestMethodNamingStyle)42;
 
-        Assert.Throws<InvalidDataException>(() => NamingChecks.Analyze(
-            CSharpSyntaxTree.ParseText("class C { }").GetRoot(), options));
+        ((Action)(() => NamingChecks.Analyze(
+            CSharpSyntaxTree.ParseText("class C { }").GetRoot(), options))).Should().ThrowExactly<InvalidDataException>();
     }
 
     private static async Task<IReadOnlyList<NamingFinding>> AnalyzeSemantic(string source, NamingOptions options)

@@ -15,9 +15,9 @@ public class PreferNotPatternTests
         options.Expressions.PreferNotPattern = true;
         string result = CodeFormatter.Reformat(source, options);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.Single(root.DescendantNodes().OfType<UnaryPatternSyntax>());
-        Assert.Contains("is not null", result);
-        Assert.Equal(result, CodeFormatter.Reformat(result, options));
+        root.DescendantNodes().OfType<UnaryPatternSyntax>().Should().ContainSingle();
+        result.Should().Contain("is not null");
+        CodeFormatter.Reformat(result, options).Should().Be(result);
     }
 
     [Fact]
@@ -28,8 +28,8 @@ public class PreferNotPatternTests
         options.Expressions.PreferNotPattern = true;
         string result = CodeFormatter.Reformat(source, options);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.Empty(root.DescendantNodes().OfType<UnaryPatternSyntax>());
-        Assert.Contains("/*keep*/", result);
+        root.DescendantNodes().OfType<UnaryPatternSyntax>().Should().BeEmpty();
+        result.Should().Contain("/*keep*/");
     }
 
     [Fact]
@@ -40,16 +40,16 @@ public class PreferNotPatternTests
         options.Expressions.PreferNotPattern = true;
         string result = CodeFormatter.Reformat(source, options);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.Empty(root.DescendantNodes().OfType<UnaryPatternSyntax>());
-        Assert.Single(root.DescendantNodes().OfType<BinaryPatternSyntax>());
+        root.DescendantNodes().OfType<UnaryPatternSyntax>().Should().BeEmpty();
+        root.DescendantNodes().OfType<BinaryPatternSyntax>().Should().ContainSingle();
     }
 
     [Fact]
     public void PreferNotPattern_NotPatternRuleIsOptInAndConfigurable()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
-        Assert.False(defaults.Format.Expressions.PreferNotPattern);
+        defaults.Format.Expressions.PreferNotPattern.Should().BeFalse();
         var config = ConfigurationToml.Deserialize("[format.expressions]\nprefer_not_pattern = true");
-        Assert.True(config.Format.Expressions.PreferNotPattern);
+        config.Format.Expressions.PreferNotPattern.Should().BeTrue();
     }
 }

@@ -17,9 +17,9 @@ public class CompoundAssignmentTests
         string result = CodeFormatter.Reformat(source, options);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
         var assignments = root.DescendantNodes().OfType<AssignmentExpressionSyntax>().ToArray();
-        Assert.Contains(assignments, a => a.IsKind(SyntaxKind.AddAssignmentExpression));
-        Assert.Contains(assignments, a => a.IsKind(SyntaxKind.SubtractAssignmentExpression));
-        Assert.Equal(result, CodeFormatter.Reformat(result, options));
+        assignments.Should().Contain(a => a.IsKind(SyntaxKind.AddAssignmentExpression));
+        assignments.Should().Contain(a => a.IsKind(SyntaxKind.SubtractAssignmentExpression));
+        CodeFormatter.Reformat(result, options).Should().Be(result);
     }
 
     [Fact]
@@ -30,16 +30,16 @@ public class CompoundAssignmentTests
         options.Expressions.PreferCompoundAssignment = true;
         string result = CodeFormatter.Reformat(source, options);
         var root = CSharpSyntaxTree.ParseText(result).GetRoot();
-        Assert.Equal(4, root.DescendantNodes().OfType<AssignmentExpressionSyntax>().Count(a => a.IsKind(SyntaxKind.SimpleAssignmentExpression)));
-        Assert.Contains("/*keep*/", result);
+        root.DescendantNodes().OfType<AssignmentExpressionSyntax>().Count(a => a.IsKind(SyntaxKind.SimpleAssignmentExpression)).Should().Be(4);
+        result.Should().Contain("/*keep*/");
     }
 
     [Fact]
     public void CompoundAssignment_RuleIsOptInAndConfigurable()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
-        Assert.False(defaults.Format.Expressions.PreferCompoundAssignment);
+        defaults.Format.Expressions.PreferCompoundAssignment.Should().BeFalse();
         var config = ConfigurationToml.Deserialize("[format.expressions]\nprefer_compound_assignment = true");
-        Assert.True(config.Format.Expressions.PreferCompoundAssignment);
+        config.Format.Expressions.PreferCompoundAssignment.Should().BeTrue();
     }
 }

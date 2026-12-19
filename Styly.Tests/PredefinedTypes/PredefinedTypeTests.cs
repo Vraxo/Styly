@@ -12,10 +12,10 @@ public class PredefinedTypeTests
         FormatOptions options = new();
         options.PredefinedTypes.PreferKeywordsInDeclarations = true;
         string result = CodeFormatter.Reformat(source, options);
-        Assert.Contains("int field", result);
-        Assert.Contains("string M(int n)", result);
-        Assert.Contains("int x", result);
-        Assert.Equal(result, CodeFormatter.Reformat(result, options));
+        result.Should().Contain("int field");
+        result.Should().Contain("string M(int n)");
+        result.Should().Contain("int x");
+        CodeFormatter.Reformat(result, options).Should().Be(result);
     }
 
     [Fact]
@@ -25,8 +25,8 @@ public class PredefinedTypeTests
         FormatOptions options = new();
         options.PredefinedTypes.PreferKeywordsInMemberAccess = true;
         string result = CodeFormatter.Reformat(source, options);
-        Assert.Contains("int.Parse", result);
-        Assert.Contains("nameof(System.Int32.MaxValue)", result);
+        result.Should().Contain("int.Parse");
+        result.Should().Contain("nameof(System.Int32.MaxValue)");
     }
 
     [Fact]
@@ -36,18 +36,18 @@ public class PredefinedTypeTests
         FormatOptions options = new();
         options.PredefinedTypes.PreferKeywordsInDeclarations = true;
         string result = CodeFormatter.Reformat(source, options);
-        Assert.Contains("System.Int32?", result);
-        Assert.Contains("/*keep*/", result);
+        result.Should().Contain("System.Int32?");
+        result.Should().Contain("/*keep*/");
     }
 
     [Fact]
     public void PredefinedType_SettingsAreOptInAndConfigurable()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
-        Assert.False(defaults.Format.PredefinedTypes.PreferKeywordsInDeclarations);
-        Assert.False(defaults.Format.PredefinedTypes.PreferKeywordsInMemberAccess);
+        defaults.Format.PredefinedTypes.PreferKeywordsInDeclarations.Should().BeFalse();
+        defaults.Format.PredefinedTypes.PreferKeywordsInMemberAccess.Should().BeFalse();
         var config = ConfigurationToml.Deserialize("[format.predefined_types]\nprefer_keywords_in_declarations = true\nprefer_keywords_in_member_access = true");
-        Assert.True(config.Format.PredefinedTypes.PreferKeywordsInDeclarations);
-        Assert.True(config.Format.PredefinedTypes.PreferKeywordsInMemberAccess);
+        config.Format.PredefinedTypes.PreferKeywordsInDeclarations.Should().BeTrue();
+        config.Format.PredefinedTypes.PreferKeywordsInMemberAccess.Should().BeTrue();
     }
 }

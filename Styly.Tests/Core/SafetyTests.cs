@@ -9,6 +9,6 @@ public class SafetyTests : FormatterTestBase
     {
         string input = "public class C { int x = ; }"; // Syntax error
 
-        _ = Assert.Throws<InvalidOperationException>(() => CodeFormatter.Reformat(input, new FormatOptions()));
+        ((Action)(() => CodeFormatter.Reformat(input, new FormatOptions()))).Should().ThrowExactly<InvalidOperationException>();
     }
 }

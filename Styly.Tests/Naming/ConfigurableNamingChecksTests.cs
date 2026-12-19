@@ -17,12 +17,12 @@ public class ConfigurableNamingChecksTests
         o.Members.IncludePrivate = false;
         o.Members.RequiredModifiers = ["static"];
         var findings = NamingChecks.Analyze(CSharpSyntaxTree.ParseText(source).GetRoot(), o);
-        Assert.Contains(findings, f => f.Name == "dog" && f.Severity == NamingSeverity.Suggestion);
-        Assert.Contains(findings, f => f.Name == "cat" && f.Severity == NamingSeverity.Warning);
-        Assert.Contains(findings, f => f.Name == "bad_struct");
-        Assert.Contains(findings, f => f.Name == "bad_enum");
-        Assert.Contains(findings, f => f.Name == "badProperty" && f.Severity == NamingSeverity.Error);
-        Assert.DoesNotContain(findings, f => f.Name == "badMethod" || f.Name == "badEvent" || f.Name == "field_name");
+        findings.Should().Contain(f => f.Name == "dog" && f.Severity == NamingSeverity.Suggestion);
+        findings.Should().Contain(f => f.Name == "cat" && f.Severity == NamingSeverity.Warning);
+        findings.Should().Contain(f => f.Name == "bad_struct");
+        findings.Should().Contain(f => f.Name == "bad_enum");
+        findings.Should().Contain(f => f.Name == "badProperty" && f.Severity == NamingSeverity.Error);
+        findings.Should().NotContain(f => f.Name == "badMethod" || f.Name == "badEvent" || f.Name == "field_name");
     }
 
     [Fact]
@@ -36,8 +36,8 @@ public class ConfigurableNamingChecksTests
         o.Interfaces.Capitalization = NamingCapitalization.PascalCase;
         var root = CSharpSyntaxTree.ParseText("interface IFoo_BarApi {} interface IFoo_barApi {} interface Foo_BarApi {} interface IFoo_Bar {} ").GetRoot();
         var findings = NamingChecks.Analyze(root, o);
-        Assert.Equal(3, findings.Count);
-        Assert.DoesNotContain(findings, f => f.Name == "IFoo_BarApi");
+        findings.Count.Should().Be(3);
+        findings.Should().NotContain(f => f.Name == "IFoo_BarApi");
     }
 
     [Fact]
@@ -49,27 +49,27 @@ public class ConfigurableNamingChecksTests
         o.Types.IncludePublic = false;
         var root = CSharpSyntaxTree.ParseText("class outer { class inner {} public class publicInner {} } interface iface { class nested {} }").GetRoot();
         var findings = NamingChecks.Analyze(root, o);
-        Assert.Contains(findings, f => f.Name == "outer");
-        Assert.DoesNotContain(findings, f => f.Name is "inner" or "publicInner" or "nested");
+        findings.Should().Contain(f => f.Name == "outer");
+        findings.Should().NotContain(f => f.Name == "inner" || f.Name == "publicInner" || f.Name == "nested");
         o.Types.Severity = NamingSeverity.Off;
-        Assert.Empty(NamingChecks.Analyze(root, o));
+        NamingChecks.Analyze(root, o).Should().BeEmpty();
     }
 
     [Fact]
     public void ConfigurableNamingChecks_RulesRoundTripThroughTomlAndDefaultOff()
     {
         var defaults = ConfigurationToml.Deserialize(ConfigurationToml.SerializeDefault());
-        Assert.Equal(NamingSeverity.Off, defaults.Naming.Types.Severity);
+        defaults.Naming.Types.Severity.Should().Be(NamingSeverity.Off);
         var config = ConfigurationToml.Deserialize("[naming.interfaces]\nseverity = 'suggestion'\nrequired_prefix = 'IX'\nrequired_suffix = 'Api'\nword_separator = '_'\ncapitalization = 'camel_case'\ninclude_internal = false\nrequired_modifiers = ['static']");
-        Assert.Equal(NamingSeverity.Suggestion, config.Naming.Interfaces.Severity);
-        Assert.True(config.Naming.Interfaces.IncludeInterfaces);
-        Assert.True(config.Naming.Interfaces.IncludePublic);
-        Assert.True(config.Naming.Types.IncludeClasses);
-        Assert.Equal(NamingCapitalization.CamelCase, config.Naming.Interfaces.Capitalization);
-        Assert.Equal("IX", config.Naming.Interfaces.RequiredPrefix);
-        Assert.Equal("Api", config.Naming.Interfaces.RequiredSuffix);
-        Assert.Equal("_", config.Naming.Interfaces.WordSeparator);
-        Assert.False(config.Naming.Interfaces.IncludeInternal);
-        Assert.Equal(new[] { "static" }, config.Naming.Interfaces.RequiredModifiers);
+        config.Naming.Interfaces.Severity.Should().Be(NamingSeverity.Suggestion);
+        config.Naming.Interfaces.IncludeInterfaces.Should().BeTrue();
+        config.Naming.Interfaces.IncludePublic.Should().BeTrue();
+        config.Naming.Types.IncludeClasses.Should().BeTrue();
+        config.Naming.Interfaces.Capitalization.Should().Be(NamingCapitalization.CamelCase);
+        config.Naming.Interfaces.RequiredPrefix.Should().Be("IX");
+        config.Naming.Interfaces.RequiredSuffix.Should().Be("Api");
+        config.Naming.Interfaces.WordSeparator.Should().Be("_");
+        config.Naming.Interfaces.IncludeInternal.Should().BeFalse();
+        config.Naming.Interfaces.RequiredModifiers.Should().Equal(new[] { "static" });
     }
 }

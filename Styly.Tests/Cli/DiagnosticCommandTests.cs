@@ -15,8 +15,8 @@ public class DiagnosticCommandTests
         {
             await File.WriteAllTextAsync(log, text);
             int result = await Styly.Cli.Program.Main(["check", "--log", log]);
-            Assert.Equal(expected, result);
-            Assert.Equal(text, await File.ReadAllTextAsync(log));
+            result.Should().Be(expected);
+            (await File.ReadAllTextAsync(log)).Should().Be(text);
         }
         finally
         {
@@ -36,7 +36,7 @@ public class DiagnosticCommandTests
                 "[diagnostics.testing]\nuse_test_cancellation_token = 'off'");
             string log = System.IO.Path.Combine(nested, "build.log");
             await File.WriteAllTextAsync(log, "warning xUnit1051: Use token");
-            Assert.Equal(0, await Styly.Cli.Program.Main(["check", "--log", log]));
+            (await Styly.Cli.Program.Main(["check", "--log", log])).Should().Be(0);
         }
         finally
         {
@@ -52,8 +52,8 @@ public class DiagnosticCommandTests
         try
         {
             await File.WriteAllTextAsync(log, original);
-            Assert.Equal(2, await Styly.Cli.Program.Main(["fix", "--log", log]));
-            Assert.Equal(original, await File.ReadAllTextAsync(log));
+            (await Styly.Cli.Program.Main(["fix", "--log", log])).Should().Be(2);
+            (await File.ReadAllTextAsync(log)).Should().Be(original);
         }
         finally
         {
