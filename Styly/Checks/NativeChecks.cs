@@ -11,46 +11,73 @@ public static class NativeChecks
     {
         List<NativeFinding> findings = [];
         if (options.NamespaceMatchesFolder != CheckSeverity.Off)
+        {
             CheckNamespace(root, options, filePath, configDirectory, findings);
+        }
+
         foreach (SyntaxNode node in root.DescendantNodes())
         {
             if (options.PreferDeconstructedTuple != CheckSeverity.Off && node is VariableDeclaratorSyntax tupleVariable && IsDeconstructCandidate(tupleVariable, model))
+            {
                 Add(findings, options.PreferDeconstructedTuple, tupleVariable.Identifier, "Consider deconstructing this tuple declaration.");
+            }
 
             if (options.PreferLocalFunction != CheckSeverity.Off && node is VariableDeclaratorSyntax anonymousVariable && IsLocalFunctionCandidate(anonymousVariable, model))
+            {
                 Add(findings, options.PreferLocalFunction, anonymousVariable.Identifier, "Consider a local function instead of this anonymous function.");
+            }
 
             if (options.PreferUtf8StringLiteral != CheckSeverity.Off && node is InvocationExpressionSyntax utf8Call && IsUtf8Candidate(utf8Call, model))
+            {
                 Add(findings, options.PreferUtf8StringLiteral, utf8Call.GetFirstToken(), "Consider a UTF-8 string literal; verify encoding and lifetime requirements.");
+            }
 
             if (options.PreferCollectionCountOverAny != CheckSeverity.Off && node is InvocationExpressionSyntax anyCall && IsAnyCandidate(anyCall, model))
+            {
                 Add(findings, options.PreferCollectionCountOverAny, anyCall.GetFirstToken(), "Consider the collection Count property instead of Enumerable.Any().", CheckCategory.Performance);
+            }
 
             if (options.AvoidPrimaryConstructors != CheckSeverity.Off && node is TypeDeclarationSyntax type &&
                 type is ClassDeclarationSyntax or StructDeclarationSyntax && type.ParameterList is not null)
+            {
                 Add(findings, options.AvoidPrimaryConstructors, type.Identifier, "Avoid primary constructors.");
+            }
 
             if (options.PreferTopLevelEntryPoint != CheckSeverity.Off && node is MethodDeclarationSyntax entry && IsSimpleEntryPoint(entry, root))
+            {
                 Add(findings, options.PreferTopLevelEntryPoint, entry.Identifier, "Consider a top-level entry point.");
+            }
 
             if (options.PreferDedicatedLock != CheckSeverity.Off && node is LockStatementSyntax lockStatement && IsPrivateObjectLock(lockStatement, root, model))
+            {
                 Add(findings, options.PreferDedicatedLock, lockStatement.LockKeyword, "Consider a dedicated System.Threading.Lock; review all synchronization uses first.");
+            }
 
             if (options.IgnoredInvocationResult != CheckSeverity.Off && node is ExpressionStatementSyntax { Expression: InvocationExpressionSyntax call } &&
                 model.GetSymbolInfo(call).Symbol is IMethodSymbol { ReturnsVoid: false } method && method.ReturnType.TypeKind is not (TypeKind.Error or TypeKind.Dynamic))
+            {
                 Add(findings, options.IgnoredInvocationResult, call.GetFirstToken(), "Invocation result is ignored.");
+            }
 
             if (options.PreferCollectionExpression != CheckSeverity.Off && node is ArrayCreationExpressionSyntax array && IsSimpleArrayInitializer(array, model))
+            {
                 Add(findings, options.PreferCollectionExpression, array.NewKeyword, "Consider a collection expression for this array initializer.");
+            }
 
             if (options.PreferAutoProperty != CheckSeverity.Off && node is PropertyDeclarationSyntax property && IsSimpleAutoPropertyCandidate(property, root, model))
+            {
                 Add(findings, options.PreferAutoProperty, property.Identifier, "Consider an auto-property; review field and serialization semantics first.");
+            }
 
             if (options.PreferConditionalDelegateInvocation != CheckSeverity.Off && node is IfStatementSyntax ifStatement && IsSimpleDelegateCheck(ifStatement, model))
+            {
                 Add(findings, options.PreferConditionalDelegateInvocation, ifStatement.IfKeyword, "Consider conditional delegate invocation.");
+            }
 
             if (options.UnusedPrivateStaticParameter != CheckSeverity.Off && node is MethodDeclarationSyntax methodDeclaration)
+            {
                 CheckUnusedParameters(methodDeclaration, model, options.UnusedPrivateStaticParameter, findings);
+            }
         }
         return findings.Select(f => f with { Severity = options.Categories.Apply(f.Severity, f.Category) })
             .Where(f => f.Severity != CheckSeverity.Off).ToArray();
@@ -61,7 +88,11 @@ public static class NativeChecks
         if (variable.Parent is not VariableDeclarationSyntax { Variables.Count: 1, Parent: LocalDeclarationStatementSyntax } ||
             variable.Initializer?.Value is not TupleExpressionSyntax { Arguments.Count: 2 } ||
             model.GetDeclaredSymbol(variable) is not ILocalSymbol { Type: INamedTypeSymbol { IsTupleType: true } } local ||
-            variable.FirstAncestorOrSelf<MethodDeclarationSyntax>() is not MethodDeclarationSyntax method) return false;
+            variable.FirstAncestorOrSelf<MethodDeclarationSyntax>() is not MethodDeclarationSyntax method)
+        {
+            return false;
+        }
+
         var uses = method.DescendantNodes().OfType<IdentifierNameSyntax>()
             .Where(n => SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(n).Symbol, local)).ToArray();
         return uses.Length > 0 && uses.All(n => n.Parent is MemberAccessExpressionSyntax access && access.Expression == n &&
@@ -77,7 +108,11 @@ public static class NativeChecks
             anonymous.Block.Statements[0] is not ReturnStatementSyntax { Expression: LiteralExpressionSyntax literal } ||
             model.GetConstantValue(literal) is not { HasValue: true, Value: int } ||
             model.GetDeclaredSymbol(variable) is not ILocalSymbol { Type: INamedTypeSymbol { TypeKind: TypeKind.Delegate, DelegateInvokeMethod: { Parameters.Length: 0, ReturnType.SpecialType: SpecialType.System_Int32 } } } local ||
-            variable.FirstAncestorOrSelf<MethodDeclarationSyntax>() is not MethodDeclarationSyntax method) return false;
+            variable.FirstAncestorOrSelf<MethodDeclarationSyntax>() is not MethodDeclarationSyntax method)
+        {
+            return false;
+        }
+
         var uses = method.DescendantNodes().OfType<IdentifierNameSyntax>().Where(n => SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(n).Symbol, local)).ToArray();
         return uses.Length > 0 && uses.All(n => n.Parent is InvocationExpressionSyntax invocation && invocation.Expression == n);
     }
@@ -92,44 +127,62 @@ public static class NativeChecks
             method.ContainingType.ToDisplayString() != "System.Text.Encoding" || method.Parameters[0].Type.SpecialType != SpecialType.System_String ||
             node.Parent is not EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax declaration } } || declaration.Type.IsVar ||
             model.GetTypeInfo(node).ConvertedType is not INamedTypeSymbol { MetadataName: "ReadOnlySpan`1", TypeArguments.Length: 1 } target ||
-            target.ContainingNamespace.ToDisplayString() != "System" || target.TypeArguments[0].SpecialType != SpecialType.System_Byte) return false;
+            target.ContainingNamespace.ToDisplayString() != "System" || target.TypeArguments[0].SpecialType != SpecialType.System_Byte)
+        {
+            return false;
+        }
         // Invalid surrogate sequences are not valid UTF-8 string literals.
         string text = literal.Token.ValueText;
         for (int i = 0; i < text.Length; i++)
         {
-            if (char.IsHighSurrogate(text[i])) { if (++i >= text.Length || !char.IsLowSurrogate(text[i])) return false; }
-            else if (char.IsLowSurrogate(text[i])) return false;
+            if (char.IsHighSurrogate(text[i])) { if (++i >= text.Length || !char.IsLowSurrogate(text[i]))
+                {
+                    return false;
+                }
+            }
+            else if (char.IsLowSurrogate(text[i]))
+            {
+                return false;
+            }
         }
         return true;
     }
 
-    private static bool IsAnyCandidate(InvocationExpressionSyntax node, SemanticModel model) =>
-        node.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "Any" && node.ArgumentList.Arguments.Count == 0 &&
+    private static bool IsAnyCandidate(InvocationExpressionSyntax node, SemanticModel model)
+    {
+        return node.Expression is MemberAccessExpressionSyntax member && member.Name.Identifier.ValueText == "Any" && node.ArgumentList.Arguments.Count == 0 &&
         model.GetSymbolInfo(node).Symbol is IMethodSymbol { ReducedFrom: { } original } && original.ContainingType.ToDisplayString() == "System.Linq.Enumerable" &&
         model.GetTypeInfo(member.Expression).Type is INamedTypeSymbol { MetadataName: "List`1" } list && list.ContainingNamespace.ToDisplayString() == "System.Collections.Generic";
+    }
 
-    private static bool IsSimpleEntryPoint(MethodDeclarationSyntax method, SyntaxNode root) =>
-        method.Identifier.ValueText == "Main" && method.ParameterList.Parameters.Count == 0 && method.Body is not null &&
+    private static bool IsSimpleEntryPoint(MethodDeclarationSyntax method, SyntaxNode root)
+    {
+        return method.Identifier.ValueText == "Main" && method.ParameterList.Parameters.Count == 0 && method.Body is not null &&
         method.ReturnType is PredefinedTypeSyntax type && type.Keyword.IsKind(SyntaxKind.VoidKeyword) &&
         method.Modifiers.Any(SyntaxKind.StaticKeyword) && !method.Modifiers.Any(SyntaxKind.AsyncKeyword) && method.AttributeLists.Count == 0 &&
         method.Parent is ClassDeclarationSyntax { Identifier.ValueText: "Program", Members.Count: 1, Parent: CompilationUnitSyntax unit } &&
         unit == root && unit.Members.Count == 1;
+    }
 
     private static bool IsPrivateObjectLock(LockStatementSyntax node, SyntaxNode root, SemanticModel model)
     {
         if (model.GetSymbolInfo(node.Expression).Symbol is not IFieldSymbol { IsReadOnly: true, DeclaredAccessibility: Accessibility.Private, Type.SpecialType: SpecialType.System_Object } field)
+        {
             return false;
+        }
         // Do not suggest a replacement if the field is also used for a non-lock operation in this file.
         return root.DescendantNodes().OfType<IdentifierNameSyntax>()
             .Where(n => SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(n).Symbol, field))
             .All(n => n.Parent is LockStatementSyntax lockNode && lockNode.Expression == n);
     }
 
-    private static bool IsSimpleArrayInitializer(ArrayCreationExpressionSyntax node, SemanticModel model) =>
-        node.Initializer is not null && node.Parent is EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax declaration } } &&
+    private static bool IsSimpleArrayInitializer(ArrayCreationExpressionSyntax node, SemanticModel model)
+    {
+        return node.Initializer is not null && node.Parent is EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax declaration } } &&
         !declaration.Type.IsVar && model.GetTypeInfo(node).Type is IArrayTypeSymbol { Rank: 1, ElementType.SpecialType: SpecialType.System_Int32 } &&
         model.GetTypeInfo(node).ConvertedType is IArrayTypeSymbol { Rank: 1, ElementType.SpecialType: SpecialType.System_Int32 } &&
         node.Initializer.Expressions.All(e => model.GetConstantValue(e) is { HasValue: true, Value: int });
+    }
 
     private static bool IsSimpleDelegateCheck(IfStatementSyntax node, SemanticModel model)
     {
@@ -139,19 +192,35 @@ public static class NativeChecks
             model.GetSymbolInfo(check).Symbol is not IParameterSymbol { RefKind: RefKind.None, Type.TypeKind: TypeKind.Delegate } parameter ||
             !SymbolEqualityComparer.Default.Equals(parameter, model.GetSymbolInfo(invoke).Symbol) ||
             node.FirstAncestorOrSelf<MethodDeclarationSyntax>() is not { Body: { } body } ||
-            body.DescendantNodes().Any(n => n is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)) return false;
+            body.DescendantNodes().Any(n => n is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax))
+        {
+            return false;
+        }
+
         return true;
     }
 
     private static void CheckUnusedParameters(MethodDeclarationSyntax node, SemanticModel model, CheckSeverity severity, List<NativeFinding> findings)
     {
         if (!node.Modifiers.Any(SyntaxKind.PrivateKeyword) || !node.Modifiers.Any(SyntaxKind.StaticKeyword) ||
-            node.Modifiers.Any(SyntaxKind.PartialKeyword) || node.AttributeLists.Count != 0 || node.Body is null && node.ExpressionBody is null) return;
+            node.Modifiers.Any(SyntaxKind.PartialKeyword) || node.AttributeLists.Count != 0 || (node.Body is null && node.ExpressionBody is null))
+        {
+            return;
+        }
+
         foreach (ParameterSyntax parameter in node.ParameterList.Parameters)
         {
             if (parameter.Identifier.ValueText == "_" || parameter.AttributeLists.Count != 0 ||
-                model.GetDeclaredSymbol(parameter) is not IParameterSymbol { RefKind: RefKind.None } symbol) continue;
-            if (node.DescendantNodes().OfType<IdentifierNameSyntax>().Any(n => SymbolEqualityComparer.Default.Equals(symbol, model.GetSymbolInfo(n).Symbol))) continue;
+                model.GetDeclaredSymbol(parameter) is not IParameterSymbol { RefKind: RefKind.None } symbol)
+            {
+                continue;
+            }
+
+            if (node.DescendantNodes().OfType<IdentifierNameSyntax>().Any(n => SymbolEqualityComparer.Default.Equals(symbol, model.GetSymbolInfo(n).Symbol)))
+            {
+                continue;
+            }
+
             Add(findings, severity, parameter.Identifier, "Private static method parameter is unused.");
         }
     }
@@ -160,19 +229,29 @@ public static class NativeChecks
     {
         if (node.AttributeLists.Count != 0 || node.Initializer is not null || node.ExplicitInterfaceSpecifier is not null ||
             node.Parent is not ClassDeclarationSyntax owner || owner.Modifiers.Any(SyntaxKind.PartialKeyword) ||
-            node.AccessorList is not { Accessors.Count: 2 } list) return false;
+            node.AccessorList is not { Accessors.Count: 2 } list)
+        {
+            return false;
+        }
+
         AccessorDeclarationSyntax? getter = list.Accessors.FirstOrDefault(a => a.IsKind(SyntaxKind.GetAccessorDeclaration));
         AccessorDeclarationSyntax? setter = list.Accessors.FirstOrDefault(a => a.IsKind(SyntaxKind.SetAccessorDeclaration));
         if (getter is not { AttributeLists.Count: 0, Body.Statements.Count: 1 } || setter is not { AttributeLists.Count: 0, Body.Statements.Count: 1 } ||
             getter.Body.Statements[0] is not ReturnStatementSyntax { Expression: IdentifierNameSyntax read } ||
-            setter.Body.Statements[0] is not ExpressionStatementSyntax { Expression: AssignmentExpressionSyntax
-                { RawKind: (int)SyntaxKind.SimpleAssignmentExpression, Left: IdentifierNameSyntax write, Right: IdentifierNameSyntax value } } ||
+            setter.Body.Statements[0] is not ExpressionStatementSyntax
+            {
+                Expression: AssignmentExpressionSyntax
+                { RawKind: (int)SyntaxKind.SimpleAssignmentExpression, Left: IdentifierNameSyntax write, Right: IdentifierNameSyntax value }
+            } ||
             value.Identifier.ValueText != "value" || model.GetSymbolInfo(read).Symbol is not IFieldSymbol { IsReadOnly: false, IsStatic: false, IsVolatile: false, DeclaredAccessibility: Accessibility.Private } field ||
             !SymbolEqualityComparer.Default.Equals(field, model.GetSymbolInfo(write).Symbol) ||
             !SymbolEqualityComparer.Default.Equals(field.ContainingType, model.GetDeclaredSymbol(owner)) ||
             field.DeclaringSyntaxReferences.Length != 1 || field.DeclaringSyntaxReferences[0].GetSyntax() is not VariableDeclaratorSyntax { Initializer: null, Parent.Parent: FieldDeclarationSyntax declaration } ||
             declaration.AttributeLists.Count != 0 || declaration.Declaration.Variables.Count != 1)
+        {
             return false;
+        }
+
         return root.DescendantNodes().OfType<IdentifierNameSyntax>()
             .Count(n => SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(n).Symbol, field)) == 2;
     }
@@ -182,15 +261,28 @@ public static class NativeChecks
         string prefix = options.NamespaceFolderRoot?.Trim() ?? "";
         string[] prefixParts = prefix.Split('.');
         if (prefixParts.Length == 0 || prefixParts.Any(p => !SyntaxFacts.IsValidIdentifier(p)))
+        {
             throw new InvalidDataException("checks.namespace_folder_root must be a nonempty dot-separated C# namespace when the namespace-folder check is enabled.");
+        }
+
         string relative = Path.GetRelativePath(configDirectory, filePath);
         string? directory = Path.GetDirectoryName(relative);
         string[] parts = string.IsNullOrEmpty(directory) ? [] : directory.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        if (Path.IsPathRooted(relative) || parts.Any(p => p == ".." || !SyntaxFacts.IsValidIdentifier(p))) return;
-        if (root is not CompilationUnitSyntax unit || unit.Members.Count != 1 || unit.Members[0] is not BaseNamespaceDeclarationSyntax ns) return;
+        if (Path.IsPathRooted(relative) || parts.Any(p => p == ".." || !SyntaxFacts.IsValidIdentifier(p)))
+        {
+            return;
+        }
+
+        if (root is not CompilationUnitSyntax unit || unit.Members.Count != 1 || unit.Members[0] is not BaseNamespaceDeclarationSyntax ns)
+        {
+            return;
+        }
+
         string expected = string.Join('.', prefixParts.Concat(parts));
         if (!string.Equals(ns.Name.ToString(), expected, StringComparison.Ordinal))
+        {
             Add(findings, options.NamespaceMatchesFolder, ns.Name.GetFirstToken(), $"Namespace should match folder: '{expected}'.");
+        }
     }
 
     private static void Add(List<NativeFinding> findings, CheckSeverity severity, SyntaxToken token, string message, CheckCategory category = CheckCategory.Style)

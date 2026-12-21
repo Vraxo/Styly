@@ -70,6 +70,6 @@ public class ConfigurableNamingChecksTests
         config.Naming.Interfaces.RequiredSuffix.Should().Be("Api");
         config.Naming.Interfaces.WordSeparator.Should().Be("_");
         config.Naming.Interfaces.IncludeInternal.Should().BeFalse();
-        config.Naming.Interfaces.RequiredModifiers.Should().Equal(new[] { "static" });
+        config.Naming.Interfaces.RequiredModifiers.Should().Equal(["static"]);
     }
 }

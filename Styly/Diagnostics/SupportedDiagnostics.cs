@@ -24,8 +24,9 @@ public static class SupportedDiagnostics
             .Select(rule => rule.Id)
             .OrderBy(id => id, StringComparer.Ordinal)
             .ToArray();
-    private static IReadOnlyDictionary<string, string> Actions(Styly.Core.DiagnosticOptions options) =>
-        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    private static IReadOnlyDictionary<string, string> Actions(Core.DiagnosticOptions options)
+    {
+        return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["CS8600"] = options.Nullability.Assignment,
             ["CS8602"] = options.Nullability.Dereference,
@@ -41,25 +42,31 @@ public static class SupportedDiagnostics
             ["xUnit1051"] = options.Testing.UseTestCancellationToken,
             ["xUnit2017"] = options.Testing.UseCollectionAssertions,
         };
+    }
 
-    public static void ValidateOptions(Styly.Core.DiagnosticOptions options)
+    public static void ValidateOptions(Core.DiagnosticOptions options)
     {
         foreach (var (id, action) in Actions(options))
         {
             if (action is not ("off" or "check" or "fix"))
+            {
                 throw new InvalidDataException($"Invalid action '{action}' for {id}; use off, check, or fix.");
+            }
+
             if (action == "fix" && !Rules[id].OfferSdkFix)
+            {
                 throw new InvalidDataException($"{id} has no automatic fix; use off or check.");
+            }
         }
     }
 
-    public static IReadOnlyList<string> EnabledFixes(Styly.Core.DiagnosticOptions options)
+    public static IReadOnlyList<string> EnabledFixes(Core.DiagnosticOptions options)
     {
         var actions = Actions(options);
         return FixableRuleIds.Where(id => actions[id] == "fix").ToArray();
     }
 
-    public static IReadOnlyList<DiagnosticFinding> EnabledFindings(string log, Styly.Core.DiagnosticOptions options)
+    public static IReadOnlyList<DiagnosticFinding> EnabledFindings(string log, Core.DiagnosticOptions options)
     {
         var actions = Actions(options);
         return DiagnosticLog.Parse(log).Where(f => actions[f.Id] != "off").ToArray();

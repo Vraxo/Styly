@@ -104,6 +104,8 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
                     case FormatResult.Changed: changedCount++; break;
                     case FormatResult.Unchanged: unchangedCount++; break;
                     case FormatResult.Failed: failedCount++; break;
+                    default:
+                        break;
                 }
 
                 project = doc.Project.Solution.GetProject(project.Id)!;
@@ -125,16 +127,25 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         string changedLabel = check ? formattingSeverity == CheckSeverity.Off ? "formatting changes ignored" : "would change" : "changed";
         AnsiConsole.WriteLine($"Done. {filePaths.Count} files checked, {changedCount} {changedLabel}, {unchangedCount} unchanged, {failedCount} failed.");
         if (check && changedCount > 0 && formattingSeverity != CheckSeverity.Off)
+        {
             AnsiConsole.WriteLine($"Formatting severity: {formattingSeverity.ToString().ToLowerInvariant()}.");
+        }
+
         if (check && config.Naming.HasEnabledRules())
+        {
             AnsiConsole.WriteLine($"{namingCount} naming finding(s). Naming checks do not rename symbols.");
+        }
+
         if (check && config.Checks.HasNativeChecks())
+        {
             AnsiConsole.WriteLine($"{nativeCount} native check finding(s). These checks do not modify source.");
+        }
+
         if (failedCount > 0 && !verbose)
         {
             CliOutput.Error("Run styly format --verbose for exception details.");
         }
-        return failedCount > 0 || (check && (changedCount > 0 && formattingSeverity != CheckSeverity.Off || namingCount > 0 || nativeCount > 0)) ? 1 : 0;
+        return failedCount > 0 || (check && ((changedCount > 0 && formattingSeverity != CheckSeverity.Off) || namingCount > 0 || nativeCount > 0)) ? 1 : 0;
     }
 
     private static AdhocWorkspace CreateSemanticWorkspace()
@@ -147,7 +158,9 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
 
         Project project = workspace.AddProject("StylyContext", LanguageNames.CSharp).WithMetadataReferences(references);
         if (!workspace.TryApplyChanges(project.Solution))
+        {
             throw new InvalidOperationException("Could not configure semantic workspace references.");
+        }
 
         return workspace;
     }
@@ -176,7 +189,11 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
                 foreach (NamingFinding finding in findings)
                 {
                     CheckSeverity severity = checks.Categories.Apply((CheckSeverity)finding.Severity, CheckCategory.Naming);
-                    if (severity == CheckSeverity.Off) continue;
+                    if (severity == CheckSeverity.Off)
+                    {
+                        continue;
+                    }
+
                     namingCount++;
                     CliOutput.Error($"{filePath}({finding.Line},{finding.Column}): {severity.ToString().ToLowerInvariant()}: {finding.Message} ({finding.Name})");
                 }
@@ -188,7 +205,9 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
                 IReadOnlyList<NativeFinding> findings = NativeChecks.Analyze(root, model, checks, filePath, configDirectory);
                 nativeCount = findings.Count;
                 foreach (NativeFinding finding in findings)
+                {
                     CliOutput.Error($"{filePath}({finding.Line},{finding.Column}): {finding.Severity.ToString().ToLowerInvariant()}: {finding.Message}");
+                }
             }
             Document formattedDoc = await CodeFormatter.ReformatAsync(document, options);
             string newText = (await formattedDoc.GetTextAsync()).ToString();

@@ -15,12 +15,17 @@ internal sealed class ExtendedPropertyPatternRewriter : CSharpSyntaxRewriter
             visited.NameColon?.Name is not IdentifierNameSyntax outer ||
             visited.Pattern is not RecursivePatternSyntax { Type: null, Designation: null, PositionalPatternClause: null, PropertyPatternClause: { Subpatterns.Count: 1 } properties } ||
             properties.Subpatterns[0] is not { NameColon.Name: IdentifierNameSyntax inner } nested)
+        {
             return visited;
+        }
 
         // Parse a fresh property pattern so Roslyn constructs its extended member path.
         string text = $"{{ {outer.Identifier.Text}.{inner.Identifier.Text}: {nested.Pattern.WithoutTrivia()} }}";
         if (SyntaxFactory.ParseExpression($"__value is {text}") is not IsPatternExpressionSyntax { Pattern: RecursivePatternSyntax { PropertyPatternClause.Subpatterns.Count: 1 } parsed } || parsed.ContainsDiagnostics)
+        {
             return visited;
+        }
+
         return parsed.PropertyPatternClause!.Subpatterns[0].WithTriviaFrom(visited);
     }
 }

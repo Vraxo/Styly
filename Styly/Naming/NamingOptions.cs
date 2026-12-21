@@ -7,9 +7,13 @@ public sealed class NamingOptions
     public NativeNamingRule Types { get; set; } = new() { IncludeClasses = true, IncludeStructs = true, IncludeInterfaces = true, IncludeEnums = true };
     public NativeNamingRule Members { get; set; } = new() { IncludeMethods = true, IncludeProperties = true, IncludeEvents = true };
     public TestMethodNamingOptions TestMethods { get; set; } = new();
-    public bool HasEnabledRules() => CheckInterfacePrefix || CheckTypesPascalCase || CheckMembersPascalCase ||
+    public bool HasEnabledRules()
+    {
+        return CheckInterfacePrefix || CheckTypesPascalCase || CheckMembersPascalCase ||
         Interfaces.Severity != NamingSeverity.Off || Types.Severity != NamingSeverity.Off || Members.Severity != NamingSeverity.Off ||
         TestMethods.Severity != NamingSeverity.Off;
+    }
+
     public bool CheckInterfacePrefix { get; set; }
     public string InterfacePrefix { get; set; } = "I";
     public bool CheckTypesPascalCase { get; set; }

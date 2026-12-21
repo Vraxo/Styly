@@ -10,14 +10,20 @@ internal sealed class LambdaBodyRewriter(SemanticModel model) : CSharpSyntaxRewr
     public override SyntaxNode? VisitSimpleLambdaExpression(SimpleLambdaExpressionSyntax node)
     {
         if (!TryExpression(node, out ExpressionSyntax? expression))
+        {
             return base.VisitSimpleLambdaExpression(node);
+        }
+
         return node.WithBody(expression!.WithoutTrivia()).NormalizeWhitespace().WithTriviaFrom(node);
     }
 
     public override SyntaxNode? VisitParenthesizedLambdaExpression(ParenthesizedLambdaExpressionSyntax node)
     {
         if (!TryExpression(node, out ExpressionSyntax? expression))
+        {
             return base.VisitParenthesizedLambdaExpression(node);
+        }
+
         return node.WithBody(expression!.WithoutTrivia()).NormalizeWhitespace().WithTriviaFrom(node);
     }
 
@@ -30,7 +36,10 @@ internal sealed class LambdaBodyRewriter(SemanticModel model) : CSharpSyntaxRewr
             node.Block?.Statements.Count != 1 || node.Block.Statements[0] is not ReturnStatementSyntax { Expression: { } value } ||
             value is RefExpressionSyntax or ThrowExpressionSyntax ||
             model.GetTypeInfo(node).ConvertedType is not INamedTypeSymbol { TypeKind: TypeKind.Delegate })
+        {
             return false;
+        }
+
         expression = value;
         return true;
     }
