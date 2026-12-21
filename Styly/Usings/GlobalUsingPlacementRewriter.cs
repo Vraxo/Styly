@@ -16,7 +16,9 @@ internal sealed class GlobalUsingPlacementRewriter : CSharpSyntaxRewriter
             ns.Usings.Any(u => u.Alias is not null || u.StaticKeyword != default || u.GlobalKeyword != default ||
                 u.Name is null || !u.Name.ToString().StartsWith("global::", StringComparison.Ordinal)) ||
             ns.Members.SelectMany(m => m.DescendantNodesAndSelf()).Any(n => n is NameSyntax or BaseNamespaceDeclarationSyntax))
+        {
             return base.VisitCompilationUnit(node);
+        }
 
         BaseNamespaceDeclarationSyntax updated = ns.WithUsings(default);
         return node.WithUsings(ns.Usings).WithMembers(node.Members.Replace(ns, updated));

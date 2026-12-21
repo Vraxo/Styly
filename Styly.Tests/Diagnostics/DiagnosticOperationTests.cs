@@ -35,7 +35,7 @@ public class DiagnosticOperationTests
         DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None);
         result.ExitCode.Should().Be(1);
         result.Findings.Should().ContainSingle().Which.Id.Should().Be("CS8602");
-        calls.Select(args => args[0]).ToArray().Should().Equal(new[] { "build", "format", "build" });
+        calls.Select(args => args[0]).ToArray().Should().Equal(["build", "format", "build"]);
         calls[1].Should().Contain("CA1852");
         calls[1].Should().Contain("xUnit1051");
         calls[1].Should().Contain("xUnit2017");
@@ -130,7 +130,7 @@ public class DiagnosticOperationTests
         Queue<SdkResult> remaining = new(results);
         return new((arguments, _) =>
         {
-            calls.Add(arguments.ToArray());
+            calls.Add([.. arguments]);
             return Task.FromResult(remaining.Dequeue());
         });
     }

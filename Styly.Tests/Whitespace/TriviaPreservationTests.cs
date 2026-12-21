@@ -100,5 +100,8 @@ public class TriviaPreservationTests
         config.Format.Whitespace.IndentSize.Should().Be(4);
     }
 
-    private static int GapAfter(SyntaxToken token) => token.TrailingTrivia.Concat(token.GetNextToken().LeadingTrivia).Count(t => t.IsKind(SyntaxKind.EndOfLineTrivia));
+    private static int GapAfter(SyntaxToken token)
+    {
+        return token.TrailingTrivia.Concat(token.GetNextToken().LeadingTrivia).Count(t => t.IsKind(SyntaxKind.EndOfLineTrivia));
+    }
 }

@@ -15,8 +15,10 @@ public sealed class EditorConfigSettings : CommandSettings
     [Description("Apply available SDK formatting and analyzer fixes in place instead of checking only.")]
     public bool Fix { get; set; }
 
-    public override ValidationResult Validate() =>
-        File.Exists(Path) || Directory.Exists(Path)
+    public override ValidationResult Validate()
+    {
+        return File.Exists(Path) || Directory.Exists(Path)
             ? ValidationResult.Success()
             : ValidationResult.Error("The project, solution, or directory does not exist.");
+    }
 }

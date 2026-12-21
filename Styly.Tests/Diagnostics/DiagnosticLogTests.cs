@@ -69,7 +69,7 @@ public class DiagnosticLogTests
     [Fact]
     public void DiagnosticLog_OnlyConservativeSdkFixesAreOffered()
     {
-        SupportedDiagnostics.Rules.Values.Where(rule => rule.OfferSdkFix).Select(rule => rule.Id).OrderBy(id => id).ToArray().Should().Equal(new[] { "CA1852", "CA1859", "xUnit1051", "xUnit2017" });
+        SupportedDiagnostics.Rules.Values.Where(rule => rule.OfferSdkFix).Select(rule => rule.Id).OrderBy(id => id).ToArray().Should().Equal(["CA1852", "CA1859", "xUnit1051", "xUnit2017"]);
     }
 
     [Fact]

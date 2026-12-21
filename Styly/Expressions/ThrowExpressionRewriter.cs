@@ -14,7 +14,11 @@ internal sealed class ThrowExpressionRewriter : CSharpSyntaxRewriter
         for (int i = 0; i + 1 < statements.Count; i++)
         {
             if (statements[i] is not IfStatementSyntax { Condition: IdentifierNameSyntax condition, Else: null, Statement: ThrowStatementSyntax { Expression: ObjectCreationExpressionSyntax thrown } } statement ||
-                statements[i + 1] is not ReturnStatementSyntax { Expression: LiteralExpressionSyntax literal } result || !Safe(statement) || !Safe(result)) continue;
+                statements[i + 1] is not ReturnStatementSyntax { Expression: LiteralExpressionSyntax literal } result || !Safe(statement) || !Safe(result))
+            {
+                continue;
+            }
+
             ConditionalExpressionSyntax conditional = SyntaxFactory.ConditionalExpression(condition.WithoutTrivia(),
                 SyntaxFactory.ThrowExpression(thrown.WithoutTrivia()), literal.WithoutTrivia());
             var replacement = SyntaxFactory.ReturnStatement(conditional).WithLeadingTrivia(statement.GetLeadingTrivia()).WithTrailingTrivia(result.GetTrailingTrivia());
@@ -22,6 +26,9 @@ internal sealed class ThrowExpressionRewriter : CSharpSyntaxRewriter
         }
         return visited.WithStatements(statements);
     }
-    private static bool Safe(SyntaxNode n) => !n.ContainsDirectives && !n.DescendantTrivia().Concat(n.GetLeadingTrivia()).Concat(n.GetTrailingTrivia()).Any(t =>
+    private static bool Safe(SyntaxNode n)
+    {
+        return !n.ContainsDirectives && !n.DescendantTrivia().Concat(n.GetLeadingTrivia()).Concat(n.GetTrailingTrivia()).Any(t =>
         !t.IsKind(SyntaxKind.WhitespaceTrivia) && !t.IsKind(SyntaxKind.EndOfLineTrivia));
+    }
 }

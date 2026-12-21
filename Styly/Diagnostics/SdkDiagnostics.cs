@@ -6,24 +6,32 @@ public sealed record SdkResult(int ExitCode, string Output);
 
 public static class SdkDiagnostics
 {
-    public static IReadOnlyList<string> BuildArguments(string path) =>
-    [
+    public static IReadOnlyList<string> BuildArguments(string path)
+    {
+        return [
         "build", path, "--no-incremental", "--verbosity", "minimal",
         "-p:EnableNETAnalyzers=true", "-p:AnalysisLevel=latest-all"
     ];
+    }
 
-    public static IReadOnlyList<string> FixArguments(string path, IEnumerable<string>? ruleIds = null) =>
-    [
+    public static IReadOnlyList<string> FixArguments(string path, IEnumerable<string>? ruleIds = null)
+    {
+        return [
         "format", "analyzers", path, "--diagnostics",
-        .. (ruleIds ?? SupportedDiagnostics.FixableRuleIds),
+        .. ruleIds ?? SupportedDiagnostics.FixableRuleIds,
         "--severity", "info", "--verbosity", "minimal"
     ];
+    }
 
-    public static Task<SdkResult> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken) =>
-        RunCoreAsync(arguments, cancellationToken, enableLatestAnalyzers: true);
+    public static Task<SdkResult> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken)
+    {
+        return RunCoreAsync(arguments, cancellationToken, enableLatestAnalyzers: true);
+    }
 
-    public static Task<SdkResult> RunEditorConfigAsync(IEnumerable<string> arguments, CancellationToken cancellationToken) =>
-        RunCoreAsync(arguments, cancellationToken, enableLatestAnalyzers: false);
+    public static Task<SdkResult> RunEditorConfigAsync(IEnumerable<string> arguments, CancellationToken cancellationToken)
+    {
+        return RunCoreAsync(arguments, cancellationToken, enableLatestAnalyzers: false);
+    }
 
     private static async Task<SdkResult> RunCoreAsync(IEnumerable<string> arguments, CancellationToken cancellationToken, bool enableLatestAnalyzers)
     {

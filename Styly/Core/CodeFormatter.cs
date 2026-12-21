@@ -42,7 +42,9 @@ public static class CodeFormatter
         }
 
         if (formatOptions.Whitespace.Preservation.HasAny())
+        {
             root = TriviaPreservation.Capture(root, formatOptions.Whitespace.Preservation);
+        }
 
         if (formatOptions.Expressions.PreferInferredTupleNames || formatOptions.Expressions.PreferInferredAnonymousTypeMemberNames)
         {
@@ -53,19 +55,34 @@ public static class CodeFormatter
             root = new ControlFlowBraceRewriter().Visit(root)!;
         }
         if (formatOptions.Usings.MoveGlobalQualifiedOutsideNamespace)
+        {
             root = new GlobalUsingPlacementRewriter().Visit(root)!;
+        }
+
         root = new AdditionalSyntacticStylesRewriter(formatOptions.Expressions).Visit(root)!;
         if (formatOptions.Expressions.PreferThrowExpressionForLiteralReturn)
+        {
             root = new ThrowExpressionRewriter().Visit(root)!;
+        }
+
         root = new ConservativeModifierRewriter(formatOptions.Modifiers).Visit(root)!;
         if (formatOptions.Expressions.PreferExtendedPropertyPattern)
+        {
             root = new ExtendedPropertyPatternRewriter().Visit(root)!;
+        }
+
         if (formatOptions.Expressions.PreferSimplifiedInterpolation)
+        {
             root = new SimplifiedInterpolationRewriter().Visit(root)!;
+        }
+
         root = new DeclarationBodyRewriter(formatOptions.ExpressionBodies).Visit(root)!;
         root = new ParenthesesRewriter(formatOptions.Parentheses).Visit(root)!;
         if (formatOptions.Expressions.PreferSimpleUsingStatement)
+        {
             root = new SimpleUsingRewriter().Visit(root)!;
+        }
+
         document = document.WithSyntaxRoot(root);
         if (formatOptions.Expressions.PreferIsPatternOverStringCast || formatOptions.Expressions.PreferIsPatternOverStringAsNullCheck)
         {
@@ -105,7 +122,9 @@ public static class CodeFormatter
         root = await document.GetSyntaxRootAsync() ?? throw new InvalidOperationException();
         root = ApplySyntacticRewriters(root, formatOptions);
         if (formatOptions.Whitespace.Preservation.HasAny())
+        {
             root = TriviaPreservation.Restore(root!, formatOptions.Whitespace.LineEndings);
+        }
 
         root = IndentationRewriter.Apply(root!, formatOptions.Whitespace);
         return document.WithSyntaxRoot(root);
@@ -323,11 +342,15 @@ public static class CodeFormatter
         root = new TrailingTriviaTrimmer().Visit(root);
         root = new TokenSpacingCleanupRewriter().Visit(root);
         if (options.Spacing.IndentLabelsOneLevelLess)
+        {
             root = new LabelIndentRewriter().Visit(root);
+        }
+
         return options.Whitespace.LineEndings switch
         {
             LineEndingStyle.Lf => new LineEndingRewriter("\n").Visit(root),
             LineEndingStyle.Crlf => new LineEndingRewriter("\r\n").Visit(root),
+            LineEndingStyle.FormatterDefault => throw new NotImplementedException(),
             _ => root
         };
     }

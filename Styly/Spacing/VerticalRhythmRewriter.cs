@@ -57,7 +57,7 @@ internal class VerticalRhythmRewriter : CSharpSyntaxRewriter
             return items;
         }
 
-        List<T> newItems = [ items[0] ];
+        List<T> newItems = [items[0]];
 
         for (int i = 1; i < items.Count; i++)
         {

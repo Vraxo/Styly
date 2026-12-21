@@ -48,7 +48,10 @@ internal sealed class BlockStyleRewriter(SemanticModel model, ExpressionOptions 
             !SymbolEqualityComparer.Default.Equals(temporary, model.GetSymbolInfo(tempUse).Symbol) ||
             first.FirstAncestorOrSelf<MethodDeclarationSyntax>() is not MethodDeclarationSyntax method ||
             method.DescendantNodes().OfType<IdentifierNameSyntax>().Count(n => SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(n).Symbol, temporary)) != 1)
+        {
             return false;
+        }
+
         replacement = SyntaxFactory.ParseStatement($"({x.Identifier.Text}, {y.Identifier.Text}) = ({y.Identifier.Text}, {x.Identifier.Text});");
         return !replacement.ContainsDiagnostics;
     }
@@ -63,7 +66,10 @@ internal sealed class BlockStyleRewriter(SemanticModel model, ExpressionOptions 
             model.GetDeclaredSymbol(variable) is not ILocalSymbol local || !SymbolEqualityComparer.Default.Equals(local, model.GetSymbolInfo(identifier).Symbol) ||
             model.GetSymbolInfo(invocation).Symbol is not IMethodSymbol { Parameters.Length: 1 } method || method.Parameters[0].RefKind != RefKind.Out ||
             method.Parameters[0].Type.SpecialType != SpecialType.System_Int32)
+        {
             return false;
+        }
+
         var declarationExpression = SyntaxFactory.DeclarationExpression(type.WithoutTrivia(), SyntaxFactory.SingleVariableDesignation(variable.Identifier.WithLeadingTrivia(default(SyntaxTriviaList)).WithTrailingTrivia(default(SyntaxTriviaList))));
         replacement = statement.ReplaceNode(argument, argument.WithExpression(declarationExpression));
         return true;
@@ -81,13 +87,31 @@ internal sealed class BlockStyleRewriter(SemanticModel model, ExpressionOptions 
             s.Sections[1] is not { Labels.Count: 1, Statements.Count: 1 } second || second.Labels[0] is not DefaultSwitchLabelSyntax ||
             second.Statements[0] is not ReturnStatementSyntax { Expression: LiteralExpressionSyntax b } ||
             !IntConstant(constant) || !IntConstant(a) || !IntConstant(b))
+        {
             return false;
+        }
+
         replacement = SyntaxFactory.ParseStatement($"return {input.WithoutTrivia()} switch {{ {constant.WithoutTrivia()} => {a.WithoutTrivia()}, _ => {b.WithoutTrivia()} }};");
         return !replacement.ContainsDiagnostics;
     }
 
-    private bool IntConstant(ExpressionSyntax e) => model.GetConstantValue(e) is { HasValue: true, Value: int };
-    private static bool IntVariable(ISymbol s) => s is ILocalSymbol { RefKind: RefKind.None, Type.SpecialType: SpecialType.System_Int32 } or IParameterSymbol { RefKind: RefKind.None, Type.SpecialType: SpecialType.System_Int32 };
-    private static bool UncapturedMethod(SyntaxNode n) => n.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { Body: { } body } && !body.DescendantNodes().Any(x => x is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax);
-    private static bool Safe(SyntaxNode n) => !n.ContainsDirectives && !n.DescendantTrivia().Concat(n.GetLeadingTrivia()).Concat(n.GetTrailingTrivia()).Any(t => !t.IsKind(SyntaxKind.WhitespaceTrivia) && !t.IsKind(SyntaxKind.EndOfLineTrivia));
+    private bool IntConstant(ExpressionSyntax e)
+    {
+        return model.GetConstantValue(e) is { HasValue: true, Value: int };
+    }
+
+    private static bool IntVariable(ISymbol s)
+    {
+        return s is ILocalSymbol { RefKind: RefKind.None, Type.SpecialType: SpecialType.System_Int32 } or IParameterSymbol { RefKind: RefKind.None, Type.SpecialType: SpecialType.System_Int32 };
+    }
+
+    private static bool UncapturedMethod(SyntaxNode n)
+    {
+        return n.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { Body: { } body } && !body.DescendantNodes().Any(x => x is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax);
+    }
+
+    private static bool Safe(SyntaxNode n)
+    {
+        return !n.ContainsDirectives && !n.DescendantTrivia().Concat(n.GetLeadingTrivia()).Concat(n.GetTrailingTrivia()).Any(t => !t.IsKind(SyntaxKind.WhitespaceTrivia) && !t.IsKind(SyntaxKind.EndOfLineTrivia));
+    }
 }

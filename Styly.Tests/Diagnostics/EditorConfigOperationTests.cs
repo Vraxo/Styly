@@ -34,7 +34,7 @@ public class EditorConfigOperationTests
         Styly.Cli.EditorConfigSettings settings = new();
         settings.Fix.Should().BeFalse();
         settings.Validate().Successful.Should().BeTrue();
-        settings.Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString());
+        settings.Path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         settings.Validate().Successful.Should().BeFalse();
     }
 
