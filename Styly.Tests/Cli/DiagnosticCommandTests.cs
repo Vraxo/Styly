@@ -92,11 +92,19 @@ public class DiagnosticCommandTests
         }
     }
 
+    // MemberData rather than InlineData: an InlineData argument must be an
+    // array creation of the attribute parameter type (object[]), so passing
+    // a string[] for the args case is CS0182 however it is spelled.
+    public static IEnumerable<object[]> OnlyOrIncludeWithoutFixCases()
+    {
+        yield return new object[] { new string[] { "--only", "xUnit1051" } };
+        yield return new object[] { new string[] { "--include", "Foo.cs" } };
+        yield return new object[] { new string[] { "--only=xUnit1051" } };
+        yield return new object[] { new string[] { "format", "--only", "xUnit1051" } };
+    }
+
     [Theory]
-    [InlineData(new string[] { "--only", "xUnit1051" })]
-    [InlineData(new string[] { "--include", "Foo.cs" })]
-    [InlineData(new string[] { "--only=xUnit1051" })]
-    [InlineData(new string[] { "format", "--only", "xUnit1051" })]
+    [MemberData(nameof(OnlyOrIncludeWithoutFixCases))]
     public async Task OnlyOrIncludeWithoutFixSubcommandIsRejectedInsteadOfFormatting(string[] args)
     {
         // Regression: bare `styly --only xUnit1051` (no `fix`) used to fall
