@@ -22,7 +22,7 @@ public static class Program
             config.AddCommand<CheckCommand>("check")
                 .WithDescription("Reports supported compiler/analyzer diagnostics and actionable guidance.");
             config.AddCommand<FixCommand>("fix")
-                .WithDescription($"Applies available code fixes for {string.Join("/", SupportedDiagnostics.FixableRuleIds)} and reports remaining diagnostics.");
+                .WithDescription($"Applies available code fixes for {string.Join("/", SupportedDiagnostics.FixableRuleIds)} and reports remaining diagnostics. Use --only/--include to trial a single rule/file.");
             config.AddCommand<EditorConfigCommand>("editorconfig")
                 .WithDescription("Check or apply SDK-supported EditorConfig formatting and analyzer fixes.");
             config.AddCommand<InitCommand>("init")

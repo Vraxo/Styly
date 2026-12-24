@@ -68,6 +68,37 @@ rule does not suppress SDK output, change project files, or turn a failed build
 into a success. If no fixes are enabled, `fix` only builds and reports.
 Normal project analyzer configuration and suppressions still determine what the SDK emits.
 
+### Trialing a single fix in isolation (`--only` / `--include`)
+
+```powershell
+# Fix only xUnit1051 (pass TestContext.Current.CancellationToken), nothing else:
+styly fix MyTests.csproj --only xUnit1051
+
+# ... and only in one file, so other diagnostics in that file stay untouched:
+styly fix MyTests.csproj --only xUnit1051 --include Tests\ObjectiveSessionTests.cs
+```
+
+`--only <ruleId>` is repeatable or comma-separated (`--only CA1852,xUnit1051`) and
+case-insensitive. It accepts only the automatically fixable rules (CA1852, CA1859,
+xUnit1051, xUnit2017); an unknown or non-fixable ID fails before any build runs and
+changes nothing. `--only` applies just the named rule's preference from
+`.styly.toml` and ignores every other rule for both fixing and the final reported
+findings, without editing the file: a rule set to `"fix"` is fixed, `"check"` is
+reported but not fixed, and `"off"` is ignored entirely. So to trial the xUnit1051
+fix, leave `diagnostics.testing.use_test_cancellation_token = "fix"` (the default)
+in the file and add `--only xUnit1051`; other `"fix"` preferences in the file are
+not applied by that run. Without `--only`, all per-rule file preferences above
+apply as usual.
+
+`--include <file>` (repeatable or comma-separated, globs allowed) is passed through
+to `dotnet format analyzers --include`, so only those files are modified; the
+pre/post-fix builds still cover the whole project/solution. A path may be given
+relative to the current directory or to the project/solution directory, or as an
+absolute path inside it. Combined with `--only` it isolates one rule in one file:
+exit code 0 then means that rule's findings are gone after a successful rebuild,
+not that the project is free of other diagnostics. `--only`/`--include` are accepted
+by `fix` only; using them with `check` or `--log` is an exit-code-2 error.
+
 ## Coverage and automatic fixes
 
 | ID | Support |
@@ -88,7 +119,8 @@ Normal project analyzer configuration and suppressions still determine what the 
 
 `fix` first builds the target. If that fails, it reports the build and does not run fixes.
 Otherwise it runs `dotnet format analyzers` restricted to the configured fixable rules
-(CA1852, CA1859, xUnit1051, and xUnit2017 by default), then rebuilds and reports remaining supported
+(CA1852, CA1859, xUnit1051, and xUnit2017 by default — or just the `--only` rules when
+trialling one fix), then rebuilds and reports remaining supported
 diagnostics. It doesn't claim a fix when the installed SDK or the target
 project's analyzers have no applicable provider.
 It does not change compiler or analyzer settings on disk, suppress diagnostics, or

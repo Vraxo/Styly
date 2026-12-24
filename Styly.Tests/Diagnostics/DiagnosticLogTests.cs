@@ -73,6 +73,35 @@ public class DiagnosticLogTests
     }
 
     [Fact]
+    public void DiagnosticLog_OnlySelectionIsCanonicalizedAndValidated()
+    {
+        SupportedDiagnostics.NormalizeOnly(["xunit1051, CA1852", "xUnit1051"])
+            .Should().Equal(new[] { "CA1852", "xUnit1051" });
+        SupportedDiagnostics.NormalizeOnly([]).Should().BeEmpty();
+        SupportedDiagnostics.NormalizeOnly(null).Should().BeEmpty();
+        ((Action)(() => SupportedDiagnostics.NormalizeOnly(["CS8602"]))).Should().Throw<InvalidDataException>();
+        ((Action)(() => SupportedDiagnostics.NormalizeOnly(["NOPE9999"]))).Should().Throw<InvalidDataException>();
+        // --only applies the named rule's file preference, and nothing else's.
+        Styly.Core.DiagnosticOptions options = new() { Testing = new() { UseTestCancellationToken = "off" } };
+        SupportedDiagnostics.EnabledFixes(options, ["xUnit1051"]).Should().BeEmpty();
+        SupportedDiagnostics.EnabledFixes(options).Should().NotContain("xUnit1051");
+        options.Testing.UseTestCancellationToken = "fix";
+        SupportedDiagnostics.EnabledFixes(options, ["xUnit1051"]).Should().Equal(new[] { "xUnit1051" });
+        SupportedDiagnostics.EnabledFindings("warning xUnit1051: Use token\nwarning CA1852: Seal A", options, ["xUnit1051"])
+            .Should().ContainSingle().Which.Id.Should().Be("xUnit1051");
+    }
+
+    [Fact]
+    public void DiagnosticLog_FixArgumentsCanRestrictToOneRuleAndOneFile()
+    {
+        string[] arguments = SdkDiagnostics.FixArguments("App.csproj", ["xUnit1051"], ["Tests/Foo.cs"]).ToArray();
+        arguments.Should().Contain("xUnit1051");
+        arguments.Should().NotContain("CA1852");
+        // --include and its paths come last, as separate argv entries.
+        arguments.SkipWhile(arg => arg != "--include").Should().Equal(new[] { "--include", "Tests/Foo.cs" });
+    }
+
+    [Fact]
     public void DiagnosticLog_ProjectPathIsPassedAsSingleArgument()
     {
         const string path = "/repo with spaces/App.csproj";

@@ -125,6 +125,62 @@ public class DiagnosticOperationTests
         calls.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task DiagnosticOperation_OnlyRuleTrialsOneFixInOneFileAndIgnoresOtherRules()
+    {
+        List<string[]> calls = [];
+        DiagnosticOperation operation = Fake(calls,
+            new SdkResult(0, "warning xUnit1051: Use token"),
+            new SdkResult(0, "Fixed"),
+            new SdkResult(0, "warning CA1852: Seal A\nwarning xUnit1051: Still present"));
+        // Both rules are "fix" in the file, but `--only xUnit1051` must trial
+        // only that rule's preference (and only in the included file).
+        Styly.Core.DiagnosticOptions options = new()
+        {
+            Testing = new() { UseTestCancellationToken = "fix" },
+            Types = new() { SealInternalTypes = "fix" }
+        };
+        DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None, options,
+            onlyRuleIds: ["xunit1051"], includeFiles: ["Tests/Foo.cs"]);
+        result.ExitCode.Should().Be(1);
+        result.Findings.Should().ContainSingle().Which.Id.Should().Be("xUnit1051");
+        calls.Select(args => args[0]).ToArray().Should().Equal(new[] { "build", "format", "build" });
+        calls[1].Should().Contain("xUnit1051");
+        calls[1].Should().NotContain("CA1852");
+        calls[1].Should().NotContain("CA1859");
+        calls[1].Should().NotContain("xUnit2017");
+        calls[1].Should().Contain("--include");
+        calls[1].Should().Contain("Tests/Foo.cs");
+    }
+
+    [Fact]
+    public async Task DiagnosticOperation_OnlyRespectsCheckPreferenceAndDoesNotFix()
+    {
+        List<string[]> calls = [];
+        DiagnosticOperation operation = Fake(calls,
+            new SdkResult(0, "warning xUnit1051: Use token\nwarning CA1852: Seal A"));
+        // `--only` applies the file preference: "check" reports the named rule
+        // without fixing it, and the other rule is ignored entirely.
+        Styly.Core.DiagnosticOptions options = new() { Testing = new() { UseTestCancellationToken = "check" } };
+        DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None, options,
+            onlyRuleIds: ["xUnit1051"]);
+        result.ExitCode.Should().Be(1);
+        result.Findings.Should().ContainSingle().Which.Id.Should().Be("xUnit1051");
+        calls.Should().ContainSingle().Which[0].Should().Be("build");
+    }
+
+    [Theory]
+    [InlineData("CS8602")]
+    [InlineData("NOPE9999")]
+    public async Task DiagnosticOperation_OnlyRejectsUnknownOrNonFixableRulesBeforeBuild(string ruleId)
+    {
+        List<string[]> calls = [];
+        DiagnosticOperation operation = Fake(calls);
+        await ((Func<Task>)(() => operation.RunAsync("App.csproj", true, CancellationToken.None,
+            null, onlyRuleIds: [ruleId]))).Should().ThrowExactlyAsync<InvalidDataException>();
+        calls.Should().BeEmpty();
+    }
+
     private static DiagnosticOperation Fake(List<string[]> calls, params SdkResult[] results)
     {
         Queue<SdkResult> remaining = new(results);

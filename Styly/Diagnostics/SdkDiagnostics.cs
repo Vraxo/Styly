@@ -12,12 +12,33 @@ public static class SdkDiagnostics
         "-p:EnableNETAnalyzers=true", "-p:AnalysisLevel=latest-all"
     ];
 
-    public static IReadOnlyList<string> FixArguments(string path, IEnumerable<string>? ruleIds = null) =>
+    public static IReadOnlyList<string> FixArguments(string path, IEnumerable<string>? ruleIds = null, IEnumerable<string>? includeFiles = null) =>
     [
         "format", "analyzers", path, "--diagnostics",
         .. (ruleIds ?? SupportedDiagnostics.FixableRuleIds),
-        "--severity", "info", "--verbosity", "minimal"
+        "--severity", "info", "--verbosity", "minimal",
+        .. IncludeArguments(includeFiles)
     ];
+
+    // `--include` takes a space-separated list of relative paths/globs in
+    // `dotnet format`; keep it last so following options cannot be mistaken
+    // for include values. Each path is a separate argv entry (no shell).
+    private static IEnumerable<string> IncludeArguments(IEnumerable<string>? includeFiles)
+    {
+        if (includeFiles is null)
+            yield break;
+
+        string[] files = includeFiles
+            .SelectMany(value => value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (files.Length == 0)
+            yield break;
+
+        yield return "--include";
+        foreach (string file in files)
+            yield return file;
+    }
 
     public static Task<SdkResult> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken) =>
         RunCoreAsync(arguments, cancellationToken, enableLatestAnalyzers: true);
