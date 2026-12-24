@@ -53,15 +53,59 @@ public static class SupportedDiagnostics
         }
     }
 
-    public static IReadOnlyList<string> EnabledFixes(Styly.Core.DiagnosticOptions options)
+    /// <summary>
+    /// Normalizes a <c>--only</c> selection to canonical fixable rule IDs, in stable order.
+    /// Accepts repeated and comma-separated values, case-insensitively (e.g. <c>xunit1051</c>).
+    /// </summary>
+    public static IReadOnlyList<string> NormalizeOnly(IEnumerable<string>? onlyRuleIds)
+    {
+        if (onlyRuleIds is null)
+            return [];
+
+        HashSet<string> selected = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string value in onlyRuleIds)
+        {
+            foreach (string part in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!Rules.TryGetValue(part, out var rule))
+                    throw new InvalidDataException(
+                        $"Unknown diagnostic rule '{part}' for --only. Fixable rules are: {string.Join(", ", FixableRuleIds)}.");
+                if (!rule.OfferSdkFix)
+                    throw new InvalidDataException(
+                        $"{rule.Id} has no automatic fix; --only accepts only: {string.Join(", ", FixableRuleIds)}.");
+                selected.Add(rule.Id);
+            }
+        }
+
+        return FixableRuleIds.Where(selected.Contains).ToArray();
+    }
+
+    public static IReadOnlyList<string> EnabledFixes(Styly.Core.DiagnosticOptions options, IEnumerable<string>? onlyRuleIds = null)
     {
         var actions = Actions(options);
+        IReadOnlyList<string> only = NormalizeOnly(onlyRuleIds);
+        if (only.Count > 0)
+        {
+            // `--only` scopes the run to the named rule(s) using their
+            // .styly.toml preferences: only a rule already set to "fix" is
+            // fixed ("check" is report-only, "off" is ignored), and no other
+            // rule is fixed. The config file itself is never edited.
+            return only.Where(id => actions[id] == "fix").ToArray();
+        }
+
         return FixableRuleIds.Where(id => actions[id] == "fix").ToArray();
     }
 
-    public static IReadOnlyList<DiagnosticFinding> EnabledFindings(string log, Styly.Core.DiagnosticOptions options)
+    public static IReadOnlyList<DiagnosticFinding> EnabledFindings(string log, Styly.Core.DiagnosticOptions options, IEnumerable<string>? onlyRuleIds = null)
     {
         var actions = Actions(options);
+        IReadOnlyList<string> only = NormalizeOnly(onlyRuleIds);
+        if (only.Count > 0)
+        {
+            HashSet<string> selected = new(only, StringComparer.OrdinalIgnoreCase);
+            return DiagnosticLog.Parse(log).Where(f => selected.Contains(f.Id) && actions[f.Id] != "off").ToArray();
+        }
+
         return DiagnosticLog.Parse(log).Where(f => actions[f.Id] != "off").ToArray();
     }
 }

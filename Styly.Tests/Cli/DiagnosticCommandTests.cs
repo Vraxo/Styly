@@ -44,6 +44,54 @@ public class DiagnosticCommandTests
         }
     }
 
+    [Theory]
+    [InlineData("CS8602")]
+    [InlineData("NOPE9999")]
+    public async Task FixOnly_UnknownOrNonFixableRuleIsRejectedBeforeAnyBuild(string ruleId)
+    {
+        string project = System.IO.Path.GetTempFileName();
+        try
+        {
+            (await Styly.Cli.Program.Main(["fix", project, "--only", ruleId])).Should().Be(2);
+        }
+        finally
+        {
+            File.Delete(project);
+        }
+    }
+
+    [Fact]
+    public async Task FixOnly_IsRejectedForCheckWithoutModifyingTheLog()
+    {
+        string log = System.IO.Path.GetTempFileName();
+        const string original = "warning xUnit1051: Use token";
+        try
+        {
+            await File.WriteAllTextAsync(log, original);
+            (await Styly.Cli.Program.Main(["check", "--log", log, "--only", "xUnit1051"])).Should().Be(2);
+            (await File.ReadAllTextAsync(log)).Should().Be(original);
+        }
+        finally
+        {
+            File.Delete(log);
+        }
+    }
+
+    [Fact]
+    public async Task FixInclude_MissingFileIsRejectedBeforeAnyBuild()
+    {
+        string project = System.IO.Path.GetTempFileName();
+        try
+        {
+            string missing = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString(), "Missing.cs");
+            (await Styly.Cli.Program.Main(["fix", project, "--only", "xUnit1051", "--include", missing])).Should().Be(2);
+        }
+        finally
+        {
+            File.Delete(project);
+        }
+    }
+
     [Fact]
     public async Task FixLog_IsRejectedWithoutModifyingTheLog()
     {

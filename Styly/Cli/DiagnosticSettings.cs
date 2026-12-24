@@ -14,6 +14,14 @@ public sealed class DiagnosticSettings : CommandSettings
     [Description("Check a saved build/publish log instead of running the SDK (check only).")]
     public string? Log { get; set; }
 
+    [CommandOption("--only <ruleId>")]
+    [Description("Limit this run to this diagnostic rule (repeatable or comma-separated, e.g. xUnit1051; 'fix' only), applying its .styly.toml preference ('fix' fixes it, 'check' reports only, 'off' ignores it) and ignoring all other rules. The file is not edited.")]
+    public string[] Only { get; set; } = [];
+
+    [CommandOption("--include <file>")]
+    [Description("Only apply fixes to this file or folder, relative to the project/solution (repeatable or comma-separated; globs allowed; 'fix' only). Passed to 'dotnet format analyzers --include'.")]
+    public string[] Include { get; set; } = [];
+
     public override ValidationResult Validate()
     {
         if (Log is not null)
