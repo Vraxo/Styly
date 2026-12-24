@@ -82,6 +82,36 @@ public class TestCancellationTokenFixerTests
     }
 
     [Fact]
+    public void ParseSarif_LineColumnRegion_ExtractsSiteWithLineFields()
+    {
+        // Some SARIF writers omit charOffset/charLength and only carry
+        // line/column fields (with SARIF defaults for the rest).
+        const string sarif = """{"runs":[{"results":[{"ruleId":"xUnit1051","locations":[{"physicalLocation":{"artifactLocation":{"uri":"/repo/ThemeTests.cs"},"region":{"startLine":3,"startColumn":7,"endLine":3,"endColumn":22}}}]}]}]}""";
+        IReadOnlyList<CancellationTokenFixSite> sites = TestCancellationTokenFixer.ParseSarif(sarif);
+        sites.Should().ContainSingle().Which.Should().Be(
+            new CancellationTokenFixSite(Path.GetFullPath("/repo/ThemeTests.cs"), -1, 0, 3, 7, 3, 22));
+    }
+
+    [Fact]
+    public async Task ApplyToFile_LineColumnSite_ResolvesSpanAndFixes()
+    {
+        string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".cs");
+        try
+        {
+            await File.WriteAllTextAsync(file, "await LoadAsync(path);\n");
+            // Line 1, columns 7..22 (endColumn exclusive) is "LoadAsync(path)".
+            TokenFixFileResult result = TestCancellationTokenFixer.ApplyToFile(file,
+                [new(file, -1, 0, 1, 7, 1, 22)]);
+            result.FixedCount.Should().Be(1);
+            (await File.ReadAllTextAsync(file)).Should().Be("await LoadAsync(path, Xunit.TestContext.Current.CancellationToken);\n");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
     public void ParseSarif_MalformedJson_ReturnsNoSites()
     {
         TestCancellationTokenFixer.ParseSarif("not json").Should().BeEmpty();
