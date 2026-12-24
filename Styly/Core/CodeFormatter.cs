@@ -244,8 +244,8 @@ public static class CodeFormatter
 
         if (options.Optimization.PreferNullPatterns)
         {
-            (SemanticModel _, SyntaxNode? root) = await GetContext(document);
-            document = document.WithSyntaxRoot(new NullCheckPatternRewriter().Visit(root));
+            (SemanticModel model, SyntaxNode? root) = await GetContext(document);
+            document = document.WithSyntaxRoot(new NullCheckPatternRewriter(model).Visit(root));
         }
 
         if (options.JsInterop.GuardUnguardedCalls)
