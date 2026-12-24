@@ -8,8 +8,25 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace Styly.Testing;
 
-/// <summary>One xUnit1051 diagnostic location, as reported in a SARIF error log.</summary>
-public sealed record CancellationTokenFixSite(string FilePath, int CharOffset, int CharLength);
+/// <summary>
+/// One xUnit1051 diagnostic location, as reported in a SARIF error log.
+/// <see cref="CharOffset"/> is -1 when the log only carries line/column
+/// region fields; the span is then computed from those against the file text.
+/// </summary>
+public sealed record CancellationTokenFixSite(
+    string FilePath,
+    int CharOffset,
+    int CharLength,
+    int StartLine = 0,
+    int StartColumn = 0,
+    int EndLine = 0,
+    int EndColumn = 0);
+
+/// <summary>Outcome of applying the native rewrite to one file.</summary>
+public sealed record TokenFixFileResult(int FixedCount, int SkippedNamedArguments, int SkippedUnmatched);
+
+/// <summary>Outcome of a text rewrite, including skip reasons.</summary>
+public sealed record TokenRewriteResult(string Text, int FixedCount, int SkippedNamedArguments, int SkippedUnmatched);
 
 /// <summary>
 /// Conservative native fallback for xUnit1051 ("pass
@@ -45,7 +62,7 @@ public static class TestCancellationTokenFixer
 
     /// <summary>
     /// Extracts xUnit1051 invocation spans from SARIF error-log JSON.
-    /// Results without exact character offsets are skipped.
+    /// Results with neither character offsets nor a start line are skipped.
     /// </summary>
     public static IReadOnlyList<CancellationTokenFixSite> ParseSarif(string? sarifJson)
     {
@@ -102,6 +119,13 @@ public static class TestCancellationTokenFixer
     /// </summary>
     public static (string Text, int FixedCount) Rewrite(string sourceText, IEnumerable<(int Start, int Length)> spans)
     {
+        TokenRewriteResult result = RewriteDetailed(sourceText, spans);
+        return (result.Text, result.FixedCount);
+    }
+
+    /// <summary>Like <see cref="Rewrite"/>, but also reports why spans were skipped.</summary>
+    public static TokenRewriteResult RewriteDetailed(string sourceText, IEnumerable<(int Start, int Length)> spans)
+    {
         List<(int Start, int Length)> ordered = spans
             .Where(span => span.Start >= 0 && span.Length > 0 && span.Start + span.Length <= sourceText.Length)
             .Distinct()
@@ -112,13 +136,18 @@ public static class TestCancellationTokenFixer
         List<(int Start, int Length, int Delta)> applied = [];
         string text = sourceText;
         int fixedCount = 0;
+        int skippedNamedArguments = 0;
+        int skippedUnmatched = 0;
         foreach ((int start, int length) in ordered)
         {
             int adjustedLength = length + applied
                 .Where(edit => edit.Start >= start && edit.Start < start + length)
                 .Sum(edit => edit.Delta);
             if (adjustedLength <= 0 || start + adjustedLength > text.Length)
+            {
+                skippedUnmatched++;
                 continue;
+            }
 
             SyntaxTree tree = CSharpSyntaxTree.ParseText(text);
             SyntaxNode? node = tree.GetRoot().FindNode(new TextSpan(start, adjustedLength));
@@ -126,12 +155,20 @@ public static class TestCancellationTokenFixer
                 || invocation.Span.Start != start
                 || invocation.Span.Length != adjustedLength)
             {
+                skippedUnmatched++;
                 continue;
             }
 
-            InvocationExpressionSyntax? rewritten = RewriteInvocation(invocation);
+            (InvocationExpressionSyntax? rewritten, bool namedArgumentSkip) = RewriteInvocation(invocation);
             if (rewritten is null)
+            {
+                if (namedArgumentSkip)
+                    skippedNamedArguments++;
+                else
+                    skippedUnmatched++;
+
                 continue;
+            }
 
             string replacement = rewritten.ToString();
             int delta = replacement.Length - adjustedLength;
@@ -140,14 +177,20 @@ public static class TestCancellationTokenFixer
             fixedCount++;
         }
 
-        return (text, fixedCount);
+        return new(text, fixedCount, skippedNamedArguments, skippedUnmatched);
     }
 
-    /// <summary>Applies <see cref="Rewrite"/> to one file on disk. Returns the number of call sites fixed (0 when the file cannot be decoded safely).</summary>
-    public static int ApplyToFile(string filePath, IReadOnlyList<CancellationTokenFixSite> sites)
+    /// <summary>
+    /// Applies <see cref="RewriteDetailed"/> to one file on disk, resolving
+    /// each site's span from its character offset when present and from its
+    /// line/column region otherwise. A file that cannot be decoded safely
+    /// reports all sites as unmatched.
+    /// </summary>
+    public static TokenFixFileResult ApplyToFile(string filePath, IReadOnlyList<CancellationTokenFixSite> sites)
     {
+        TokenFixFileResult unmatched = new(0, 0, sites.Count);
         if (sites.Count == 0 || !File.Exists(filePath))
-            return 0;
+            return unmatched;
 
         byte[] bytes;
         try
@@ -156,18 +199,71 @@ public static class TestCancellationTokenFixer
         }
         catch (IOException)
         {
-            return 0;
+            return unmatched;
         }
 
         if (!TryDecode(bytes, out string text, out Encoding encoding))
-            return 0;
+            return unmatched;
 
-        (string newText, int fixedCount) = Rewrite(text, sites.Select(site => (site.CharOffset, site.CharLength)));
-        if (fixedCount == 0 || newText == text)
-            return 0;
+        SourceText sourceText = SourceText.From(text);
+        List<(int Start, int Length)> spans = [];
+        int unresolved = 0;
+        foreach (CancellationTokenFixSite site in sites)
+        {
+            if (TryResolveSpan(sourceText, site, out (int Start, int Length) span))
+                spans.Add(span);
+            else
+                unresolved++;
+        }
 
-        File.WriteAllText(filePath, newText, encoding);
-        return fixedCount;
+        TokenRewriteResult result = RewriteDetailed(text, spans);
+        if (result.FixedCount > 0 && result.Text != text)
+            File.WriteAllText(filePath, result.Text, encoding);
+
+        return new(result.FixedCount, result.SkippedNamedArguments, result.SkippedUnmatched + unresolved);
+    }
+
+    private static bool TryResolveSpan(SourceText text, CancellationTokenFixSite site, out (int Start, int Length) span)
+    {
+        span = (-1, 0);
+        if (site.CharOffset >= 0 && site.CharLength > 0)
+        {
+            if (site.CharOffset + site.CharLength > text.Length)
+                return false;
+
+            span = (site.CharOffset, site.CharLength);
+            return true;
+        }
+
+        if (site.StartLine < 1)
+            return false;
+
+        int startColumn = site.StartColumn > 0 ? site.StartColumn : 1;
+        int endLine = site.EndLine > 0 ? site.EndLine : site.StartLine;
+        if (site.StartLine > text.Lines.Count || endLine > text.Lines.Count)
+            return false;
+
+        int start = text.Lines[site.StartLine - 1].Start + (startColumn - 1);
+        int end;
+        if (site.EndColumn > 0)
+        {
+            // SARIF endColumn points just past the last character of the region.
+            end = text.Lines[endLine - 1].Start + (site.EndColumn - 1);
+        }
+        else if (site.CharLength > 0)
+        {
+            end = start + site.CharLength;
+        }
+        else
+        {
+            return false;
+        }
+
+        if (start < 0 || end <= start || end > text.Length)
+            return false;
+
+        span = (start, end - start);
+        return true;
     }
 
     /// <summary>
@@ -223,11 +319,11 @@ public static class TestCancellationTokenFixer
         return false;
     }
 
-    private static InvocationExpressionSyntax? RewriteInvocation(InvocationExpressionSyntax invocation)
+    private static (InvocationExpressionSyntax? Node, bool NamedArgumentSkip) RewriteInvocation(InvocationExpressionSyntax invocation)
     {
         SeparatedSyntaxList<ArgumentSyntax> arguments = invocation.ArgumentList.Arguments;
         if (arguments.Any(argument => argument.Expression.ToString().Contains("TestContext.Current", StringComparison.Ordinal)))
-            return null;
+            return (null, false);
 
         int placeholder = FindPlaceholderArgument(arguments);
         if (placeholder >= 0)
@@ -241,8 +337,8 @@ public static class TestCancellationTokenFixer
             SeparatedSyntaxList<ArgumentSyntax> replacedArguments = SyntaxFactory.SeparatedList(
                 arguments.Select((argument, index) => index == placeholder ? fixedArgument : argument),
                 arguments.GetSeparators());
-            return invocation.WithArgumentList(
-                invocation.ArgumentList.WithArguments(replacedArguments));
+            return (invocation.WithArgumentList(
+                invocation.ArgumentList.WithArguments(replacedArguments)), false);
         }
 
         // No token argument to replace. Appending a positional token is only
@@ -250,13 +346,13 @@ public static class TestCancellationTokenFixer
         // would make a following positional argument a compile error
         // (CS8323), and the token parameter's name is not known here.
         if (arguments.Any(argument => argument.NameColon is not null))
-            return null;
+            return (null, true);
 
         ArgumentSyntax tokenArgument = SyntaxFactory.Argument(SyntaxFactory.ParseExpression(TokenExpression));
         if (arguments.Count > 0)
             tokenArgument = tokenArgument.WithLeadingTrivia(SyntaxFactory.Whitespace(" "));
 
-        return invocation.WithArgumentList(invocation.ArgumentList.AddArguments(tokenArgument));
+        return (invocation.WithArgumentList(invocation.ArgumentList.AddArguments(tokenArgument)), false);
     }
 
     private static int FindPlaceholderArgument(SeparatedSyntaxList<ArgumentSyntax> arguments)
@@ -414,20 +510,33 @@ public static class TestCancellationTokenFixer
             }
 
             if (!physical.TryGetProperty("region", out JsonElement region)
-                || region.ValueKind != JsonValueKind.Object
-                || !region.TryGetProperty("charOffset", out JsonElement offsetElement)
-                || offsetElement.ValueKind != JsonValueKind.Number
-                || !offsetElement.TryGetInt32(out int charOffset)
-                || !region.TryGetProperty("charLength", out JsonElement lengthElement)
-                || lengthElement.ValueKind != JsonValueKind.Number
-                || !lengthElement.TryGetInt32(out int charLength))
+                || region.ValueKind != JsonValueKind.Object)
             {
                 continue;
             }
 
+            // Producers differ: Roslyn's log usually carries charOffset/
+            // charLength, other SARIF writers only line/column fields
+            // (startColumn/endLine/endColumn may be omitted per SARIF
+            // defaults). Keep whichever is present; ApplyToFile resolves.
+            int charOffset = GetInt(region, "charOffset", -1);
+            int charLength = GetInt(region, "charLength", 0);
+            int startLine = GetInt(region, "startLine", 0);
+            if (charOffset < 0 && startLine < 1)
+                continue;
+
             string? path = NormalizeUri(uriElement.GetString()!);
             if (path is not null)
-                return new(path, charOffset, charLength);
+            {
+                return new(
+                    path,
+                    charOffset,
+                    charLength,
+                    startLine,
+                    GetInt(region, "startColumn", 0),
+                    GetInt(region, "endLine", 0),
+                    GetInt(region, "endColumn", 0));
+            }
         }
 
         return null;
@@ -447,6 +556,11 @@ public static class TestCancellationTokenFixer
         if (string.IsNullOrWhiteSpace(path))
             return null;
 
+        // Keep relative URIs relative: the caller resolves them against
+        // the project directory, not the process working directory.
+        if (!Path.IsPathRooted(path))
+            return path;
+
         try
         {
             return Path.GetFullPath(path);
@@ -456,4 +570,11 @@ public static class TestCancellationTokenFixer
             return null;
         }
     }
+
+    private static int GetInt(JsonElement element, string propertyName, int fallback) =>
+        element.TryGetProperty(propertyName, out JsonElement value)
+        && value.ValueKind == JsonValueKind.Number
+        && value.TryGetInt32(out int result)
+            ? result
+            : fallback;
 }

@@ -78,30 +78,51 @@ public sealed class DiagnosticOperation
             return (after, null);
 
         int fixedCount = 0;
+        int sarifSites = 0;
+        int skippedNamedArguments = 0;
+        int skippedUnmatched = 0;
         foreach (string projectFile in locatedFiles
             .Select(FindProjectFile)
             .OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray())
         {
-            fixedCount += await ApplyNativeTestCancellationTokenFixesAsync(projectFile, cancellationToken);
+            (int projectFixed, int projectSites, int projectNamed, int projectUnmatched) =
+                await ApplyNativeTestCancellationTokenFixesAsync(projectFile, cancellationToken);
+            fixedCount += projectFixed;
+            sarifSites += projectSites;
+            skippedNamedArguments += projectNamed;
+            skippedUnmatched += projectUnmatched;
         }
 
         if (fixedCount == 0)
         {
+            string reason = sarifSites == 0
+                ? "the SARIF error-log build produced no xUnit1051 locations for the affected project(s)"
+                : skippedNamedArguments > 0
+                    ? $"{skippedNamedArguments} call site(s) use named arguments with an omitted token, and the token parameter name cannot be known syntactically"
+                    : $"{skippedUnmatched} call site(s) did not match the invocation at their reported span";
             return (after,
-                "xUnit1051 findings remain: 'dotnet format analyzers' did not apply them and Styly's native fallback could not safely rewrite the remaining call site(s) (for example an omitted token where the call uses named arguments, whose token parameter name cannot be known syntactically). Apply those in your IDE, or update the referenced xunit analyzers/SDK, then review the diff and run the tests.");
+                $"xUnit1051 findings remain: 'dotnet format analyzers' did not apply them and Styly's native fallback fixed none ({reason}). Apply those in your IDE, or update the referenced xunit analyzers/SDK, then review the diff and run the tests.");
         }
 
+        string skippedNote = skippedNamedArguments > 0
+            ? $" {skippedNamedArguments} call site(s) using named arguments with an omitted token were left for per-site IDE fixes."
+            : string.Empty;
         SdkResult rebuilt = await _execute(SdkDiagnostics.BuildArguments(path), cancellationToken);
         return (rebuilt,
-            $"Applied Styly's native xUnit1051 fallback at {fixedCount} call site(s) that 'dotnet format analyzers' left unchanged. Review the diff and run the tests.");
+            $"Applied Styly's native xUnit1051 fallback at {fixedCount} call site(s) that 'dotnet format analyzers' left unchanged.{skippedNote} Review the diff and run the tests.");
     }
 
-    private async Task<int> ApplyNativeTestCancellationTokenFixesAsync(string projectFile, CancellationToken cancellationToken)
+    private async Task<(int Fixed, int Sites, int SkippedNamedArguments, int SkippedUnmatched)> ApplyNativeTestCancellationTokenFixesAsync(
+        string projectFile, CancellationToken cancellationToken)
     {
         string sarifPath = Path.Combine(Path.GetTempPath(), $"styly-xunit1051-{Guid.NewGuid():N}.sarif");
+        string projectDirectory = Path.GetDirectoryName(Path.GetFullPath(projectFile)) ?? Directory.GetCurrentDirectory();
         int fixedCount = 0;
+        int siteCount = 0;
+        int skippedNamedArguments = 0;
+        int skippedUnmatched = 0;
         try
         {
             // The build may exit nonzero (e.g. warnings treated as errors);
@@ -111,10 +132,18 @@ public sealed class DiagnosticOperation
             if (File.Exists(sarifPath))
             {
                 string sarif = await File.ReadAllTextAsync(sarifPath, cancellationToken);
-                foreach (var sitesForFile in TestCancellationTokenFixer.ParseSarif(sarif)
-                    .GroupBy(site => Path.GetFullPath(site.FilePath), StringComparer.OrdinalIgnoreCase))
+                IReadOnlyList<CancellationTokenFixSite> sites = TestCancellationTokenFixer.ParseSarif(sarif);
+                siteCount = sites.Count;
+                foreach (var sitesForFile in sites.GroupBy(
+                    site => Path.IsPathRooted(site.FilePath)
+                        ? Path.GetFullPath(site.FilePath)
+                        : Path.GetFullPath(Path.Combine(projectDirectory, site.FilePath)),
+                    StringComparer.OrdinalIgnoreCase))
                 {
-                    fixedCount += TestCancellationTokenFixer.ApplyToFile(sitesForFile.Key, sitesForFile.ToArray());
+                    TokenFixFileResult result = TestCancellationTokenFixer.ApplyToFile(sitesForFile.Key, sitesForFile.ToArray());
+                    fixedCount += result.FixedCount;
+                    skippedNamedArguments += result.SkippedNamedArguments;
+                    skippedUnmatched += result.SkippedUnmatched;
                 }
             }
         }
@@ -136,7 +165,7 @@ public sealed class DiagnosticOperation
             }
         }
 
-        return fixedCount;
+        return (fixedCount, siteCount, skippedNamedArguments, skippedUnmatched);
     }
 
     private static readonly Regex LocatedTestCancellationTokenPattern = new(
