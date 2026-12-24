@@ -113,7 +113,7 @@ by `fix` only; using them with `check` or `--log` is an exit-code-2 error.
 | CA1859 | Ask the SDK code-fix provider to narrow types where it supports doing so. |
 | CA2201 | Detect and explain exception selection. No arbitrary replacement exception. |
 | CA1061 | Detect and explain hidden base members. No automatic traversal/API change. |
-| xUnit1051 | Ask the project's xunit code fix to pass `TestContext.Current.CancellationToken`. Only reported where xunit v3 analyzers are referenced; no analyzer is added. |
+| xUnit1051 | Ask the project's xunit code fix to pass `TestContext.Current.CancellationToken`. Only reported where xunit v3 analyzers are referenced; no analyzer is added. Note: xunit's fixer does not support Fix All, so `dotnet format analyzers` may apply nothing for this rule (it reports "Unable to fix xUnit1051" at normal verbosity); the finding then remains after `fix` and should be applied per call site in an IDE. |
 | xUnit2017 | Ask the project's xunit code fix to replace `Assert.True`/`Assert.False` over `Contains` with `Assert.Contains`/`Assert.DoesNotContain`. Only reported where xunit analyzers are referenced; no analyzer is added. |
 | NETSDK1236 | Detect in saved publish logs and explain SDK/package/layout investigation. No build-setting edits. |
 
@@ -128,7 +128,11 @@ insert null-forgiving operators.
 SDK fixes depend on the SDK version and project context; xUnit1051 and
 xUnit2017 fixes come from the xunit.analyzers package the target already
 references and are applied only to projects that carry it. Review the diff
-and run tests.
+and run tests. For xUnit1051 specifically, xunit's fixer does not support
+Fix All, which `dotnet format analyzers` relies on, so that step commonly
+applies nothing ("Unable to fix xUnit1051") and the findings remain
+reported after `fix` even with `--only xUnit1051`; apply those per call
+site in an IDE (or by hand — there are usually few).
 Sealing can affect reflection/proxy consumers invisible to static analysis.
 
 Start with a clean working tree: `fix` edits source in place and does **not** undo
