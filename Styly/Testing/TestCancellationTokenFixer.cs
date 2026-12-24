@@ -319,11 +319,11 @@ public static class TestCancellationTokenFixer
         return false;
     }
 
-    private static InvocationExpressionSyntax? RewriteInvocation(InvocationExpressionSyntax invocation)
+    private static (InvocationExpressionSyntax? Node, bool NamedArgumentSkip) RewriteInvocation(InvocationExpressionSyntax invocation)
     {
         SeparatedSyntaxList<ArgumentSyntax> arguments = invocation.ArgumentList.Arguments;
         if (arguments.Any(argument => argument.Expression.ToString().Contains("TestContext.Current", StringComparison.Ordinal)))
-            return null;
+            return (null, false);
 
         int placeholder = FindPlaceholderArgument(arguments);
         if (placeholder >= 0)
@@ -337,8 +337,8 @@ public static class TestCancellationTokenFixer
             SeparatedSyntaxList<ArgumentSyntax> replacedArguments = SyntaxFactory.SeparatedList(
                 arguments.Select((argument, index) => index == placeholder ? fixedArgument : argument),
                 arguments.GetSeparators());
-            return invocation.WithArgumentList(
-                invocation.ArgumentList.WithArguments(replacedArguments));
+            return (invocation.WithArgumentList(
+                invocation.ArgumentList.WithArguments(replacedArguments)), false);
         }
 
         // No token argument to replace. Appending a positional token is only
@@ -510,20 +510,33 @@ public static class TestCancellationTokenFixer
             }
 
             if (!physical.TryGetProperty("region", out JsonElement region)
-                || region.ValueKind != JsonValueKind.Object
-                || !region.TryGetProperty("charOffset", out JsonElement offsetElement)
-                || offsetElement.ValueKind != JsonValueKind.Number
-                || !offsetElement.TryGetInt32(out int charOffset)
-                || !region.TryGetProperty("charLength", out JsonElement lengthElement)
-                || lengthElement.ValueKind != JsonValueKind.Number
-                || !lengthElement.TryGetInt32(out int charLength))
+                || region.ValueKind != JsonValueKind.Object)
             {
                 continue;
             }
 
+            // Producers differ: Roslyn's log usually carries charOffset/
+            // charLength, other SARIF writers only line/column fields
+            // (startColumn/endLine/endColumn may be omitted per SARIF
+            // defaults). Keep whichever is present; ApplyToFile resolves.
+            int charOffset = GetInt(region, "charOffset", -1);
+            int charLength = GetInt(region, "charLength", 0);
+            int startLine = GetInt(region, "startLine", 0);
+            if (charOffset < 0 && startLine < 1)
+                continue;
+
             string? path = NormalizeUri(uriElement.GetString()!);
             if (path is not null)
-                return new(path, charOffset, charLength);
+            {
+                return new(
+                    path,
+                    charOffset,
+                    charLength,
+                    startLine,
+                    GetInt(region, "startColumn", 0),
+                    GetInt(region, "endLine", 0),
+                    GetInt(region, "endColumn", 0));
+            }
         }
 
         return null;

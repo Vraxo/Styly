@@ -128,11 +128,22 @@ insert null-forgiving operators.
 SDK fixes depend on the SDK version and project context; xUnit1051 and
 xUnit2017 fixes come from the xunit.analyzers package the target already
 references and are applied only to projects that carry it. Review the diff
-and run tests. For xUnit1051 specifically, xunit's fixer does not support
-Fix All, which `dotnet format analyzers` relies on, so that step commonly
-applies nothing ("Unable to fix xUnit1051") and the findings remain
-reported after `fix` even with `--only xUnit1051`; apply those per call
-site in an IDE (or by hand — there are usually few).
+and run tests. For xUnit1051 specifically, `dotnet format analyzers`
+batch-applies fixes through the analyzer's FixAllProvider, which xunit's
+fixer has been observed not to apply reliably (it reports "Unable to fix
+xUnit1051" at normal verbosity and changes nothing, depending on the
+referenced xunit.analyzers version and SDK). When xUnit1051 findings
+remain after that step, `fix` therefore builds each affected project
+once more with a SARIF error log and applies Styly's own conservative
+rewrite at the exact invocation spans — appending
+`Xunit.TestContext.Current.CancellationToken` when the token is omitted
+(positional calls only) or replacing a
+`default`/`default(CancellationToken)` token argument — then rebuilds
+so remaining findings are reported truthfully. Call sites it cannot
+rewrite safely (e.g. an omitted token in a call that uses named
+arguments, where the token parameter's name is unknowable syntactically)
+remain reported; apply those per call site in an IDE (or by hand —
+there are usually few).
 Sealing can affect reflection/proxy consumers invisible to static analysis.
 
 Start with a clean working tree: `fix` edits source in place and does **not** undo
