@@ -105,7 +105,7 @@ public class DiagnosticCommandTests
 
     [Theory]
     [MemberData(nameof(OnlyOrIncludeWithoutFixCases))]
-    public async Task OnlyOrIncludeWithoutFixSubcommandIsRejectedInsteadOfFormatting(string[] args)
+    public async Task Main_WithoutFixSubcommand_RejectsOnlyAndInclude(string[] args)
     {
         // Regression: bare `styly --only xUnit1051` (no `fix`) used to fall
         // through to the default `format` command and reformat the whole
