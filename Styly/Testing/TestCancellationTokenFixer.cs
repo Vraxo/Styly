@@ -236,8 +236,13 @@ public static class TestCancellationTokenFixer
                 .WithLeadingTrivia(arguments[placeholder].Expression.GetLeadingTrivia())
                 .WithTrailingTrivia(arguments[placeholder].Expression.GetTrailingTrivia());
             ArgumentSyntax fixedArgument = arguments[placeholder].WithExpression(tokenExpression);
+            // Rebuild the separated list around the replaced argument,
+            // keeping the original separator (comma) tokens and their trivia.
+            SeparatedSyntaxList<ArgumentSyntax> replacedArguments = SyntaxFactory.SeparatedList(
+                arguments.Select((argument, index) => index == placeholder ? fixedArgument : argument),
+                arguments.GetSeparators());
             return invocation.WithArgumentList(
-                invocation.ArgumentList.WithArguments(arguments.ReplaceAt(placeholder, fixedArgument)));
+                invocation.ArgumentList.WithArguments(replacedArguments));
         }
 
         // No token argument to replace. Appending a positional token is only
