@@ -113,7 +113,7 @@ by `fix` only; using them with `check` or `--log` is an exit-code-2 error.
 | CA1859 | Ask the SDK code-fix provider to narrow types where it supports doing so. |
 | CA2201 | Detect and explain exception selection. No arbitrary replacement exception. |
 | CA1061 | Detect and explain hidden base members. No automatic traversal/API change. |
-| xUnit1051 | Ask the project's xunit code fix to pass `TestContext.Current.CancellationToken`. Only reported where xunit v3 analyzers are referenced; no analyzer is added. Note: xunit's fixer does not support Fix All, so `dotnet format analyzers` may apply nothing for this rule (it reports "Unable to fix xUnit1051" at normal verbosity); the finding then remains after `fix` and should be applied per call site in an IDE. |
+| xUnit1051 | Ask the project's xunit code fix to pass `TestContext.Current.CancellationToken`. Only reported where xunit v3 analyzers are referenced; no analyzer is added. `dotnet format analyzers` may apply nothing for this rule when xunit's fixer cannot batch-apply at the referenced analyzer version ("Unable to fix xUnit1051"); `fix` then falls back to a conservative native rewrite (exact invocation spans from a SARIF build) for omitted/`default` token calls and rebuilds to verify. Shapes it cannot rewrite safely (e.g. omitted token with named arguments) remain reported for per-site IDE fixes. |
 | xUnit2017 | Ask the project's xunit code fix to replace `Assert.True`/`Assert.False` over `Contains` with `Assert.Contains`/`Assert.DoesNotContain`. Only reported where xunit analyzers are referenced; no analyzer is added. |
 | NETSDK1236 | Detect in saved publish logs and explain SDK/package/layout investigation. No build-setting edits. |
 
