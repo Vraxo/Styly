@@ -92,6 +92,20 @@ public class DiagnosticCommandTests
         }
     }
 
+    [Theory]
+    [InlineData(new[] { "--only", "xUnit1051" })]
+    [InlineData(new[] { "--include", "Foo.cs" })]
+    [InlineData(new[] { "--only=xUnit1051" })]
+    [InlineData(new[] { "format", "--only", "xUnit1051" })]
+    public async Task OnlyOrIncludeWithoutFixSubcommandIsRejectedInsteadOfFormatting(string[] args)
+    {
+        // Regression: bare `styly --only xUnit1051` (no `fix`) used to fall
+        // through to the default `format` command and reformat the whole
+        // tree. It must fail fast with exit code 2 and touch nothing; the
+        // correct form is `styly fix --only xUnit1051` (path defaults to ".").
+        (await Styly.Cli.Program.Main(args)).Should().Be(2);
+    }
+
     [Fact]
     public async Task FixLog_IsRejectedWithoutModifyingTheLog()
     {

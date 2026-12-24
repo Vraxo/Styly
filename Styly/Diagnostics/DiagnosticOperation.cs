@@ -1,3 +1,6 @@
+using System.Text.RegularExpressions;
+using Styly.Testing;
+
 namespace Styly.Diagnostics;
 
 /// <summary>Build, optionally fix, then verify without silently reverting user files.</summary>
@@ -36,13 +39,154 @@ public sealed class DiagnosticOperation
         }
 
         SdkResult after = await _execute(SdkDiagnostics.BuildArguments(path), cancellationToken);
+        string? fallbackNote = null;
+        if (fixIds.Any(id => string.Equals(id, "xUnit1051", StringComparison.OrdinalIgnoreCase)))
+        {
+            (after, fallbackNote) = await ApplyTestCancellationTokenFallbackAsync(path, after, includes, cancellationToken);
+        }
+
         DiagnosticRunResult result = Result(after, options, only);
         output += Environment.NewLine + after.Output;
+        if (fallbackNote is not null)
+        {
+            output += Environment.NewLine + fallbackNote;
+        }
+
         if (after.ExitCode != 0)
         {
             output += Environment.NewLine + "Post-fix build failed. Changes were not reverted; review your diff.";
         }
+
         return result with { Output = output };
+    }
+
+    // `dotnet format analyzers` batch-applies analyzer fixes through each
+    // fixer's FixAllProvider. xunit's xUnit1051 fixer has been observed to
+    // leave every finding unchanged that way ("Unable to fix xUnit1051" at
+    // normal verbosity), depending on the referenced xunit.analyzers version
+    // and SDK. When xUnit1051 findings remain after the SDK step, build each
+    // affected project once more with a SARIF error log (exact spans) and
+    // apply Styly's conservative native rewrite at those spans, then rebuild
+    // so reported findings/exit code reflect the final sources.
+    private async Task<(SdkResult Build, string? Note)> ApplyTestCancellationTokenFallbackAsync(
+        string path, SdkResult after, string[] includes, CancellationToken cancellationToken)
+    {
+        string[] locatedFiles = LocatedTestCancellationTokenFiles(after.Output)
+            .Where(file => TestCancellationTokenFixer.IsIncluded(file, includes))
+            .ToArray();
+        if (locatedFiles.Length == 0)
+            return (after, null);
+
+        int fixedCount = 0;
+        foreach (string projectFile in locatedFiles
+            .Select(FindProjectFile)
+            .OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray())
+        {
+            fixedCount += await ApplyNativeTestCancellationTokenFixesAsync(projectFile, cancellationToken);
+        }
+
+        if (fixedCount == 0)
+        {
+            return (after,
+                "xUnit1051 findings remain: 'dotnet format analyzers' did not apply them and Styly's native fallback could not safely rewrite the remaining call site(s) (for example an omitted token where the call uses named arguments, whose token parameter name cannot be known syntactically). Apply those in your IDE, or update the referenced xunit analyzers/SDK, then review the diff and run the tests.");
+        }
+
+        SdkResult rebuilt = await _execute(SdkDiagnostics.BuildArguments(path), cancellationToken);
+        return (rebuilt,
+            $"Applied Styly's native xUnit1051 fallback at {fixedCount} call site(s) that 'dotnet format analyzers' left unchanged. Review the diff and run the tests.");
+    }
+
+    private async Task<int> ApplyNativeTestCancellationTokenFixesAsync(string projectFile, CancellationToken cancellationToken)
+    {
+        string sarifPath = Path.Combine(Path.GetTempPath(), $"styly-xunit1051-{Guid.NewGuid():N}.sarif");
+        int fixedCount = 0;
+        try
+        {
+            // The build may exit nonzero (e.g. warnings treated as errors);
+            // the SARIF error log is what matters, and it is only produced
+            // when compilation/analyzers actually ran.
+            _ = await _execute(SdkDiagnostics.SarifBuildArguments(projectFile, sarifPath), cancellationToken);
+            if (File.Exists(sarifPath))
+            {
+                string sarif = await File.ReadAllTextAsync(sarifPath, cancellationToken);
+                foreach (var sitesForFile in TestCancellationTokenFixer.ParseSarif(sarif)
+                    .GroupBy(site => Path.GetFullPath(site.FilePath), StringComparer.OrdinalIgnoreCase))
+                {
+                    fixedCount += TestCancellationTokenFixer.ApplyToFile(sitesForFile.Key, sitesForFile.ToArray());
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Keep any fixes already applied; the caller rebuilds and
+            // reports whatever findings remain.
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(sarifPath))
+                    File.Delete(sarifPath);
+            }
+            catch (IOException)
+            {
+                // Best-effort temp-file cleanup.
+            }
+        }
+
+        return fixedCount;
+    }
+
+    private static readonly Regex LocatedTestCancellationTokenPattern = new(
+        @"(?<file>.+?)\(\d+,\d+\):\s*(?:warning|error)\s+xUnit1051\b",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.Multiline);
+
+    private static string[] LocatedTestCancellationTokenFiles(string buildOutput)
+    {
+        List<string> files = [];
+        foreach (Match match in LocatedTestCancellationTokenPattern.Matches(buildOutput))
+        {
+            string file = match.Groups["file"].Value.Trim();
+            if (file.Length > 0)
+                files.Add(file);
+        }
+
+        return files.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private static string? FindProjectFile(string sourceFile)
+    {
+        string? directory;
+        try
+        {
+            directory = Path.GetDirectoryName(Path.GetFullPath(sourceFile));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+
+        while (directory is not null)
+        {
+            string[] projects;
+            try
+            {
+                projects = Directory.GetFiles(directory, "*.csproj");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+
+            if (projects.Length > 0)
+                return projects.OrderBy(project => project, StringComparer.Ordinal).First();
+
+            directory = Path.GetDirectoryName(directory);
+        }
+
+        return null;
     }
 
     private static DiagnosticRunResult Result(SdkResult build, Styly.Core.DiagnosticOptions options, IEnumerable<string>? onlyRuleIds = null)

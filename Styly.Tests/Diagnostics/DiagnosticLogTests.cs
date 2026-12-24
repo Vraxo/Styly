@@ -102,6 +102,14 @@ public class DiagnosticLogTests
     }
 
     [Fact]
+    public void SarifBuildArguments_AddsErrorLogToBuildArguments()
+    {
+        string[] arguments = SdkDiagnostics.SarifBuildArguments("App.csproj", "out.sarif").ToArray();
+        arguments.Should().StartWith(SdkDiagnostics.BuildArguments("App.csproj"));
+        arguments.Should().EndWith(new[] { "-p:ErrorLog=out.sarif" });
+    }
+
+    [Fact]
     public void DiagnosticLog_ProjectPathIsPassedAsSingleArgument()
     {
         const string path = "/repo with spaces/App.csproj";

@@ -181,6 +181,92 @@ public class DiagnosticOperationTests
         calls.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task DiagnosticOperation_NativeTokenFallbackFixesRemainingXUnit1051()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            string file = Path.Combine(directory, "ThemeTests.cs");
+            const string source = "await LoadAsync(path);\n";
+            const string invocation = "LoadAsync(path)";
+            int offset = source.IndexOf(invocation, StringComparison.Ordinal);
+            await File.WriteAllTextAsync(file, source);
+
+            string project = Path.Combine(directory, "ThemeTests.csproj");
+            await File.WriteAllTextAsync(project, "<Project />");
+            // Column 7 (1-based) is where the invocation starts on line 1.
+            string warning = $"{file}(1,7): warning xUnit1051: Calls to methods which accept CancellationToken should use TestContext.Current.CancellationToken [{project}]";
+
+            Queue<SdkResult> results = new(
+            [
+                new SdkResult(0, warning),
+                new SdkResult(0, ""),
+                new SdkResult(0, warning),
+                new SdkResult(0, "Build succeeded")
+            ]);
+            List<string[]> calls = [];
+            DiagnosticOperation operation = new(async (arguments, _) =>
+            {
+                string[] args = arguments.ToArray();
+                calls.Add(args);
+                string? sarifArgument = args.FirstOrDefault(arg => arg.StartsWith("-p:ErrorLog=", StringComparison.Ordinal));
+                if (sarifArgument is not null)
+                {
+                    string sarifPath = sarifArgument["-p:ErrorLog=".Length..];
+                    string sarif = System.Text.Json.JsonSerializer.Serialize(new
+                    {
+                        runs = new[]
+                        {
+                            new
+                            {
+                                results = new[]
+                                {
+                                    new
+                                    {
+                                        ruleId = "xUnit1051",
+                                        locations = new[]
+                                        {
+                                            new
+                                            {
+                                                physicalLocation = new
+                                                {
+                                                    artifactLocation = new { uri = file.Replace('\\', '/') },
+                                                    region = new { charOffset = offset, charLength = invocation.Length }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                    await File.WriteAllTextAsync(sarifPath, sarif);
+                    return new SdkResult(0, "");
+                }
+
+                return results.Dequeue();
+            });
+
+            DiagnosticRunResult result = await operation.RunAsync(project, true, CancellationToken.None,
+                onlyRuleIds: ["xUnit1051"]);
+
+            result.ExitCode.Should().Be(0);
+            result.Findings.Should().BeEmpty();
+            result.Output.Should().Contain("native xUnit1051 fallback at 1 call site(s)");
+            (await File.ReadAllTextAsync(file)).Should().Be("await LoadAsync(path, Xunit.TestContext.Current.CancellationToken);\n");
+            // build, format, build, SARIF build (of the affected project), rebuild.
+            calls.Select(args => args[0]).Should().Equal(new[] { "build", "format", "build", "build", "build" });
+            calls[3].Should().Contain(project);
+            calls[3].Any(arg => arg.StartsWith("-p:ErrorLog=", StringComparison.Ordinal)).Should().BeTrue();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static DiagnosticOperation Fake(List<string[]> calls, params SdkResult[] results)
     {
         Queue<SdkResult> remaining = new(results);

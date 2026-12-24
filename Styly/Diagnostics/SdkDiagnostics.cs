@@ -40,6 +40,16 @@ public static class SdkDiagnostics
             yield return file;
     }
 
+    /// <summary>
+    /// A build that additionally writes a SARIF error log, giving exact
+    /// diagnostic spans (character offsets) for the native xUnit1051 fallback.
+    /// </summary>
+    public static IReadOnlyList<string> SarifBuildArguments(string path, string sarifPath) =>
+    [
+        .. BuildArguments(path),
+        $"-p:ErrorLog={sarifPath}"
+    ];
+
     public static Task<SdkResult> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken) =>
         RunCoreAsync(arguments, cancellationToken, enableLatestAnalyzers: true);
 
