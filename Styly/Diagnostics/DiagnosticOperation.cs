@@ -8,14 +8,10 @@ namespace Styly.Diagnostics;
 public sealed class DiagnosticOperation
 {
     private readonly Func<IEnumerable<string>, CancellationToken, Task<SdkResult>> _execute;
-    private readonly TimeSpan _heartbeatInterval;
 
-    public DiagnosticOperation(Func<IEnumerable<string>, CancellationToken, Task<SdkResult>> execute, TimeSpan? heartbeatInterval = null)
+    public DiagnosticOperation(Func<IEnumerable<string>, CancellationToken, Task<SdkResult>> execute)
     {
         _execute = execute;
-        _heartbeatInterval = heartbeatInterval ?? TimeSpan.FromSeconds(5);
-        if (_heartbeatInterval <= TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException(nameof(heartbeatInterval));
     }
 
     public async Task<DiagnosticRunResult> RunAsync(string path, bool fix, CancellationToken cancellationToken, Styly.Core.DiagnosticOptions? options = null, IEnumerable<string>? onlyRuleIds = null, IEnumerable<string>? includeFiles = null, Action<DiagnosticProgress>? progress = null)
@@ -70,9 +66,9 @@ public sealed class DiagnosticOperation
         return result with { Output = output, Note = note };
     }
 
-    // SDK output is buffered for parsing, but a silent build/format still
-    // reports its current stage and elapsed time to the CLI. Never infer a
-    // percentage: neither MSBuild nor dotnet format exposes a reliable total.
+    // SDK output is buffered for parsing. Report each step as it starts so
+    // the CLI can animate a spinner even if MSBuild or dotnet format is silent.
+    // No percentage is inferred: the SDK does not expose a reliable total.
     private async Task<SdkResult> ExecuteStepAsync(DiagnosticStage stage, IEnumerable<string> arguments,
         CancellationToken cancellationToken, Action<DiagnosticProgress>? progress, string? detail = null)
     {
@@ -83,21 +79,7 @@ public sealed class DiagnosticOperation
         progress(new(stage, DiagnosticProgressState.Started, elapsed.Elapsed, Detail: detail));
         try
         {
-            Task<SdkResult> running = _execute(arguments, cancellationToken);
-            using (PeriodicTimer timer = new(_heartbeatInterval))
-            {
-                while (!running.IsCompleted)
-                {
-                    Task<bool> tick = timer.WaitForNextTickAsync(cancellationToken).AsTask();
-                    if (await Task.WhenAny(running, tick) == running || cancellationToken.IsCancellationRequested)
-                        break;
-
-                    if (await tick && !running.IsCompleted)
-                        progress(new(stage, DiagnosticProgressState.Heartbeat, elapsed.Elapsed, Detail: detail));
-                }
-            }
-
-            SdkResult result = await running;
+            SdkResult result = await _execute(arguments, cancellationToken);
             progress(new(stage, DiagnosticProgressState.Finished, elapsed.Elapsed, result.ExitCode, detail));
             return result;
         }

@@ -86,24 +86,20 @@ public class DiagnosticOperationTests
     }
 
     [Fact]
-    public async Task DiagnosticOperation_ReportsHeartbeatWhileSdkIsSilent()
+    public async Task DiagnosticOperation_ReportsStageStartBeforeSilentSdkFinishes()
     {
         TaskCompletionSource<SdkResult> release = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource<bool> heartbeat = new(TaskCreationOptions.RunContinuationsAsynchronously);
         List<DiagnosticProgress> updates = [];
-        DiagnosticOperation operation = new((_, _) => release.Task, TimeSpan.FromMilliseconds(20));
+        DiagnosticOperation operation = new((_, _) => release.Task);
 
         Task<DiagnosticRunResult> run = operation.RunAsync("App.csproj", false, CancellationToken.None,
-            progress: update =>
-            {
-                updates.Add(update);
-                if (update.State == DiagnosticProgressState.Heartbeat)
-                    heartbeat.TrySetResult(true);
-            });
-
+            progress: updates.Add);
         try
         {
-            await heartbeat.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            run.IsCompleted.Should().BeFalse();
+            DiagnosticProgress started = updates.Should().ContainSingle().Which;
+            started.Stage.Should().Be(DiagnosticStage.Build);
+            started.State.Should().Be(DiagnosticProgressState.Started);
         }
         finally
         {
@@ -111,9 +107,8 @@ public class DiagnosticOperationTests
         }
 
         (await run).ExitCode.Should().Be(0);
-        updates.First().State.Should().Be(DiagnosticProgressState.Started);
-        updates.Should().Contain(update => update.State == DiagnosticProgressState.Heartbeat && update.Stage == DiagnosticStage.Build);
-        updates.Last().State.Should().Be(DiagnosticProgressState.Finished);
+        updates.Select(update => update.State).Should().Equal(
+            new[] { DiagnosticProgressState.Started, DiagnosticProgressState.Finished });
         updates.Last().ExitCode.Should().Be(0);
     }
 

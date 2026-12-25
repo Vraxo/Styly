@@ -13,7 +13,6 @@ public enum DiagnosticStage
 public enum DiagnosticProgressState
 {
     Started,
-    Heartbeat,
     Finished
 }
 
