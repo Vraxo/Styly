@@ -89,6 +89,30 @@ public class DiagnosticCommandOutputTests
     }
 
     [Fact]
+    public void Result_SuccessfulNativeFixLabelsZeroFindingsAsFinalBuild()
+    {
+        using StringWriter writer = new();
+        const string note = "Native xUnit1051 fallback: fixed 7 call site(s). Review the diff and run tests.";
+        DiagnosticRunResult result = new(0, note, []) { Note = note };
+
+        new DiagnosticCommandOutput(writer).Result(result, Path.GetTempPath(), verbose: false,
+            fix: true, only: ["xUnit1051"]);
+
+        writer.ToString().Should().Be(
+            $"{note}{Environment.NewLine}Final build: no xUnit1051 findings remain.{Environment.NewLine}");
+    }
+
+    [Fact]
+    public void Result_CheckWithNoFindingsDoesNotClaimPostFixBuild()
+    {
+        using StringWriter writer = new();
+        new DiagnosticCommandOutput(writer).Result(new DiagnosticRunResult(0, "Build succeeded", []),
+            Path.GetTempPath(), verbose: false, fix: false, only: []);
+
+        writer.ToString().Should().Be($"No supported findings.{Environment.NewLine}");
+    }
+
+    [Fact]
     public void Result_KeepsSpecificDiagnosticMessageForOtherRules()
     {
         using StringWriter writer = new();

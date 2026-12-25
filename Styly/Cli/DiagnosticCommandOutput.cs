@@ -75,14 +75,18 @@ internal sealed class DiagnosticCommandOutput(TextWriter writer)
         }
 
         if (result.ExitCode != 2 || result.Findings.Count > 0)
-            Findings(result.Findings, workspaceDirectory, verbose, only);
+            Findings(result.Findings, workspaceDirectory, verbose, only, afterFix: fix);
     }
 
-    public void Findings(IReadOnlyList<DiagnosticFinding> findings, string workspaceDirectory, bool verbose, IReadOnlyList<string> only)
+    public void Findings(IReadOnlyList<DiagnosticFinding> findings, string workspaceDirectory, bool verbose,
+        IReadOnlyList<string> only, bool afterFix = false)
     {
         if (findings.Count == 0)
         {
-            Line(only.Count == 0 ? "No supported findings." : $"No {string.Join(", ", only)} findings.");
+            string scope = only.Count == 0 ? "supported" : string.Join(", ", only);
+            Line(afterFix
+                ? $"Final build: no {scope} findings remain."
+                : $"No {scope} findings.");
             return;
         }
 
