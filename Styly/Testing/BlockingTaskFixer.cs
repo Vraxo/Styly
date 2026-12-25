@@ -89,8 +89,11 @@ public static class BlockingTaskFixer
 
             accepted.AddRange(edits);
             if (!method.Modifiers.Any(modifier => modifier.IsKind(SyntaxKind.AsyncKeyword)))
+            {
+                string taskType = CanUseShortTask(root, method) ? "Task" : "global::System.Threading.Tasks.Task";
                 accepted.Add(new(method.ReturnType.SpanStart, method.ReturnType.Span.Length,
-                    "async global::System.Threading.Tasks.Task"));
+                    $"async {taskType}"));
+            }
             fixedCount += edits.Count;
         }
 
@@ -228,6 +231,35 @@ public static class BlockingTaskFixer
             || original.Parent is AssignmentExpressionSyntax assignment
                 && ReferenceEquals(assignment.Right, original);
         return ungrouped ? awaited : $"({awaited})";
+    }
+
+    private static bool CanUseShortTask(CompilationUnitSyntax root, MethodDeclarationSyntax method)
+    {
+        // Without a project semantic model we cannot assume implicit/global
+        // usings, or introduce imports that might capture another Task type.
+        // Prefer the idiomatic spelling when this file already imports the
+        // namespace or has standard Task member usages in the same test class.
+        if (root.DescendantNodes().OfType<UsingDirectiveSyntax>().Any(usingDirective =>
+                usingDirective.Alias?.Name.Identifier.ValueText == "Task")
+            || root.DescendantNodes().OfType<BaseTypeDeclarationSyntax>().Any(type =>
+                type.Identifier.ValueText == "Task")
+            || method.TypeParameterList?.Parameters.Any(parameter => parameter.Identifier.ValueText == "Task") == true
+            || method.Ancestors().OfType<TypeDeclarationSyntax>().Any(type =>
+                type.TypeParameterList?.Parameters.Any(parameter => parameter.Identifier.ValueText == "Task") == true))
+            return false;
+
+        bool imported = root.Usings.Concat(method.Ancestors().OfType<BaseNamespaceDeclarationSyntax>()
+                .SelectMany(@namespace => @namespace.Usings))
+            .Any(usingDirective => usingDirective.Alias is null
+                && usingDirective.StaticKeyword.IsKind(SyntaxKind.None)
+                && (usingDirective.Name?.ToString() is "System.Threading.Tasks" or "global::System.Threading.Tasks"));
+        if (imported)
+            return true;
+
+        TypeDeclarationSyntax? containingType = method.Ancestors().OfType<TypeDeclarationSyntax>().FirstOrDefault();
+        return containingType?.DescendantNodes().OfType<MemberAccessExpressionSyntax>().Any(access =>
+            access.Expression is IdentifierNameSyntax { Identifier.ValueText: "Task" }
+            && (access.Name.Identifier.ValueText is "CompletedTask" or "FromResult" or "Delay" or "WhenAll" or "WhenAny")) == true;
     }
 
     private static bool CanRewriteMethod(MethodDeclarationSyntax method)
