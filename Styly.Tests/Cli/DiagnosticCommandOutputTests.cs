@@ -38,7 +38,9 @@ public class DiagnosticCommandOutputTests
         {
             Out = new AnsiConsoleOutput(writer),
             Ansi = AnsiSupport.Yes,
-            Interactive = InteractionSupport.Yes
+            Interactive = InteractionSupport.Yes,
+            // CI enrichers deliberately disable interactivity; exercise the real terminal renderer.
+            Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false }
         });
         console.Profile.Capabilities.Interactive.Should().BeTrue();
         console.Profile.Capabilities.Ansi.Should().BeTrue();
@@ -78,7 +80,9 @@ public class DiagnosticCommandOutputTests
         {
             Out = new AnsiConsoleOutput(writer),
             Ansi = AnsiSupport.Yes,
-            Interactive = InteractionSupport.Yes
+            Interactive = InteractionSupport.Yes,
+            // CI enrichers deliberately disable interactivity; exercise the real terminal renderer.
+            Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false }
         });
         DiagnosticRunResult result = await DiagnosticCommandRunner.RunWithSpinnerAsync(console, progress =>
         {
@@ -105,7 +109,9 @@ public class DiagnosticCommandOutputTests
         {
             Out = new AnsiConsoleOutput(writer),
             Ansi = AnsiSupport.Yes,
-            Interactive = InteractionSupport.Yes
+            Interactive = InteractionSupport.Yes,
+            // CI enrichers deliberately disable interactivity; exercise the real terminal renderer.
+            Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false }
         });
 
         await ((Func<Task>)(() => DiagnosticCommandRunner.RunWithSpinnerAsync(console, progress =>
