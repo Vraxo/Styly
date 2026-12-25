@@ -219,13 +219,15 @@ public static class BlockingTaskFixer
     private static string AwaitedValue(ExpressionSyntax original, ExpressionSyntax task, string text)
     {
         string awaited = $"await {text[task.SpanStart..task.Span.End]}";
-        // An argument is a complete expression: adding (await ...) there
-        // introduces SA1119. An existing pair of parentheses already groups
-        // the await. Otherwise keep the grouping conservatively: a following
-        // member access on task.Result, for example, requires it.
-        return original.Parent is ArgumentSyntax or ParenthesizedExpressionSyntax
-            ? awaited
-            : $"({awaited})";
+        // These are complete expression slots: (await ...) there introduces
+        // SA1119, while an existing pair of parentheses already groups the
+        // await. Keep grouping elsewhere: a following member access on the
+        // awaited result, for example, requires it.
+        bool ungrouped = original.Parent is ArgumentSyntax or ParenthesizedExpressionSyntax
+            or EqualsValueClauseSyntax or IfStatementSyntax or WhileStatementSyntax
+            || original.Parent is AssignmentExpressionSyntax assignment
+                && ReferenceEquals(assignment.Right, original);
+        return ungrouped ? awaited : $"({awaited})";
     }
 
     private static bool CanRewriteMethod(MethodDeclarationSyntax method)

@@ -170,9 +170,10 @@ locations, not a text search for `.Wait`/`.Result`. It converts eligible
 synchronous `[Fact]`/`[Theory]` methods to `async Task` only when every reported
 site in that method has a supported shape. Plain statement `task.Wait()` becomes
 `await task`; a reported `.Result` or direct `task.GetAwaiter().GetResult()`
-becomes `await task` in an argument (without unnecessary parentheses), or
-`(await task)` where needed for a following member access. On projects targeting
-a single net6.0+ framework, `Assert.True(task.Wait(TimeSpan.FromSeconds(5)))` becomes
+becomes `await task` in direct arguments, initializers, assignments and
+conditions; parentheses remain where required for a following member access.
+On projects targeting a single net6.0+ framework,
+`Assert.True(task.Wait(TimeSpan.FromSeconds(5)))` becomes
 `await task.WaitAsync(TimeSpan.FromSeconds(5))`; an existing cancellation token
 is retained (including one added by xUnit1051's fix). This preserves the
 five-second deadline but changes timeout failure from an assertion failure to

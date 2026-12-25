@@ -238,6 +238,47 @@ public class BlockingTaskFixerTests
     }
 
     [Fact]
+    public void ApplyToFile_InitializersAssignmentsAndConditions_OmitRedundantParentheses()
+    {
+        string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".cs");
+        const string source = """
+            class Tests
+            {
+                [Fact] public void Example()
+                {
+                    bool ready = first.Result;
+                    ready = second.GetAwaiter().GetResult();
+                    if (third.Result)
+                        Assert.True(ready);
+                }
+            }
+            """;
+        try
+        {
+            File.WriteAllText(file, source);
+            BlockingTaskFixFileResult result = BlockingTaskFixer.ApplyToFile(file,
+            [
+                SiteOf(file, source, "Result"),
+                SiteOf(file, source, "GetResult()"),
+                SiteOf(file, source, "Result", occurrence: 2)
+            ], supportsWaitAsync: false);
+
+            result.Should().Be(new BlockingTaskFixFileResult(3, 0));
+            string updated = File.ReadAllText(file);
+            updated.Should().Contain("bool ready = await first;");
+            updated.Should().Contain("ready = await second;");
+            updated.Should().Contain("if (await third)");
+            updated.Should().NotContain("(await first)");
+            updated.Should().NotContain("(await second)");
+            updated.Should().NotContain("(await third)");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
     public void ApplyToFile_ChainedMembers_KeepParenthesesNeededForAwait()
     {
         string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".cs");
