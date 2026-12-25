@@ -186,6 +186,96 @@ public class BlockingTaskFixerTests
     }
 
     [Fact]
+    public void ApplyToFile_ExistingShortTaskUsage_UsesIdiomaticAsyncTask()
+    {
+        string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".cs");
+        const string source = """
+            namespace CherryCode.Tests;
+            class TuiThemeTests
+            {
+                [Fact] public void Example()
+                {
+                    _ = Task.CompletedTask;
+                    job.Wait();
+                }
+            }
+            """;
+        try
+        {
+            File.WriteAllText(file, source);
+            BlockingTaskFixer.ApplyToFile(file, [SiteOf(file, source, "Wait()")], supportsWaitAsync: false)
+                .Should().Be(new BlockingTaskFixFileResult(1, 0));
+
+            string updated = File.ReadAllText(file);
+            updated.Should().Contain("public async Task Example()");
+            updated.Should().Contain("await job;");
+            updated.Should().NotContain("async global::System.Threading.Tasks.Task");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Theory]
+    [InlineData("using System.Threading.Tasks; class Tests { [Fact] public void Example() { job.Wait(); } }\n")]
+    [InlineData("namespace Example { using System.Threading.Tasks; class Tests { [Fact] public void Example() { job.Wait(); } } }\n")]
+    public void ApplyToFile_ImportedTask_UsesIdiomaticAsyncTask(string source)
+    {
+        string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".cs");
+        try
+        {
+            File.WriteAllText(file, source);
+            BlockingTaskFixer.ApplyToFile(file, [SiteOf(file, source, "Wait()")], supportsWaitAsync: false)
+                .Should().Be(new BlockingTaskFixFileResult(1, 0));
+
+            File.ReadAllText(file).Should().Contain("public async Task Example() { await job; }");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void ApplyToFile_ShadowedTask_KeepsQualifiedReturnType()
+    {
+        string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".cs");
+        const string source = "using System.Threading.Tasks; class Tests<Task> { [Fact] public void Example() { job.Wait(); } }\n";
+        try
+        {
+            File.WriteAllText(file, source);
+            BlockingTaskFixer.ApplyToFile(file, [SiteOf(file, source, "Wait()")], supportsWaitAsync: false)
+                .Should().Be(new BlockingTaskFixFileResult(1, 0));
+
+            File.ReadAllText(file).Should().Contain("public async global::System.Threading.Tasks.Task Example() { await job; }");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void ApplyToFile_TaskAlias_DoesNotUseShadowedShortName()
+    {
+        string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".cs");
+        const string source = "using Task = Custom.Task; class Tests { [Fact] public void Example() { _ = Task.CompletedTask; job.Wait(); } }\n";
+        try
+        {
+            File.WriteAllText(file, source);
+            BlockingTaskFixer.ApplyToFile(file, [SiteOf(file, source, "Wait()")], supportsWaitAsync: false)
+                .Should().Be(new BlockingTaskFixFileResult(1, 0));
+
+            File.ReadAllText(file).Should().Contain("public async global::System.Threading.Tasks.Task Example()");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
     public void ApplyToFile_PlainWaitAndDirectAwaiter_GetAwaited()
     {
         string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".cs");

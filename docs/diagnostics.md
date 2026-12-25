@@ -168,7 +168,9 @@ there are usually few).
 For xUnit1031, the native rewrite is scoped to the analyzer's *exact* SARIF
 locations, not a text search for `.Wait`/`.Result`. It converts eligible
 synchronous `[Fact]`/`[Theory]` methods to `async Task` only when every reported
-site in that method has a supported shape. Plain statement `task.Wait()` becomes
+site in that method has a supported shape. It uses the short `Task` name when
+the file already imports or uses it; otherwise it qualifies the type rather
+than guessing at project imports. Plain statement `task.Wait()` becomes
 `await task`; a reported `.Result` or direct `task.GetAwaiter().GetResult()`
 becomes `await task` in direct arguments, initializers, assignments and
 conditions; parentheses remain where required for a following member access.
