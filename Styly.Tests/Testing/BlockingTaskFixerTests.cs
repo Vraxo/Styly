@@ -88,6 +88,58 @@ public class BlockingTaskFixerTests
     }
 
     [Fact]
+    public void ApplyToFile_ThreeTuiTests_ResolveAllSevenTimedWaitsAndThreeResults()
+    {
+        string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".cs");
+        const string wait = "Wait(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken)";
+        const string source = """
+            class TuiThemeTests
+            {
+                [Fact] public void Commands_AreDiscoverableFilterableAndPreserveDrafts()
+                {
+                    Assert.True(completed.Task.Wait(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken));
+                    Assert.True(completed.Task.Wait(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken));
+                    Assert.True(completed.Task.Wait(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken));
+                }
+                [Fact] public void Status_TracksTransportChanges_AndBusySubmissionsKeepTheDraft()
+                {
+                    Assert.True(started.Task.Wait(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken));
+                }
+                [Fact] public void MultilinePrompt_CanBeSentByEnterOrF2_WithoutLosingWhitespace()
+                {
+                    Assert.True(received.Task.Wait(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken));
+                    Assert.Equal("a", received.Task.Result);
+                    Assert.True(received.Task.Wait(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken));
+                    Assert.Equal("b", received.Task.Result);
+                    Assert.True(received.Task.Wait(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken));
+                    Assert.Equal("c", received.Task.Result);
+                }
+            }
+            """;
+        try
+        {
+            File.WriteAllText(file, source);
+            BlockingTaskFixSite[] sites = Enumerable.Range(0, 7)
+                .Select(index => SiteOf(file, source, wait, index))
+                .Concat(Enumerable.Range(0, 3).Select(index => SiteOf(file, source, "Result", index)))
+                .ToArray();
+
+            BlockingTaskFixFileResult result = BlockingTaskFixer.ApplyToFile(file, sites, supportsWaitAsync: true);
+            result.Should().Be(new BlockingTaskFixFileResult(10, 0));
+            string updated = File.ReadAllText(file);
+            System.Text.RegularExpressions.Regex.Matches(updated, "public async global::System.Threading.Tasks.Task").Count.Should().Be(3);
+            System.Text.RegularExpressions.Regex.Matches(updated, "WaitAsync\\(TimeSpan.FromSeconds\\(5\\)").Count.Should().Be(7);
+            System.Text.RegularExpressions.Regex.Matches(updated, "\\(await received.Task\\)").Count.Should().Be(3);
+            updated.Should().NotContain(".Wait(");
+            updated.Should().NotContain(".Result");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
     public void ApplyToFile_AlreadyAsyncTask_OnlyRewritesReportedResult()
     {
         string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".cs");
@@ -100,6 +152,29 @@ public class BlockingTaskFixerTests
             result.FixedCount.Should().Be(1);
             File.ReadAllText(file).Should().Be("class Tests { [Fact] public async Task Example() { Assert.Equal(3, (await job)); } }\n");
             File.ReadAllBytes(file)[0].Should().NotBe((byte)0xEF);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void ApplyToFile_CharOffsetMustMatchTheExactAnalyzerSpan()
+    {
+        string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".cs");
+        const string source = "class Tests { [Fact] public void Example() { Assert.Equal(3, job.Result); } }\n";
+        try
+        {
+            File.WriteAllText(file, source);
+            int start = source.IndexOf("Result", StringComparison.Ordinal);
+            BlockingTaskFixSite site = new(file, start, "Result".Length);
+            BlockingTaskFixer.ApplyToFile(file, [site with { CharLength = 5 }], false)
+                .Should().Be(new BlockingTaskFixFileResult(0, 1));
+            File.ReadAllText(file).Should().Be(source);
+            BlockingTaskFixer.ApplyToFile(file, [site], false)
+                .Should().Be(new BlockingTaskFixFileResult(1, 0));
+            File.ReadAllText(file).Should().Contain("(await job)");
         }
         finally
         {

@@ -105,6 +105,10 @@ public class DiagnosticLogTests
         arguments.Should().NotContain("CA1852");
         // --include and its paths come last, as separate argv entries.
         arguments.SkipWhile(arg => arg != "--include").Should().Equal(new[] { "--include", "Tests/Foo.cs" });
+        ((Action)(() => SdkDiagnostics.FixArguments("App.csproj", ["xUnit1031"])))
+            .Should().Throw<ArgumentException>();
+        ((Action)(() => SdkDiagnostics.FixArguments("App.csproj", [])))
+            .Should().Throw<ArgumentException>();
     }
 
     [Fact]
