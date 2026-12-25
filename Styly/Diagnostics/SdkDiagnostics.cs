@@ -41,12 +41,15 @@ public static class SdkDiagnostics
     }
 
     /// <summary>
-    /// A build that additionally writes a SARIF error log, giving exact
-    /// diagnostic spans (character offsets) for the native xUnit1051 fallback.
+    /// Recompile the affected project with a SARIF error log, giving exact
+    /// diagnostic spans for the native xUnit1051 fallback. Dependencies were
+    /// built during verification; rebuilding them here would make their C#
+    /// compilers overwrite the same ErrorLog file (sometimes concurrently).
     /// </summary>
     public static IReadOnlyList<string> SarifBuildArguments(string path, string sarifPath) =>
     [
         .. BuildArguments(path),
+        "--no-dependencies",
         $"-p:ErrorLog={sarifPath}"
     ];
 

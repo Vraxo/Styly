@@ -106,6 +106,7 @@ public class DiagnosticLogTests
     {
         string[] arguments = SdkDiagnostics.SarifBuildArguments("App.csproj", "out.sarif").ToArray();
         arguments.Should().StartWith(SdkDiagnostics.BuildArguments("App.csproj"));
+        arguments.Should().Contain("--no-dependencies");
         arguments.Should().EndWith(new[] { "-p:ErrorLog=out.sarif" });
     }
 
