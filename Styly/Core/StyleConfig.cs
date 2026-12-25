@@ -57,6 +57,7 @@ public class PublishingDiagnosticOptions
 
 public class TestingDiagnosticOptions
 {
+    public string AvoidBlockingTaskOperations { get; set; } = "fix";
     public string UseTestCancellationToken { get; set; } = "fix";
     public string UseCollectionAssertions { get; set; } = "fix";
 }

@@ -15,7 +15,7 @@ public static class SdkDiagnostics
     public static IReadOnlyList<string> FixArguments(string path, IEnumerable<string>? ruleIds = null, IEnumerable<string>? includeFiles = null) =>
     [
         "format", "analyzers", path, "--diagnostics",
-        .. (ruleIds ?? SupportedDiagnostics.FixableRuleIds),
+        .. (ruleIds ?? SupportedDiagnostics.SdkFixableRuleIds),
         "--severity", "info", "--verbosity", "minimal",
         .. IncludeArguments(includeFiles)
     ];
@@ -52,6 +52,10 @@ public static class SdkDiagnostics
         "--no-dependencies",
         $"-p:ErrorLog={sarifPath}"
     ];
+
+    // Task.WaitAsync(TimeSpan, CancellationToken) exists on net6.0+ only.
+    public static IReadOnlyList<string> TargetFrameworkArguments(string projectFile) =>
+        ["msbuild", projectFile, "-nologo", "-getProperty:TargetFramework"];
 
     public static Task<SdkResult> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken) =>
         RunCoreAsync(arguments, cancellationToken, enableLatestAnalyzers: true);

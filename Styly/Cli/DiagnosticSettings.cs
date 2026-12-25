@@ -19,7 +19,7 @@ public sealed class DiagnosticSettings : CommandSettings
     public string[] Only { get; set; } = [];
 
     [CommandOption("--include <file>")]
-    [Description("Only apply fixes to this file or folder, relative to the project/solution (repeatable or comma-separated; globs allowed; 'fix' only). Passed to 'dotnet format analyzers --include'.")]
+    [Description("Only apply SDK and native fixes to this file or folder, relative to the project/solution (repeatable or comma-separated; globs allowed; 'fix' only).")]
     public string[] Include { get; set; } = [];
 
     [CommandOption("--verbose")]

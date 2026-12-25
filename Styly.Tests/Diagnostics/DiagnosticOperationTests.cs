@@ -49,6 +49,7 @@ public class DiagnosticOperationTests
         calls[1].Should().Contain("CA1852");
         calls[1].Should().Contain("xUnit1051");
         calls[1].Should().Contain("xUnit2017");
+        calls[1].Should().NotContain("xUnit1031");
         calls[1].Should().NotContain("CS8602");
     }
 
@@ -146,7 +147,7 @@ public class DiagnosticOperationTests
     {
         List<string[]> calls = [];
         DiagnosticOperation operation = Fake(calls, new SdkResult(0, ""));
-        Styly.Core.DiagnosticOptions options = new() { Types = new() { SealInternalTypes = "check", UseConcreteTypes = "check" }, Testing = new() { UseTestCancellationToken = "off", UseCollectionAssertions = "check" } };
+        Styly.Core.DiagnosticOptions options = new() { Types = new() { SealInternalTypes = "check", UseConcreteTypes = "check" }, Testing = new() { AvoidBlockingTaskOperations = "off", UseTestCancellationToken = "off", UseCollectionAssertions = "check" } };
         DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None, options);
         result.ExitCode.Should().Be(0);
         calls.Should().ContainSingle();

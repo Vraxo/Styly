@@ -24,6 +24,9 @@ internal sealed class DiagnosticCommandOutput(TextWriter writer)
         DiagnosticStage.ApplySdkFixes => $"Applying SDK fixes ({update.Detail})",
         DiagnosticStage.Verify => "Verifying",
         DiagnosticStage.LocateXunit1051 => $"Locating xUnit1051 sites ({update.Detail})",
+        DiagnosticStage.LocateXunit1031 => $"Locating xUnit1031 sites ({update.Detail})",
+        DiagnosticStage.InspectTargetFramework => "Checking target framework",
+        DiagnosticStage.ApplyNativeXunit1031 => "Fixing xUnit1031 sites",
         DiagnosticStage.VerifyNativeFixes => "Verifying native fixes",
         _ => "Working"
     };
@@ -63,9 +66,12 @@ internal sealed class DiagnosticCommandOutput(TextWriter writer)
         // changes. Say so once instead of printing a fix note plus "no findings".
         // Keep the detailed note for --verbose, partial fixes, and failures.
         if (!verbose && fix && result.ExitCode == 0 && result.Findings.Count == 0
-            && result.NativeXunit1051FixedCount > 0)
+            && (result.NativeXunit1051FixedCount > 0 || result.NativeXunit1031FixedCount > 0))
         {
-            Line($"xUnit1051: {result.NativeXunit1051FixedCount} fixed, 0 remaining.");
+            if (result.NativeXunit1051FixedCount > 0)
+                Line($"xUnit1051: {result.NativeXunit1051FixedCount} fixed, 0 remaining.");
+            if (result.NativeXunit1031FixedCount > 0)
+                Line($"xUnit1031: {result.NativeXunit1031FixedCount} fixed, 0 remaining. Review diff; run tests.");
             return;
         }
 

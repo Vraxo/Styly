@@ -75,11 +75,14 @@ public class ConfigurationTomlTests
     public void ConfigurationToml_DiagnosticActionsRoundTripAndHaveExplicitDefaults()
     {
         string toml = ConfigurationToml.SerializeDefault();
+        toml.Should().Contain("avoid_blocking_task_operations = \"fix\"");
         toml.Should().Contain("use_test_cancellation_token = \"fix\"");
         var defaults = ConfigurationToml.Deserialize(toml);
+        defaults.Diagnostics.Testing.AvoidBlockingTaskOperations.Should().Be("fix");
         defaults.Diagnostics.Testing.UseTestCancellationToken.Should().Be("fix");
         defaults.Diagnostics.Nullability.Dereference.Should().Be("check");
-        var configured = ConfigurationToml.Deserialize("[diagnostics]\nuse_test_cancellation_token = 'off'\nseal_internal_types = 'check'");
+        var configured = ConfigurationToml.Deserialize("[diagnostics]\navoid_blocking_task_operations = 'check'\nuse_test_cancellation_token = 'off'\nseal_internal_types = 'check'");
+        configured.Diagnostics.Testing.AvoidBlockingTaskOperations.Should().Be("check");
         configured.Diagnostics.Testing.UseTestCancellationToken.Should().Be("off");
         configured.Diagnostics.Types.SealInternalTypes.Should().Be("check");
         ((Action)(() => ConfigurationToml.Deserialize("[diagnostics]\nunknown_rule = 'off'"))).Should().ThrowExactly<InvalidDataException>();

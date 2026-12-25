@@ -1,10 +1,10 @@
 using System.Text;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
+using Styly.Diagnostics;
 
 namespace Styly.Testing;
 
@@ -64,50 +64,11 @@ public static class TestCancellationTokenFixer
     /// Extracts xUnit1051 invocation spans from SARIF error-log JSON.
     /// Results with neither character offsets nor a start line are skipped.
     /// </summary>
-    public static IReadOnlyList<CancellationTokenFixSite> ParseSarif(string? sarifJson)
-    {
-        if (string.IsNullOrWhiteSpace(sarifJson))
-            return [];
-
-        try
-        {
-            using JsonDocument document = JsonDocument.Parse(sarifJson);
-            JsonElement root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object
-                || !root.TryGetProperty("runs", out JsonElement runs)
-                || runs.ValueKind != JsonValueKind.Array)
-            {
-                return [];
-            }
-
-            List<CancellationTokenFixSite> sites = [];
-            foreach (JsonElement run in runs.EnumerateArray())
-            {
-                if (run.ValueKind != JsonValueKind.Object
-                    || !run.TryGetProperty("results", out JsonElement results)
-                    || results.ValueKind != JsonValueKind.Array)
-                {
-                    continue;
-                }
-
-                foreach (JsonElement result in results.EnumerateArray())
-                {
-                    if (!IsXUnit1051(result))
-                        continue;
-
-                    CancellationTokenFixSite? site = ReadSite(result);
-                    if (site is not null)
-                        sites.Add(site);
-                }
-            }
-
-            return sites.Distinct().ToArray();
-        }
-        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
-        {
-            return [];
-        }
-    }
+    public static IReadOnlyList<CancellationTokenFixSite> ParseSarif(string? sarifJson) =>
+        DiagnosticSarif.Parse(sarifJson, "xUnit1051")
+            .Select(site => new CancellationTokenFixSite(site.FilePath, site.CharOffset, site.CharLength,
+                site.StartLine, site.StartColumn, site.EndLine, site.EndColumn))
+            .ToArray();
 
     /// <summary>
     /// Rewrites the invocations at the given spans in <paramref name="sourceText"/>.
@@ -193,20 +154,7 @@ public static class TestCancellationTokenFixer
     public static TokenFixFileResult ApplyToFile(string filePath, IReadOnlyList<CancellationTokenFixSite> sites)
     {
         TokenFixFileResult unmatched = new(0, 0, sites.Count);
-        if (sites.Count == 0 || !File.Exists(filePath))
-            return unmatched;
-
-        byte[] bytes;
-        try
-        {
-            bytes = File.ReadAllBytes(filePath);
-        }
-        catch (IOException)
-        {
-            return unmatched;
-        }
-
-        if (!TryDecode(bytes, out string text, out Encoding encoding))
+        if (sites.Count == 0 || !DiagnosticSourceFile.TryRead(filePath, out string text, out Encoding encoding))
             return unmatched;
 
         SourceText sourceText = SourceText.From(text);
@@ -274,8 +222,9 @@ public static class TestCancellationTokenFixer
     /// Whether <paramref name="filePath"/> is covered by <c>--include</c>
     /// entries (workspace-relative paths, absolute paths, or globs, as
     /// resolved for <c>dotnet format --include</c>). Empty includes allow all files.
+    /// Supply the workspace directory for exact native-fix scoping.
     /// </summary>
-    public static bool IsIncluded(string filePath, IReadOnlyList<string> includes)
+    public static bool IsIncluded(string filePath, IReadOnlyList<string> includes, string? workspaceDirectory = null)
     {
         if (includes.Count == 0)
             return true;
@@ -296,28 +245,38 @@ public static class TestCancellationTokenFixer
                 continue;
 
             string include = rawInclude.Trim().Replace('\\', '/');
-            if (Path.IsPathFullyQualified(rawInclude))
-            {
-                if (string.Equals(normalizedFile, include, StringComparison.OrdinalIgnoreCase))
-                    return true;
-
-                continue;
-            }
-
             if (include.Contains('*') || include.Contains('?'))
             {
-                if (Regex.IsMatch(normalizedFile, GlobToRegex(include), RegexOptions.IgnoreCase))
+                string candidate = normalizedFile;
+                if (workspaceDirectory is not null && !Path.IsPathFullyQualified(rawInclude))
+                {
+                    string root = Path.GetFullPath(workspaceDirectory);
+                    string relative = Path.GetRelativePath(root, normalizedFile).Replace('\\', '/');
+                    if (relative == ".." || relative.StartsWith("../", StringComparison.Ordinal))
+                        continue;
+                    candidate = relative;
+                }
+                if (Regex.IsMatch(candidate, GlobToRegex(include), RegexOptions.IgnoreCase))
                     return true;
-
                 continue;
             }
 
-            string suffix = include.TrimStart('/');
-            if (string.Equals(normalizedFile, suffix, StringComparison.OrdinalIgnoreCase)
-                || normalizedFile.EndsWith("/" + suffix, StringComparison.OrdinalIgnoreCase))
+            if (workspaceDirectory is not null || Path.IsPathFullyQualified(rawInclude))
             {
-                return true;
+                string fullInclude = Path.GetFullPath(Path.IsPathFullyQualified(rawInclude)
+                    ? rawInclude : Path.Combine(workspaceDirectory!, rawInclude)).Replace('\\', '/').TrimEnd('/');
+                if (string.Equals(normalizedFile, fullInclude, StringComparison.OrdinalIgnoreCase))
+                    return true;
+                if ((include.EndsWith('/') || Directory.Exists(fullInclude))
+                    && normalizedFile.StartsWith(fullInclude + "/", StringComparison.OrdinalIgnoreCase))
+                    return true;
+                continue;
             }
+
+            string suffix = include.TrimStart('/').TrimEnd('/');
+            if (normalizedFile.EndsWith("/" + suffix, StringComparison.OrdinalIgnoreCase)
+                || include.EndsWith('/') && normalizedFile.Contains("/" + suffix + "/", StringComparison.OrdinalIgnoreCase))
+                return true;
         }
 
         return false;
@@ -402,38 +361,6 @@ public static class TestCancellationTokenFixer
         return string.Equals(type[leafStart..], "CancellationToken", StringComparison.Ordinal);
     }
 
-    private static bool TryDecode(byte[] bytes, out string text, out Encoding encoding)
-    {
-        text = string.Empty;
-        encoding = new UTF8Encoding(false, true);
-        int offset = 0;
-        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
-        {
-            encoding = new UTF8Encoding(true, true);
-            offset = 3;
-        }
-        else if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
-        {
-            encoding = Encoding.Unicode;
-            offset = 2;
-        }
-        else if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
-        {
-            encoding = Encoding.BigEndianUnicode;
-            offset = 2;
-        }
-
-        try
-        {
-            text = encoding.GetString(bytes, offset, bytes.Length - offset);
-            return true;
-        }
-        catch (DecoderFallbackException)
-        {
-            return false;
-        }
-    }
-
     private static string GlobToRegex(string glob)
     {
         StringBuilder builder = new("^");
@@ -468,150 +395,4 @@ public static class TestCancellationTokenFixer
         return builder.ToString();
     }
 
-    private static bool IsXUnit1051(JsonElement result)
-    {
-        if (result.ValueKind != JsonValueKind.Object)
-            return false;
-
-        if (result.TryGetProperty("ruleId", out JsonElement ruleId)
-            && ruleId.ValueKind == JsonValueKind.String
-            && string.Equals(ruleId.GetString(), "xUnit1051", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        return result.TryGetProperty("rule", out JsonElement rule)
-            && rule.ValueKind == JsonValueKind.Object
-            && rule.TryGetProperty("id", out JsonElement id)
-            && id.ValueKind == JsonValueKind.String
-            && string.Equals(id.GetString(), "xUnit1051", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static CancellationTokenFixSite? ReadSite(JsonElement result)
-    {
-        if (!result.TryGetProperty("locations", out JsonElement locations)
-            || locations.ValueKind != JsonValueKind.Array)
-        {
-            return null;
-        }
-
-        foreach (JsonElement location in locations.EnumerateArray())
-        {
-            if (location.ValueKind != JsonValueKind.Object)
-                continue;
-
-            // Roslyn's default error log is SARIF 1.0: both uri and
-            // region live inside location.resultFile. SARIF 2.1 puts
-            // region inside location.physicalLocation, alongside
-            // artifactLocation.uri. Accept either layout.
-            string? uri = null;
-            JsonElement? region = null;
-            if (location.TryGetProperty("physicalLocation", out JsonElement physical)
-                && physical.ValueKind == JsonValueKind.Object)
-            {
-                uri = GetNestedString(physical, "artifactLocation", "uri");
-                if (physical.TryGetProperty("region", out JsonElement physicalRegion)
-                    && physicalRegion.ValueKind == JsonValueKind.Object)
-                {
-                    region = physicalRegion;
-                }
-            }
-
-            if (location.TryGetProperty("resultFile", out JsonElement resultFile)
-                && resultFile.ValueKind == JsonValueKind.Object)
-            {
-                uri ??= GetString(resultFile, "uri");
-                if (region is null
-                    && resultFile.TryGetProperty("region", out JsonElement resultRegion)
-                    && resultRegion.ValueKind == JsonValueKind.Object)
-                {
-                    region = resultRegion;
-                }
-            }
-
-            // Some third-party writers put the region on the location.
-            if (region is null
-                && location.TryGetProperty("region", out JsonElement locationRegion)
-                && locationRegion.ValueKind == JsonValueKind.Object)
-            {
-                region = locationRegion;
-            }
-
-            if (string.IsNullOrWhiteSpace(uri) || region is null)
-                continue;
-
-            // Regions carry line/column fields (startColumn/endLine/
-            // endColumn may be omitted per SARIF defaults); some producers
-            // add charOffset/charLength. Keep whichever is present;
-            // ApplyToFile resolves the span.
-            int charOffset = GetInt(region.Value, "charOffset", -1);
-            int charLength = GetInt(region.Value, "charLength", 0);
-            int startLine = GetInt(region.Value, "startLine", 0);
-            if (charOffset < 0 && startLine < 1)
-                continue;
-
-            string? path = NormalizeUri(uri);
-            if (path is not null)
-            {
-                return new(
-                    path,
-                    charOffset,
-                    charLength,
-                    startLine,
-                    GetInt(region.Value, "startColumn", 0),
-                    GetInt(region.Value, "endLine", 0),
-                    GetInt(region.Value, "endColumn", 0));
-            }
-        }
-
-        return null;
-    }
-
-    private static string? GetString(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out JsonElement value)
-        && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
-
-    private static string? GetNestedString(JsonElement element, string outerProperty, string innerProperty) =>
-        element.TryGetProperty(outerProperty, out JsonElement outer)
-        && outer.ValueKind == JsonValueKind.Object
-            ? GetString(outer, innerProperty)
-            : null;
-
-    private static string? NormalizeUri(string uri)
-    {
-        string path = uri;
-        if (path.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
-        {
-            path = Uri.TryCreate(uri, UriKind.Absolute, out Uri? fileUri) && fileUri.IsFile
-                ? fileUri.LocalPath
-                : path["file://".Length..];
-        }
-
-        path = Uri.UnescapeDataString(path);
-        if (string.IsNullOrWhiteSpace(path))
-            return null;
-
-        // Keep relative URIs relative: the caller resolves them against
-        // the project directory, not the process working directory.
-        if (!Path.IsPathRooted(path))
-            return path;
-
-        try
-        {
-            return Path.GetFullPath(path);
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return null;
-        }
-    }
-
-    private static int GetInt(JsonElement element, string propertyName, int fallback) =>
-        element.TryGetProperty(propertyName, out JsonElement value)
-        && value.ValueKind == JsonValueKind.Number
-        && value.TryGetInt32(out int result)
-            ? result
-            : fallback;
 }

@@ -16,12 +16,16 @@ public class DiagnosticCommandOutputTests
         output.Progress(new(DiagnosticStage.Build, DiagnosticProgressState.Finished, TimeSpan.FromSeconds(6), 0));
         output.Progress(new(DiagnosticStage.ApplySdkFixes, DiagnosticProgressState.Started, TimeSpan.Zero, Detail: "xUnit1051"));
         output.Progress(new(DiagnosticStage.LocateXunit1051, DiagnosticProgressState.Started, TimeSpan.Zero, Detail: "Tests[1].csproj"));
+        output.Progress(new(DiagnosticStage.LocateXunit1031, DiagnosticProgressState.Started, TimeSpan.Zero, Detail: "Tests.csproj"));
+        output.Progress(new(DiagnosticStage.ApplyNativeXunit1031, DiagnosticProgressState.Started, TimeSpan.Zero));
 
         string text = writer.ToString();
         text.Should().Contain("Building...");
         text.Should().Contain("Building: done (6.0s).");
         text.Should().Contain("Applying SDK fixes (xUnit1051)...");
         text.Should().Contain("Locating xUnit1051 sites (Tests[1].csproj)...");
+        text.Should().Contain("Locating xUnit1031 sites (Tests.csproj)...");
+        text.Should().Contain("Fixing xUnit1031 sites...");
         text.Should().NotContain("\u001b[");
         text.Should().NotContain("Nullable contracts");
     }
@@ -99,6 +103,23 @@ public class DiagnosticCommandOutputTests
             fix: true, only: ["xUnit1051"]);
 
         writer.ToString().Should().Be($"xUnit1051: 7 fixed, 0 remaining.{Environment.NewLine}");
+    }
+
+    [Fact]
+    public void Result_SuccessfulBlockingTaskFixSummarizesBothRulesAndRemindsToTest()
+    {
+        using StringWriter writer = new();
+        DiagnosticRunResult result = new(0, "", [])
+        {
+            NativeXunit1051FixedCount = 1,
+            NativeXunit1031FixedCount = 2
+        };
+        new DiagnosticCommandOutput(writer).Result(result, Path.GetTempPath(), verbose: false,
+            fix: true, only: []);
+
+        writer.ToString().Should().Be(
+            $"xUnit1051: 1 fixed, 0 remaining.{Environment.NewLine}" +
+            $"xUnit1031: 2 fixed, 0 remaining. Review diff; run tests.{Environment.NewLine}");
     }
 
     [Fact]
