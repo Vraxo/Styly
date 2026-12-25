@@ -496,10 +496,10 @@ public static class TestCancellationTokenFixer
             if (location.ValueKind != JsonValueKind.Object)
                 continue;
 
-            // Roslyn's default error log is SARIF 1.0: uri under
-            // location.resultFile and region beside it. SARIF 2.1 nests
-            // both under location.physicalLocation (artifactLocation.uri
-            // and region). Accept either shape.
+            // Roslyn's default error log is SARIF 1.0: both uri and
+            // region live inside location.resultFile. SARIF 2.1 puts
+            // region inside location.physicalLocation, alongside
+            // artifactLocation.uri. Accept either layout.
             string? uri = null;
             JsonElement? region = null;
             if (location.TryGetProperty("physicalLocation", out JsonElement physical)
@@ -513,13 +513,19 @@ public static class TestCancellationTokenFixer
                 }
             }
 
-            if (uri is null
-                && location.TryGetProperty("resultFile", out JsonElement resultFile)
+            if (location.TryGetProperty("resultFile", out JsonElement resultFile)
                 && resultFile.ValueKind == JsonValueKind.Object)
             {
-                uri = GetString(resultFile, "uri");
+                uri ??= GetString(resultFile, "uri");
+                if (region is null
+                    && resultFile.TryGetProperty("region", out JsonElement resultRegion)
+                    && resultRegion.ValueKind == JsonValueKind.Object)
+                {
+                    region = resultRegion;
+                }
             }
 
+            // Some third-party writers put the region on the location.
             if (region is null
                 && location.TryGetProperty("region", out JsonElement locationRegion)
                 && locationRegion.ValueKind == JsonValueKind.Object)

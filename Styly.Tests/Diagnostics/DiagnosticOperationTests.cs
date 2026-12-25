@@ -190,8 +190,6 @@ public class DiagnosticOperationTests
         {
             string file = Path.Combine(directory, "ThemeTests.cs");
             const string source = "await LoadAsync(path);\n";
-            const string invocation = "LoadAsync(path)";
-            int offset = source.IndexOf(invocation, StringComparison.Ordinal);
             await File.WriteAllTextAsync(file, source);
 
             string project = Path.Combine(directory, "ThemeTests.csproj");
@@ -215,8 +213,11 @@ public class DiagnosticOperationTests
                 if (sarifArgument is not null)
                 {
                     string sarifPath = sarifArgument["-p:ErrorLog=".Length..];
+                    // Match Roslyn's default (SARIF 1.0) error log, not
+                    // the SARIF 2.1 layout used by other writers.
                     string sarif = System.Text.Json.JsonSerializer.Serialize(new
                     {
+                        version = "1.0.0",
                         runs = new[]
                         {
                             new
@@ -230,10 +231,10 @@ public class DiagnosticOperationTests
                                         {
                                             new
                                             {
-                                                physicalLocation = new
+                                                resultFile = new
                                                 {
-                                                    artifactLocation = new { uri = file.Replace('\\', '/') },
-                                                    region = new { charOffset = offset, charLength = invocation.Length }
+                                                    uri = new Uri(file).AbsoluteUri,
+                                                    region = new { startLine = 1, startColumn = 7, endLine = 1, endColumn = 22 }
                                                 }
                                             }
                                         }
@@ -259,6 +260,7 @@ public class DiagnosticOperationTests
             // build, format, build, SARIF build (of the affected project), rebuild.
             calls.Select(args => args[0]).Should().Equal(new[] { "build", "format", "build", "build", "build" });
             calls[3].Should().Contain(project);
+            calls[3].Should().Contain("--no-dependencies");
             calls[3].Any(arg => arg.StartsWith("-p:ErrorLog=", StringComparison.Ordinal)).Should().BeTrue();
         }
         finally

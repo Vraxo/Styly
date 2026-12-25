@@ -133,9 +133,10 @@ batch-applies fixes through the analyzer's FixAllProvider, which xunit's
 fixer has been observed not to apply reliably (it reports "Unable to fix
 xUnit1051" at normal verbosity and changes nothing, depending on the
 referenced xunit.analyzers version and SDK). When xUnit1051 findings
-remain after that step, `fix` therefore builds each affected project
-once more with a SARIF error log and applies Styly's own conservative
-rewrite at the exact invocation spans — appending
+remain after that step, `fix` therefore recompiles each affected project
+without rebuilding its dependencies (so they cannot overwrite its SARIF
+error log), then applies Styly's own conservative rewrite at the exact
+invocation spans — appending
 `Xunit.TestContext.Current.CancellationToken` when the token is omitted
 (positional calls only) or replacing a
 `default`/`default(CancellationToken)` token argument — then rebuilds

@@ -114,9 +114,9 @@ public class TestCancellationTokenFixerTests
     [Fact]
     public void ParseSarif_V1ResultFileRegion_ExtractsSite()
     {
-        // Roslyn's default error log is SARIF 1.0: uri under resultFile,
-        // region beside it, line/column fields only.
-        const string sarif = """{"version":"1.0.0","runs":[{"results":[{"ruleId":"xUnit1051","locations":[{"resultFile":{"uri":"/repo/ThemeTests.cs"},"region":{"startLine":228,"startColumn":25,"endLine":228,"endColumn":40}}]}]}]}""";
+        // Roslyn's default error log is SARIF 1.0: uri and region are
+        // both inside resultFile, with line/column fields only.
+        const string sarif = """{"version":"1.0.0","runs":[{"results":[{"ruleId":"xUnit1051","locations":[{"resultFile":{"uri":"/repo/ThemeTests.cs","region":{"startLine":228,"startColumn":25,"endLine":228,"endColumn":40}}}]}]}]}""";
         IReadOnlyList<CancellationTokenFixSite> sites = TestCancellationTokenFixer.ParseSarif(sarif);
         sites.Should().ContainSingle().Which.Should().Be(
             new CancellationTokenFixSite(Path.GetFullPath("/repo/ThemeTests.cs"), -1, 0, 228, 25, 228, 40));
