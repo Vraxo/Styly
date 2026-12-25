@@ -63,7 +63,7 @@ internal static class DiagnosticCommandRunner
             }
             else
             {
-                // The SDK's output is buffered, so the status renderer owns the
+                // The SDK's output is buffered, so the progress display owns the
                 // terminal until the operation finishes (including on failure/cancel).
                 result = await RunWithSpinnerAsync(AnsiConsole.Console, RunOperationAsync);
             }

@@ -33,7 +33,18 @@ internal sealed class DiagnosticCommandOutput(TextWriter writer)
 
     internal static string CompletedStageLabel(DiagnosticProgress update)
     {
-        string label = StageLabel(update);
+        string label = update.Stage switch
+        {
+            DiagnosticStage.Build => "Build",
+            DiagnosticStage.ApplySdkFixes => $"SDK fixes ({update.Detail})",
+            DiagnosticStage.Verify => "Verification",
+            DiagnosticStage.LocateXunit1051 => $"xUnit1051 scan ({update.Detail})",
+            DiagnosticStage.LocateXunit1031 => $"xUnit1031 scan ({update.Detail})",
+            DiagnosticStage.InspectTargetFramework => "Target framework check",
+            DiagnosticStage.ApplyNativeXunit1031 => "xUnit1031 fixes",
+            DiagnosticStage.VerifyNativeFixes => "Native fix verification",
+            _ => "Work"
+        };
         string elapsed = update.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture);
         return update.ExitCode switch
         {

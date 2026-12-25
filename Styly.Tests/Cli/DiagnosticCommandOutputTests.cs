@@ -61,13 +61,13 @@ public class DiagnosticCommandOutputTests
         result.ExitCode.Should().Be(0);
         string text = writer.ToString();
         text.Should().Contain("Building...");
-        text.Should().Contain("Building (6.0s)");
-        text.Should().Contain("Applying SDK fixes (xUnit1051) (2.0s)");
-        text.Should().Contain("Locating xUnit1051 sites (Tests[1].csproj) (1.0s)");
-        text.LastIndexOf("Building (6.0s)", StringComparison.Ordinal).Should()
-            .BeLessThan(text.LastIndexOf("Applying SDK fixes (xUnit1051) (2.0s)", StringComparison.Ordinal));
-        text.LastIndexOf("Applying SDK fixes (xUnit1051) (2.0s)", StringComparison.Ordinal).Should()
-            .BeLessThan(text.LastIndexOf("Locating xUnit1051 sites (Tests[1].csproj) (1.0s)", StringComparison.Ordinal));
+        text.Should().Contain("Build (6.0s)");
+        text.Should().Contain("SDK fixes (xUnit1051) (2.0s)");
+        text.Should().Contain("xUnit1051 scan (Tests[1].csproj) (1.0s)");
+        text.LastIndexOf("Build (6.0s)", StringComparison.Ordinal).Should()
+            .BeLessThan(text.LastIndexOf("SDK fixes (xUnit1051) (2.0s)", StringComparison.Ordinal));
+        text.LastIndexOf("SDK fixes (xUnit1051) (2.0s)", StringComparison.Ordinal).Should()
+            .BeLessThan(text.LastIndexOf("xUnit1051 scan (Tests[1].csproj) (1.0s)", StringComparison.Ordinal));
         text.Should().NotContain("Building: done");
         text.Should().NotContain("interrupted");
     }
@@ -95,10 +95,10 @@ public class DiagnosticCommandOutputTests
 
         result.ExitCode.Should().Be(2);
         string text = writer.ToString();
-        text.Should().Contain("Building (1.0s)");
-        text.Should().Contain("Verifying: exit 1 (2.0s)");
-        text.LastIndexOf("Building (1.0s)", StringComparison.Ordinal).Should()
-            .BeLessThan(text.LastIndexOf("Verifying: exit 1 (2.0s)", StringComparison.Ordinal));
+        text.Should().Contain("Build (1.0s)");
+        text.Should().Contain("Verification: exit 1 (2.0s)");
+        text.LastIndexOf("Build (1.0s)", StringComparison.Ordinal).Should()
+            .BeLessThan(text.LastIndexOf("Verification: exit 1 (2.0s)", StringComparison.Ordinal));
     }
 
     [Fact]
