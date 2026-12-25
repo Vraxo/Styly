@@ -40,9 +40,9 @@ public sealed class DiagnosticOperation
         string output = before.Output + Environment.NewLine + fixedResult.Output;
         if (fixedResult.ExitCode != 0)
         {
-            const string note = "SDK fix failed. Some files may have changed; review your diff before continuing.";
-            return new DiagnosticRunResult(2, output + Environment.NewLine + note,
-                SupportedDiagnostics.EnabledFindings(before.Output, options, only)) { Note = note };
+            const string fixFailedNote = "SDK fix failed. Some files may have changed; review your diff before continuing.";
+            return new DiagnosticRunResult(2, output + Environment.NewLine + fixFailedNote,
+                SupportedDiagnostics.EnabledFindings(before.Output, options, only)) { Note = fixFailedNote };
         }
 
         SdkResult after = await ExecuteStepAsync(DiagnosticStage.Verify, SdkDiagnostics.BuildArguments(path), cancellationToken, progress);
