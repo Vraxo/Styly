@@ -493,39 +493,54 @@ public static class TestCancellationTokenFixer
 
         foreach (JsonElement location in locations.EnumerateArray())
         {
-            if (location.ValueKind != JsonValueKind.Object
-                || !location.TryGetProperty("physicalLocation", out JsonElement physical)
-                || physical.ValueKind != JsonValueKind.Object)
-            {
+            if (location.ValueKind != JsonValueKind.Object)
                 continue;
+
+            // Roslyn's default error log is SARIF 1.0: uri under
+            // location.resultFile and region beside it. SARIF 2.1 nests
+            // both under location.physicalLocation (artifactLocation.uri
+            // and region). Accept either shape.
+            string? uri = null;
+            JsonElement? region = null;
+            if (location.TryGetProperty("physicalLocation", out JsonElement physical)
+                && physical.ValueKind == JsonValueKind.Object)
+            {
+                uri = GetNestedString(physical, "artifactLocation", "uri");
+                if (physical.TryGetProperty("region", out JsonElement physicalRegion)
+                    && physicalRegion.ValueKind == JsonValueKind.Object)
+                {
+                    region = physicalRegion;
+                }
             }
 
-            if (!physical.TryGetProperty("artifactLocation", out JsonElement artifact)
-                || artifact.ValueKind != JsonValueKind.Object
-                || !artifact.TryGetProperty("uri", out JsonElement uriElement)
-                || uriElement.ValueKind != JsonValueKind.String
-                || string.IsNullOrWhiteSpace(uriElement.GetString()))
+            if (uri is null
+                && location.TryGetProperty("resultFile", out JsonElement resultFile)
+                && resultFile.ValueKind == JsonValueKind.Object)
             {
-                continue;
+                uri = GetString(resultFile, "uri");
             }
 
-            if (!physical.TryGetProperty("region", out JsonElement region)
-                || region.ValueKind != JsonValueKind.Object)
+            if (region is null
+                && location.TryGetProperty("region", out JsonElement locationRegion)
+                && locationRegion.ValueKind == JsonValueKind.Object)
             {
-                continue;
+                region = locationRegion;
             }
 
-            // Producers differ: Roslyn's log usually carries charOffset/
-            // charLength, other SARIF writers only line/column fields
-            // (startColumn/endLine/endColumn may be omitted per SARIF
-            // defaults). Keep whichever is present; ApplyToFile resolves.
-            int charOffset = GetInt(region, "charOffset", -1);
-            int charLength = GetInt(region, "charLength", 0);
-            int startLine = GetInt(region, "startLine", 0);
+            if (string.IsNullOrWhiteSpace(uri) || region is null)
+                continue;
+
+            // Regions carry line/column fields (startColumn/endLine/
+            // endColumn may be omitted per SARIF defaults); some producers
+            // add charOffset/charLength. Keep whichever is present;
+            // ApplyToFile resolves the span.
+            int charOffset = GetInt(region.Value, "charOffset", -1);
+            int charLength = GetInt(region.Value, "charLength", 0);
+            int startLine = GetInt(region.Value, "startLine", 0);
             if (charOffset < 0 && startLine < 1)
                 continue;
 
-            string? path = NormalizeUri(uriElement.GetString()!);
+            string? path = NormalizeUri(uri);
             if (path is not null)
             {
                 return new(
@@ -533,14 +548,26 @@ public static class TestCancellationTokenFixer
                     charOffset,
                     charLength,
                     startLine,
-                    GetInt(region, "startColumn", 0),
-                    GetInt(region, "endLine", 0),
-                    GetInt(region, "endColumn", 0));
+                    GetInt(region.Value, "startColumn", 0),
+                    GetInt(region.Value, "endLine", 0),
+                    GetInt(region.Value, "endColumn", 0));
             }
         }
 
         return null;
     }
+
+    private static string? GetString(JsonElement element, string propertyName) =>
+        element.TryGetProperty(propertyName, out JsonElement value)
+        && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    private static string? GetNestedString(JsonElement element, string outerProperty, string innerProperty) =>
+        element.TryGetProperty(outerProperty, out JsonElement outer)
+        && outer.ValueKind == JsonValueKind.Object
+            ? GetString(outer, innerProperty)
+            : null;
 
     private static string? NormalizeUri(string uri)
     {
