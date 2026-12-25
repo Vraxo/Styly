@@ -59,7 +59,7 @@ public class BlockingTaskDiagnosticOperationTests
             string updated = await File.ReadAllTextAsync(file);
             updated.Should().Contain("public async global::System.Threading.Tasks.Task Theme()");
             updated.Should().Contain("await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));");
-            updated.Should().Contain("Assert.Equal(1, (await received.Task));");
+            updated.Should().Contain("Assert.Equal(1, await received.Task);");
         }
         finally
         {
@@ -125,7 +125,7 @@ public class BlockingTaskDiagnosticOperationTests
             calls[1].Should().NotContain("xUnit1031");
             string updated = await File.ReadAllTextAsync(file);
             updated.Should().Contain("await completed.Task.WaitAsync(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken);");
-            updated.Should().Contain("Assert.Equal(1, (await received.Task));");
+            updated.Should().Contain("Assert.Equal(1, await received.Task);");
         }
         finally
         {
@@ -199,7 +199,7 @@ public class BlockingTaskDiagnosticOperationTests
             result.NativeXunit1031FixedCount.Should().Be(1);
             result.NativeXunit1031SkippedCount.Should().Be(0);
             result.Findings.Should().ContainSingle().Which.Message.Should().Contain(other);
-            (await File.ReadAllTextAsync(first)).Should().Contain("(await job)");
+            (await File.ReadAllTextAsync(first)).Should().Contain("Assert.Equal(1, await job);");
             (await File.ReadAllTextAsync(other)).Should().Be(source);
         }
         finally

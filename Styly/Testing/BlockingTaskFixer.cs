@@ -134,8 +134,8 @@ public static class BlockingTaskFixer
             if (span != name.Span || HasComment(member) || IsWithinNameof(member))
                 return false;
 
-            string task = text[member.Expression.SpanStart..member.Expression.Span.End];
-            edit = new(member.SpanStart, member.Span.Length, $"(await {task})");
+            edit = new(member.SpanStart, member.Span.Length,
+                AwaitedValue(member, member.Expression, text));
             return true;
         }
 
@@ -210,9 +210,24 @@ public static class BlockingTaskFixer
         }
         else
         {
-            edit = new(getAwaiter.SpanStart, invocation.Span.End - getAwaiter.SpanStart, $"(await {task})");
+            edit = new(getAwaiter.SpanStart, invocation.Span.End - getAwaiter.SpanStart,
+                AwaitedValue(invocation, getAwaiter.Expression, text));
         }
         return true;
+    }
+
+    private static string AwaitedValue(ExpressionSyntax original, ExpressionSyntax task, string text)
+    {
+        string awaited = $"await {text[task.SpanStart..task.Span.End]}";
+        // These are complete expression slots: (await ...) there introduces
+        // SA1119, while an existing pair of parentheses already groups the
+        // await. Keep grouping elsewhere: a following member access on the
+        // awaited result, for example, requires it.
+        bool ungrouped = original.Parent is ArgumentSyntax or ParenthesizedExpressionSyntax
+            or EqualsValueClauseSyntax or IfStatementSyntax or WhileStatementSyntax
+            || original.Parent is AssignmentExpressionSyntax assignment
+                && ReferenceEquals(assignment.Right, original);
+        return ungrouped ? awaited : $"({awaited})";
     }
 
     private static bool CanRewriteMethod(MethodDeclarationSyntax method)

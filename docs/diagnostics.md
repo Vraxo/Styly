@@ -169,9 +169,11 @@ For xUnit1031, the native rewrite is scoped to the analyzer's *exact* SARIF
 locations, not a text search for `.Wait`/`.Result`. It converts eligible
 synchronous `[Fact]`/`[Theory]` methods to `async Task` only when every reported
 site in that method has a supported shape. Plain statement `task.Wait()` becomes
-`await task`; a reported `.Result` becomes `(await task)`; a direct
-`task.GetAwaiter().GetResult()` becomes an await. On projects targeting a single
-net6.0+ framework, `Assert.True(task.Wait(TimeSpan.FromSeconds(5)))` becomes
+`await task`; a reported `.Result` or direct `task.GetAwaiter().GetResult()`
+becomes `await task` in direct arguments, initializers, assignments and
+conditions; parentheses remain where required for a following member access.
+On projects targeting a single net6.0+ framework,
+`Assert.True(task.Wait(TimeSpan.FromSeconds(5)))` becomes
 `await task.WaitAsync(TimeSpan.FromSeconds(5))`; an existing cancellation token
 is retained (including one added by xUnit1051's fix). This preserves the
 five-second deadline but changes timeout failure from an assertion failure to
