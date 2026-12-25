@@ -59,6 +59,16 @@ internal sealed class DiagnosticCommandOutput(TextWriter writer)
 
     public void Result(DiagnosticRunResult result, string workspaceDirectory, bool verbose, bool fix, IReadOnlyList<string> only)
     {
+        // On full success, the final build already verified the fallback's
+        // changes. Say so once instead of printing a fix note plus "no findings".
+        // Keep the detailed note for --verbose, partial fixes, and failures.
+        if (!verbose && fix && result.ExitCode == 0 && result.Findings.Count == 0
+            && result.NativeXunit1051FixedCount > 0)
+        {
+            Line($"xUnit1051: {result.NativeXunit1051FixedCount} fixed, 0 remaining.");
+            return;
+        }
+
         if (verbose)
         {
             if (!string.IsNullOrWhiteSpace(result.Output))

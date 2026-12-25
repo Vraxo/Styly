@@ -84,7 +84,7 @@ internal static class DiagnosticCommandRunner
     internal static Task<DiagnosticRunResult> RunWithSpinnerAsync(
         IAnsiConsole console, Func<Action<DiagnosticProgress>, Task<DiagnosticRunResult>> run) =>
         console.Status()
-            .Spinner(Spinner.Known.Dots2)
+            .Spinner(Spinner.Known.Dots)
             .StartAsync("Building...", context => run(update =>
             {
                 if (update.State != DiagnosticProgressState.Started)
