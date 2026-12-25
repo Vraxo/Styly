@@ -31,6 +31,18 @@ internal sealed class DiagnosticCommandOutput(TextWriter writer)
         _ => "Working"
     };
 
+    internal static string CompletedStageLabel(DiagnosticProgress update)
+    {
+        string label = StageLabel(update);
+        string elapsed = update.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture);
+        return update.ExitCode switch
+        {
+            0 => $"{label} ({elapsed}s)",
+            -1 or null => $"{label}: stopped ({elapsed}s)",
+            _ => $"{label}: exit {update.ExitCode} ({elapsed}s)"
+        };
+    }
+
     // Used only when stdout/stderr is redirected: no cursor movement or ANSI
     // animation should leak into a log file. Interactive runs use a spinner.
     public void Progress(DiagnosticProgress update)

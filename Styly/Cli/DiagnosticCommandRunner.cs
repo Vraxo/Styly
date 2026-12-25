@@ -82,18 +82,81 @@ internal static class DiagnosticCommandRunner
     }
 
     internal static Task<DiagnosticRunResult> RunWithSpinnerAsync(
-        IAnsiConsole console, Func<Action<DiagnosticProgress>, Task<DiagnosticRunResult>> run) =>
-        console.Status()
-            .Spinner(Spinner.Known.Dots)
-            .StartAsync("Building...", context => run(update =>
+        IAnsiConsole console, Func<Action<DiagnosticProgress>, Task<DiagnosticRunResult>> run)
+    {
+        // A single Status task overwrites its previous label. Keep one row per
+        // stage instead: only the active row spins, and completed rows stay
+        // visible after the operation (without separate start/done lines).
+        Progress display = new(console)
+        {
+            AutoClear = false,
+            HideCompleted = false,
+            ExcludeVerticalPadding = true
+        };
+        display.Columns(new DiagnosticStageColumn(), new TaskDescriptionColumn { Alignment = Justify.Left });
+        return display.StartAsync(async context =>
+        {
+            ProgressTask? active = null;
+            string? activeLabel = null;
+            void StopUnfinished()
             {
-                if (update.State != DiagnosticProgressState.Started)
+                if (active is not { IsFinished: false })
                     return;
 
-                // Spectre treats the status as markup; a project name may contain brackets.
-                context.Status(Markup.Escape($"{DiagnosticCommandOutput.StageLabel(update)}..."));
+                active.Tag = -1;
+                active.Description = Markup.Escape($"{activeLabel}: interrupted");
+                active.StopTask();
                 context.Refresh();
-            }));
+            }
+
+            try
+            {
+                return await run(update =>
+                {
+                    if (update.State == DiagnosticProgressState.Started)
+                    {
+                        StopUnfinished();
+                        activeLabel = DiagnosticCommandOutput.StageLabel(update);
+                        // Task descriptions are Spectre markup; never interpret
+                        // project filenames containing brackets as formatting.
+                        active = context.AddTask(Markup.Escape(activeLabel + "..."));
+                        active.IsIndeterminate = true;
+                    }
+                    else if (active is { IsFinished: false })
+                    {
+                        active.Tag = update.ExitCode ?? -1;
+                        active.Description = Markup.Escape(DiagnosticCommandOutput.CompletedStageLabel(update));
+                        active.StopTask();
+                    }
+                    context.Refresh();
+                });
+            }
+            finally
+            {
+                // Exceptions outside an SDK step can leave an active stage.
+                // Do not leave a spinning row behind when the command exits.
+                StopUnfinished();
+            }
+        });
+    }
+
+    private sealed class DiagnosticStageColumn : ProgressColumn
+    {
+        private readonly SpinnerColumn _dots = new(Spinner.Known.Dots);
+
+        public override IRenderable Render(RenderOptions options, ProgressTask task, TimeSpan deltaTime)
+        {
+            if (!task.IsFinished)
+                return _dots.Render(options, task, deltaTime);
+
+            bool succeeded = task.Tag is int exitCode && exitCode == 0;
+            return new Markup(succeeded
+                ? options.Unicode ? "[green]✓[/]" : "[green]+[/]"
+                : options.Unicode ? "[red]×[/]" : "[red]x[/]");
+        }
+
+        public override int? GetColumnWidth(RenderOptions options) => _dots.GetColumnWidth(options);
+    }
 
     private static string[] SplitValues(string[]? values) =>
         values is null

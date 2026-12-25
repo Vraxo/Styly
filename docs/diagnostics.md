@@ -130,11 +130,12 @@ When only the native xUnit1031 fix is selected, it skips `dotnet format` entirel
 Native fixes use a fresh SARIF build of the affected test project, then rebuild
 if files changed. Final findings and exit status come from the final build.
 It doesn't claim a fix where an SDK/analyzer provider or safe native rewrite is absent.
-Live commands display a single animated Braille-dot spinner (`Dots`) in an
-interactive terminal; its label changes for build, SDK fixes, verification,
-and the xUnit1051/xUnit1031 native steps.
-When output is redirected, they print plain start/completion lines instead (no
-ANSI control sequences in logs). By default, they print only the final supported
+In an interactive terminal, the active stage has a small animated Braille-dot
+spinner (`Dots`). Each finished stage stays visible on its own short line with
+its duration and success/failure mark; the next stage starts below it. There
+are no separate start/done lines. When output is redirected, plain
+start/completion lines show progress even while the SDK is silent (no ANSI
+control sequences in logs). By default, commands print only the final supported
 findings (at most 20 locations), one tip per rule, and a short failure excerpt
 when necessary; repeated build warnings are not dumped. A successful native
 xUnit1051 or xUnit1031 fix reports the number fixed and remaining in one line.
