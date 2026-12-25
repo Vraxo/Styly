@@ -270,7 +270,7 @@ public class BlockingTaskFixerTests
             updated.Should().Contain("if (await third)");
             updated.Should().NotContain("(await first)");
             updated.Should().NotContain("(await second)");
-            updated.Should().NotContain("(await third)");
+            updated.Should().NotContain("if ((await third))");
         }
         finally
         {
