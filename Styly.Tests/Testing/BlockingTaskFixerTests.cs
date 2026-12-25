@@ -267,7 +267,6 @@ public class BlockingTaskFixerTests
             updated.Should().Contain("Assert.True((await job).IsReady);");
             updated.Should().Contain("Assert.True((await other).IsReady);");
             updated.Should().Contain("Assert.Equal(3, (await count).Length);");
-            updated.Should().NotContain("((await");
         }
         finally
         {
