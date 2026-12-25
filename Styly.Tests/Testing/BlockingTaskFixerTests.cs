@@ -76,8 +76,8 @@ public class BlockingTaskFixerTests
             updated.Should().Contain("public async global::System.Threading.Tasks.Task MultilinePrompt_CanBeSentByEnterOrF2()");
             updated.Should().Contain("await received.Task.WaitAsync(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken);");
             updated.Should().Contain("await received.Task.WaitAsync(TimeSpan.FromSeconds(5));");
-            updated.Should().Contain("Assert.Equal(\"a\", (await received.Task));");
-            updated.Should().Contain("Assert.Equal(\"b\", (await received.Task));");
+            updated.Should().Contain("Assert.Equal(\"a\", await received.Task);");
+            updated.Should().Contain("Assert.Equal(\"b\", await received.Task);");
             updated.Replace("\r\n", "", StringComparison.Ordinal).Should().NotContain("\n");
             File.ReadAllBytes(file).Take(3).Should().Equal(new byte[] { 0xEF, 0xBB, 0xBF });
         }
@@ -129,7 +129,10 @@ public class BlockingTaskFixerTests
             string updated = File.ReadAllText(file);
             System.Text.RegularExpressions.Regex.Matches(updated, "public async global::System.Threading.Tasks.Task").Count.Should().Be(3);
             System.Text.RegularExpressions.Regex.Matches(updated, "WaitAsync\\(TimeSpan.FromSeconds\\(5\\)").Count.Should().Be(7);
-            System.Text.RegularExpressions.Regex.Matches(updated, "\\(await received.Task\\)").Count.Should().Be(3);
+            updated.Should().Contain("Assert.Equal(\"a\", await received.Task);");
+            updated.Should().Contain("Assert.Equal(\"b\", await received.Task);");
+            updated.Should().Contain("Assert.Equal(\"c\", await received.Task);");
+            updated.Should().NotContain("(await received.Task)");
             updated.Should().NotContain(".Wait(");
             updated.Should().NotContain(".Result");
         }
@@ -150,7 +153,7 @@ public class BlockingTaskFixerTests
             BlockingTaskFixFileResult result = BlockingTaskFixer.ApplyToFile(file,
                 [SiteOf(file, source, "Result")], supportsWaitAsync: false);
             result.FixedCount.Should().Be(1);
-            File.ReadAllText(file).Should().Be("class Tests { [Fact] public async Task Example() { Assert.Equal(3, (await job)); } }\n");
+            File.ReadAllText(file).Should().Be("class Tests { [Fact] public async Task Example() { Assert.Equal(3, await job); } }\n");
             File.ReadAllBytes(file)[0].Should().NotBe((byte)0xEF);
         }
         finally
@@ -174,7 +177,7 @@ public class BlockingTaskFixerTests
             File.ReadAllText(file).Should().Be(source);
             BlockingTaskFixer.ApplyToFile(file, [site], false)
                 .Should().Be(new BlockingTaskFixFileResult(1, 0));
-            File.ReadAllText(file).Should().Contain("(await job)");
+            File.ReadAllText(file).Should().Contain("Assert.Equal(3, await job);");
         }
         finally
         {
@@ -193,7 +196,78 @@ public class BlockingTaskFixerTests
             BlockingTaskFixFileResult result = BlockingTaskFixer.ApplyToFile(file,
                 [SiteOf(file, source, "Wait()"), SiteOf(file, source, "GetResult()")], supportsWaitAsync: false);
             result.Should().Be(new BlockingTaskFixFileResult(2, 0));
-            File.ReadAllText(file).Should().Contain("public async global::System.Threading.Tasks.Task Example() { await job; Assert.Equal(3, (await other)); }");
+            File.ReadAllText(file).Should().Contain("public async global::System.Threading.Tasks.Task Example() { await job; Assert.Equal(3, await other); }");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void ApplyToFile_InterpolatedAssertArgument_DoesNotIntroduceSA1119()
+    {
+        string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".cs");
+        const string source = """
+            class Tests
+            {
+                [Fact] public void Example()
+                {
+                    Assert.Equal($"third{Environment.NewLine}x", received.Task.Result);
+                    Assert.Equal("other", another.GetAwaiter().GetResult());
+                }
+            }
+            """;
+        try
+        {
+            File.WriteAllText(file, source);
+            BlockingTaskFixFileResult result = BlockingTaskFixer.ApplyToFile(file,
+                [SiteOf(file, source, "Result"), SiteOf(file, source, "GetResult()")], supportsWaitAsync: false);
+
+            result.Should().Be(new BlockingTaskFixFileResult(2, 0));
+            string updated = File.ReadAllText(file);
+            updated.Should().Contain("Assert.Equal($\"third{Environment.NewLine}x\", await received.Task);");
+            updated.Should().Contain("Assert.Equal(\"other\", await another);");
+            updated.Should().NotContain("(await received.Task)");
+            updated.Should().NotContain("(await another)");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void ApplyToFile_ChainedMembers_KeepParenthesesNeededForAwait()
+    {
+        string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".cs");
+        const string source = """
+            class Tests
+            {
+                [Fact] public void Example()
+                {
+                    Assert.True(job.Result.IsReady);
+                    Assert.True((other.Result).IsReady);
+                    Assert.Equal(3, count.GetAwaiter().GetResult().Length);
+                }
+            }
+            """;
+        try
+        {
+            File.WriteAllText(file, source);
+            BlockingTaskFixFileResult result = BlockingTaskFixer.ApplyToFile(file,
+            [
+                SiteOf(file, source, "Result"),
+                SiteOf(file, source, "Result", occurrence: 1),
+                SiteOf(file, source, "GetResult()")
+            ], supportsWaitAsync: false);
+
+            result.Should().Be(new BlockingTaskFixFileResult(3, 0));
+            string updated = File.ReadAllText(file);
+            updated.Should().Contain("Assert.True((await job).IsReady);");
+            updated.Should().Contain("Assert.True((await other).IsReady);");
+            updated.Should().Contain("Assert.Equal(3, (await count).Length);");
+            updated.Should().NotContain("((await");
         }
         finally
         {
@@ -243,7 +317,7 @@ public class BlockingTaskFixerTests
             result.Should().Be(new BlockingTaskFixFileResult(1, 2));
             string updated = File.ReadAllText(file);
             updated.Should().Contain("public void Mixed() { Assert.True(first.Wait(TimeSpan.FromSeconds(5))); second.Wait(5000); }");
-            updated.Should().Contain("public async global::System.Threading.Tasks.Task Safe() { Assert.Equal(1, (await third)); }");
+            updated.Should().Contain("public async global::System.Threading.Tasks.Task Safe() { Assert.Equal(1, await third); }");
         }
         finally
         {
