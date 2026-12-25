@@ -124,8 +124,9 @@ Otherwise it runs `dotnet format analyzers` restricted to the configured fixable
 trialling one fix), then rebuilds and reports remaining supported
 diagnostics. It doesn't claim a fix when the installed SDK or the target
 project's analyzers have no applicable provider.
-Live commands display a single animated spinner in an interactive terminal;
-its label changes for build, SDK fixes, verification, and any xUnit1051 fallback.
+Live commands display a single animated Braille-dot spinner (`Dots2`) in an
+interactive terminal; its label changes for build, SDK fixes, verification,
+and any xUnit1051 fallback.
 When output is redirected, they print plain start/completion lines instead (no
 ANSI control sequences in logs). By default, they print only the final supported
 findings (at most 20 locations), one tip per rule, and a short failure excerpt
