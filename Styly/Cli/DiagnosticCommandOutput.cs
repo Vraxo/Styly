@@ -18,25 +18,25 @@ internal sealed class DiagnosticCommandOutput(TextWriter writer)
         @"(?:\berror\s+[A-Za-z]+\d+\s*:|^\s*error\s*:|\bexception\s*:|\bfailed\s+to\b)",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
+    internal static string StageLabel(DiagnosticProgress update) => update.Stage switch
+    {
+        DiagnosticStage.Build => "Building",
+        DiagnosticStage.ApplySdkFixes => $"Applying SDK fixes ({update.Detail})",
+        DiagnosticStage.Verify => "Verifying",
+        DiagnosticStage.LocateXunit1051 => $"Locating xUnit1051 sites ({update.Detail})",
+        DiagnosticStage.VerifyNativeFixes => "Verifying native fixes",
+        _ => "Working"
+    };
+
+    // Used only when stdout/stderr is redirected: no cursor movement or ANSI
+    // animation should leak into a log file. Interactive runs use a spinner.
     public void Progress(DiagnosticProgress update)
     {
-        string label = update.Stage switch
-        {
-            DiagnosticStage.Build => "Building",
-            DiagnosticStage.ApplySdkFixes => $"Applying SDK fixes ({update.Detail})",
-            DiagnosticStage.Verify => "Verifying",
-            DiagnosticStage.LocateXunit1051 => $"Locating xUnit1051 sites ({update.Detail})",
-            DiagnosticStage.VerifyNativeFixes => "Verifying native fixes",
-            _ => "Working"
-        };
-
+        string label = StageLabel(update);
         switch (update.State)
         {
             case DiagnosticProgressState.Started:
                 Line($"{label}...");
-                break;
-            case DiagnosticProgressState.Heartbeat:
-                Line($"{label}... {update.Elapsed.TotalSeconds:0}s elapsed");
                 break;
             case DiagnosticProgressState.Finished:
                 string elapsed = update.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture);
@@ -164,6 +164,6 @@ internal sealed class DiagnosticCommandOutput(TextWriter writer)
     private void Line(string text)
     {
         writer.WriteLine(text);
-        writer.Flush(); // Show each stage even when the SDK is silent or stdout is redirected.
+        writer.Flush(); // Show each stage even when the SDK is silent.
     }
 }

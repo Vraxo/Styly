@@ -1,3 +1,4 @@
+using Spectre.Console;
 using Styly.Diagnostics;
 using Styly.Core;
 
@@ -50,8 +51,22 @@ internal static class DiagnosticCommandRunner
                 output.Scope(onlyIds, SupportedDiagnostics.EnabledFixes(options, onlyIds), includes);
 
             DiagnosticOperation operation = new(SdkDiagnostics.RunAsync);
-            DiagnosticRunResult result = await operation.RunAsync(path, fix, cancellationToken, options,
-                onlyIds, includes, output.Progress);
+            Task<DiagnosticRunResult> RunOperationAsync(Action<DiagnosticProgress> progress) =>
+                operation.RunAsync(path, fix, cancellationToken, options, onlyIds, includes, progress);
+
+            DiagnosticRunResult result;
+            if (Console.IsOutputRedirected || Console.IsErrorRedirected)
+            {
+                // Plain, flushed stage lines for pipes/logs; never write spinner escape sequences there.
+                result = await RunOperationAsync(output.Progress);
+            }
+            else
+            {
+                // The SDK's output is buffered, so the status renderer owns the
+                // terminal until the operation finishes (including on failure/cancel).
+                result = await RunWithSpinnerAsync(AnsiConsole.Console, RunOperationAsync);
+            }
+
             output.Result(result, directory, settings.Verbose, fix, onlyIds);
             return result.ExitCode;
         }
@@ -65,6 +80,20 @@ internal static class DiagnosticCommandRunner
             return 2;
         }
     }
+
+    internal static Task<DiagnosticRunResult> RunWithSpinnerAsync(
+        IAnsiConsole console, Func<Action<DiagnosticProgress>, Task<DiagnosticRunResult>> run) =>
+        console.Status()
+            .Spinner(Spinner.Known.Dots)
+            .StartAsync("Building...", context => run(update =>
+            {
+                if (update.State != DiagnosticProgressState.Started)
+                    return;
+
+                // Spectre treats the status as markup; a project name may contain brackets.
+                context.Status(Markup.Escape($"{DiagnosticCommandOutput.StageLabel(update)}..."));
+                context.Refresh();
+            }));
 
     private static string[] SplitValues(string[]? values) =>
         values is null

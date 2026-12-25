@@ -1,3 +1,4 @@
+using Spectre.Console;
 using Styly.Cli;
 using Styly.Diagnostics;
 
@@ -6,24 +7,53 @@ namespace Styly.Tests.Cli;
 public class DiagnosticCommandOutputTests
 {
     [Fact]
-    public void Progress_ShowsEachStageAndElapsedHeartbeats()
+    public void Progress_RedirectedOutputShowsPlainStagesWithoutSpinnerSequences()
     {
         using StringWriter writer = new();
         DiagnosticCommandOutput output = new(writer);
         output.Scope(["xUnit1051"], ["xUnit1051"], []);
         output.Progress(new(DiagnosticStage.Build, DiagnosticProgressState.Started, TimeSpan.Zero));
-        output.Progress(new(DiagnosticStage.Build, DiagnosticProgressState.Heartbeat, TimeSpan.FromSeconds(5)));
         output.Progress(new(DiagnosticStage.Build, DiagnosticProgressState.Finished, TimeSpan.FromSeconds(6), 0));
         output.Progress(new(DiagnosticStage.ApplySdkFixes, DiagnosticProgressState.Started, TimeSpan.Zero, Detail: "xUnit1051"));
-        output.Progress(new(DiagnosticStage.LocateXunit1051, DiagnosticProgressState.Started, TimeSpan.Zero, Detail: "Tests.csproj"));
+        output.Progress(new(DiagnosticStage.LocateXunit1051, DiagnosticProgressState.Started, TimeSpan.Zero, Detail: "Tests[1].csproj"));
 
         string text = writer.ToString();
         text.Should().Contain("Building...");
-        text.Should().Contain("Building... 5s elapsed");
         text.Should().Contain("Building: done (6.0s).");
         text.Should().Contain("Applying SDK fixes (xUnit1051)...");
-        text.Should().Contain("Locating xUnit1051 sites (Tests.csproj)...");
+        text.Should().Contain("Locating xUnit1051 sites (Tests[1].csproj)...");
+        text.Should().NotContain("\u001b[");
         text.Should().NotContain("Nullable contracts");
+    }
+
+    [Fact]
+    public async Task Spinner_ChangesStagesWhileSdkIsSilentAndEscapesProjectName()
+    {
+        using StringWriter writer = new();
+        IAnsiConsole console = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Out = new AnsiConsoleOutput(writer),
+            Ansi = AnsiSupport.Yes,
+            Interactive = InteractionSupport.Yes
+        });
+
+        DiagnosticRunResult result = await DiagnosticCommandRunner.RunWithSpinnerAsync(console, async progress =>
+        {
+            progress(new(DiagnosticStage.Build, DiagnosticProgressState.Started, TimeSpan.Zero));
+            await Task.Delay(200);
+            progress(new(DiagnosticStage.ApplySdkFixes, DiagnosticProgressState.Started, TimeSpan.Zero, Detail: "xUnit1051"));
+            await Task.Delay(200);
+            progress(new(DiagnosticStage.LocateXunit1051, DiagnosticProgressState.Started, TimeSpan.Zero, Detail: "Tests[1].csproj"));
+            return new DiagnosticRunResult(0, "", []);
+        });
+
+        result.ExitCode.Should().Be(0);
+        string text = writer.ToString();
+        text.Should().Contain("Building...");
+        text.Should().Contain("Applying SDK fixes (xUnit1051)...");
+        text.Should().Contain("Locating xUnit1051 sites (Tests[1].csproj)...");
+        // StringWriter is not a TTY: Spectre falls back to text in tests.
+        // On a real terminal the same status uses the Dots spinner.
     }
 
     [Fact]
