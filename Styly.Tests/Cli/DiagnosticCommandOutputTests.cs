@@ -98,19 +98,18 @@ public class DiagnosticCommandOutputTests
         new DiagnosticCommandOutput(writer).Result(result, Path.GetTempPath(), verbose: false,
             fix: true, only: ["xUnit1051"]);
 
-        writer.ToString().Should().Be(
-            $"xUnit1051: fixed 7 calls; no findings remain after verification. Review the diff and run tests.{Environment.NewLine}");
+        writer.ToString().Should().Be($"xUnit1051: 7 fixed, 0 remaining.{Environment.NewLine}");
     }
 
     [Fact]
-    public void Result_SingleNativeFixUsesSingularCall()
+    public void Result_SingleNativeFixUsesSameShortSummary()
     {
         using StringWriter writer = new();
         DiagnosticRunResult result = new(0, "", []) { NativeXunit1051FixedCount = 1 };
         new DiagnosticCommandOutput(writer).Result(result, Path.GetTempPath(), verbose: false,
             fix: true, only: ["xUnit1051"]);
 
-        writer.ToString().Should().Contain("fixed 1 call;");
+        writer.ToString().Should().Be($"xUnit1051: 1 fixed, 0 remaining.{Environment.NewLine}");
     }
 
     [Fact]
@@ -127,7 +126,7 @@ public class DiagnosticCommandOutputTests
         string text = writer.ToString();
         text.Should().Contain(note);
         text.Should().Contain("xUnit1051: 1 finding(s).");
-        text.Should().NotContain("no findings remain");
+        text.Should().NotContain("0 remaining");
     }
 
     [Fact]
@@ -146,7 +145,7 @@ public class DiagnosticCommandOutputTests
         text.Should().Contain("Build output");
         text.Should().Contain(note);
         text.Should().Contain("Final build: no xUnit1051 findings remain.");
-        text.Should().NotContain("fixed 1 call; no findings remain");
+        text.Should().NotContain("xUnit1051: 1 fixed, 0 remaining.");
     }
 
     [Fact]

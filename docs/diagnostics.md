@@ -131,7 +131,7 @@ When output is redirected, they print plain start/completion lines instead (no
 ANSI control sequences in logs). By default, they print only the final supported
 findings (at most 20 locations), one tip per rule, and a short failure excerpt
 when necessary; repeated build warnings are not dumped. A successful native
-xUnit1051 fix reports its changed-call count and final verification in one line.
+xUnit1051 fix reports the number fixed and remaining in one line.
 Pass `--verbose` to show the complete SDK output for troubleshooting. This
 changes presentation, not the diagnostics used for fixing, finding counts, or
 exit codes.

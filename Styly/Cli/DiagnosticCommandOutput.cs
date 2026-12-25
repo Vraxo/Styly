@@ -65,8 +65,7 @@ internal sealed class DiagnosticCommandOutput(TextWriter writer)
         if (!verbose && fix && result.ExitCode == 0 && result.Findings.Count == 0
             && result.NativeXunit1051FixedCount > 0)
         {
-            int count = result.NativeXunit1051FixedCount;
-            Line($"xUnit1051: fixed {count} {(count == 1 ? "call" : "calls")}; no findings remain after verification. Review the diff and run tests.");
+            Line($"xUnit1051: {result.NativeXunit1051FixedCount} fixed, 0 remaining.");
             return;
         }
 
