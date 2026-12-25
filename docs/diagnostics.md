@@ -124,15 +124,17 @@ Otherwise it runs `dotnet format analyzers` restricted to the configured fixable
 trialling one fix), then rebuilds and reports remaining supported
 diagnostics. It doesn't claim a fix when the installed SDK or the target
 project's analyzers have no applicable provider.
-Live commands display a single animated Braille-dot spinner (`Dots2`) in an
+Live commands display a single animated Braille-dot spinner (`Dots`) in an
 interactive terminal; its label changes for build, SDK fixes, verification,
 and any xUnit1051 fallback.
 When output is redirected, they print plain start/completion lines instead (no
 ANSI control sequences in logs). By default, they print only the final supported
 findings (at most 20 locations), one tip per rule, and a short failure excerpt
-when necessary; repeated build warnings are not dumped. Pass `--verbose` to
-show the complete SDK output for troubleshooting. This changes presentation,
-not the diagnostics used for fixing, finding counts, or exit codes.
+when necessary; repeated build warnings are not dumped. A successful native
+xUnit1051 fix reports its changed-call count and final verification in one line.
+Pass `--verbose` to show the complete SDK output for troubleshooting. This
+changes presentation, not the diagnostics used for fixing, finding counts, or
+exit codes.
 It does not change compiler or analyzer settings on disk, suppress diagnostics, or
 insert null-forgiving operators.
 SDK fixes depend on the SDK version and project context; xUnit1051 and

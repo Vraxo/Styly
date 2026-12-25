@@ -43,9 +43,11 @@ public sealed class DiagnosticOperation
 
         SdkResult after = await ExecuteStepAsync(DiagnosticStage.Verify, SdkDiagnostics.BuildArguments(path), cancellationToken, progress);
         string? fallbackNote = null;
+        int nativeFixedCount = 0;
         if (fixIds.Any(id => string.Equals(id, "xUnit1051", StringComparison.OrdinalIgnoreCase)))
         {
-            (after, fallbackNote) = await ApplyTestCancellationTokenFallbackAsync(path, after, includes, cancellationToken, progress);
+            (after, fallbackNote, nativeFixedCount) = await ApplyTestCancellationTokenFallbackAsync(
+                path, after, includes, cancellationToken, progress);
         }
 
         DiagnosticRunResult result = Result(after, options, only);
@@ -63,7 +65,7 @@ public sealed class DiagnosticOperation
             note = note is null ? failedBuild : note + Environment.NewLine + failedBuild;
         }
 
-        return result with { Output = output, Note = note };
+        return result with { Output = output, Note = note, NativeXunit1051FixedCount = nativeFixedCount };
     }
 
     // SDK output is buffered for parsing. Report each step as it starts so
@@ -98,14 +100,14 @@ public sealed class DiagnosticOperation
     // affected project once more with a SARIF error log (exact spans) and
     // apply Styly's conservative native rewrite at those spans, then rebuild
     // so reported findings/exit code reflect the final sources.
-    private async Task<(SdkResult Build, string? Note)> ApplyTestCancellationTokenFallbackAsync(
+    private async Task<(SdkResult Build, string? Note, int FixedCount)> ApplyTestCancellationTokenFallbackAsync(
         string path, SdkResult after, string[] includes, CancellationToken cancellationToken, Action<DiagnosticProgress>? progress)
     {
         string[] locatedFiles = LocatedTestCancellationTokenFiles(after.Output)
             .Where(file => TestCancellationTokenFixer.IsIncluded(file, includes))
             .ToArray();
         if (locatedFiles.Length == 0)
-            return (after, null);
+            return (after, null, 0);
 
         int fixedCount = 0;
         int sarifSites = 0;
@@ -132,7 +134,7 @@ public sealed class DiagnosticOperation
                 : skippedNamedArguments > 0
                     ? $"{skippedNamedArguments} call site(s) use named arguments"
                     : $"{skippedUnmatched} site(s) did not match an invocation";
-            return (after, $"xUnit1051: native fallback fixed none ({reason}). Use an IDE fix for remaining sites.");
+            return (after, $"xUnit1051: native fallback fixed none ({reason}). Use an IDE fix for remaining sites.", 0);
         }
 
         string skippedNote = skippedNamedArguments > 0
@@ -141,7 +143,8 @@ public sealed class DiagnosticOperation
         SdkResult rebuilt = await ExecuteStepAsync(DiagnosticStage.VerifyNativeFixes,
             SdkDiagnostics.BuildArguments(path), cancellationToken, progress);
         return (rebuilt,
-            $"Native xUnit1051 fallback: fixed {fixedCount} call site(s).{skippedNote} Review the diff and run tests.");
+            $"Native xUnit1051 fallback: fixed {fixedCount} call site(s).{skippedNote} Review the diff and run tests.",
+            fixedCount);
     }
 
     private async Task<(int Fixed, int Sites, int SkippedNamedArguments, int SkippedUnmatched)> ApplyNativeTestCancellationTokenFixesAsync(

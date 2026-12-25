@@ -53,7 +53,7 @@ public class DiagnosticCommandOutputTests
         text.Should().Contain("Applying SDK fixes (xUnit1051)...");
         text.Should().Contain("Locating xUnit1051 sites (Tests[1].csproj)...");
         // StringWriter is not a TTY: Spectre falls back to text in tests.
-        // On a real terminal the same status uses the denser Dots2 spinner.
+        // On a real terminal the same status uses the smaller Dots spinner.
     }
 
     [Fact]
@@ -89,17 +89,64 @@ public class DiagnosticCommandOutputTests
     }
 
     [Fact]
-    public void Result_SuccessfulNativeFixLabelsZeroFindingsAsFinalBuild()
+    public void Result_SuccessfulNativeFixSummarizesFixAndVerificationOnce()
     {
         using StringWriter writer = new();
         const string note = "Native xUnit1051 fallback: fixed 7 call site(s). Review the diff and run tests.";
-        DiagnosticRunResult result = new(0, note, []) { Note = note };
+        DiagnosticRunResult result = new(0, note, []) { Note = note, NativeXunit1051FixedCount = 7 };
 
         new DiagnosticCommandOutput(writer).Result(result, Path.GetTempPath(), verbose: false,
             fix: true, only: ["xUnit1051"]);
 
         writer.ToString().Should().Be(
-            $"{note}{Environment.NewLine}Final build: no xUnit1051 findings remain.{Environment.NewLine}");
+            $"xUnit1051: fixed 7 calls; no findings remain after verification. Review the diff and run tests.{Environment.NewLine}");
+    }
+
+    [Fact]
+    public void Result_SingleNativeFixUsesSingularCall()
+    {
+        using StringWriter writer = new();
+        DiagnosticRunResult result = new(0, "", []) { NativeXunit1051FixedCount = 1 };
+        new DiagnosticCommandOutput(writer).Result(result, Path.GetTempPath(), verbose: false,
+            fix: true, only: ["xUnit1051"]);
+
+        writer.ToString().Should().Contain("fixed 1 call;");
+    }
+
+    [Fact]
+    public void Result_PartialNativeFixStillShowsRemainingFindings()
+    {
+        using StringWriter writer = new();
+        const string note = "Native xUnit1051 fallback: fixed 1 call site(s). Review the diff and run tests.";
+        DiagnosticFinding[] findings = [new("xUnit1051", "Test.cs(2,7): warning xUnit1051: Use a token")];
+        DiagnosticRunResult result = new(1, note, findings) { Note = note, NativeXunit1051FixedCount = 1 };
+
+        new DiagnosticCommandOutput(writer).Result(result, Path.GetTempPath(), verbose: false,
+            fix: true, only: ["xUnit1051"]);
+
+        string text = writer.ToString();
+        text.Should().Contain(note);
+        text.Should().Contain("xUnit1051: 1 finding(s).");
+        text.Should().NotContain("no findings remain");
+    }
+
+    [Fact]
+    public void Result_VerboseNativeFixKeepsDetailedLog()
+    {
+        using StringWriter writer = new();
+        const string note = "Native xUnit1051 fallback: fixed 1 call site(s). Review the diff and run tests.";
+        DiagnosticRunResult result = new(0, $"Build output{Environment.NewLine}{note}", [])
+        {
+            Note = note, NativeXunit1051FixedCount = 1
+        };
+        new DiagnosticCommandOutput(writer).Result(result, Path.GetTempPath(), verbose: true,
+            fix: true, only: ["xUnit1051"]);
+
+        string text = writer.ToString();
+        text.Should().Contain("Build output");
+        text.Should().Contain(note);
+        text.Should().Contain("Final build: no xUnit1051 findings remain.");
+        text.Should().NotContain("fixed 1 call; no findings remain");
     }
 
     [Fact]

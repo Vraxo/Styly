@@ -294,6 +294,7 @@ public class DiagnosticOperationTests
 
             result.ExitCode.Should().Be(0);
             result.Findings.Should().BeEmpty();
+            result.NativeXunit1051FixedCount.Should().Be(1);
             result.Output.Should().Contain("Native xUnit1051 fallback: fixed 1 call site(s)");
             result.Note.Should().Contain("Native xUnit1051 fallback: fixed 1 call site(s)");
             progress.Where(update => update.State == DiagnosticProgressState.Started)
