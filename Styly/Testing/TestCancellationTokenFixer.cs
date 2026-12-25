@@ -150,7 +150,11 @@ public static class TestCancellationTokenFixer
             }
 
             SyntaxTree tree = CSharpSyntaxTree.ParseText(text);
-            SyntaxNode? node = tree.GetRoot().FindNode(new TextSpan(start, adjustedLength));
+            // For Assert.True(task.Wait(...)), the argument and the inner
+            // invocation have identical spans. FindNode's default tie-break
+            // picks the outer ArgumentSyntax, which is not the reported call.
+            SyntaxNode? node = tree.GetRoot().FindNode(
+                new TextSpan(start, adjustedLength), getInnermostNodeForTie: true);
             if (node is not InvocationExpressionSyntax invocation
                 || invocation.Span.Start != start
                 || invocation.Span.Length != adjustedLength)

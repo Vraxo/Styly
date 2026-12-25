@@ -61,6 +61,29 @@ public class TestCancellationTokenFixerTests
     }
 
     [Fact]
+    public void Rewrite_InnerInvocationAsBareArgument_UsesInnermostNodeForTie()
+    {
+        const string source = "Assert.True(completed.Task.Wait(TimeSpan.FromSeconds(5)));\r\n";
+        (string result, int fixedCount) = TestCancellationTokenFixer.Rewrite(source,
+            [SpanOf(source, "completed.Task.Wait(TimeSpan.FromSeconds(5))")]);
+
+        fixedCount.Should().Be(1);
+        result.Should().Be("Assert.True(completed.Task.Wait(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken));\r\n");
+    }
+
+    [Fact]
+    public void Rewrite_NonInvocationSpan_StaysUnchanged()
+    {
+        const string source = "Assert.True(completed.Task.Wait(TimeSpan.FromSeconds(5)));\r\n";
+        TokenRewriteResult result = TestCancellationTokenFixer.RewriteDetailed(source,
+            [SpanOf(source, "completed.Task")]);
+
+        result.FixedCount.Should().Be(0);
+        result.SkippedUnmatched.Should().Be(1);
+        result.Text.Should().Be(source);
+    }
+
+    [Fact]
     public void Rewrite_MultipleSitesInOneFile_AllAreFixed()
     {
         const string source = "await FirstAsync(1);\nawait SecondAsync(2, default);\n";

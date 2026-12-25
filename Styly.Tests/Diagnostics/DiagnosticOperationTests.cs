@@ -226,13 +226,14 @@ public class DiagnosticOperationTests
         try
         {
             string file = Path.Combine(directory, "ThemeTests.cs");
-            const string source = "await LoadAsync(path);\n";
+            // The diagnostic points to the inner Wait call, whose span is
+            // identical to its enclosing bare Assert.True argument.
+            const string source = "            Assert.True(completed.Task.Wait(TimeSpan.FromSeconds(5)));\r\n";
             await File.WriteAllTextAsync(file, source);
 
             string project = Path.Combine(directory, "ThemeTests.csproj");
             await File.WriteAllTextAsync(project, "<Project />");
-            // Column 7 (1-based) is where the invocation starts on line 1.
-            string warning = $"{file}(1,7): warning xUnit1051: Calls to methods which accept CancellationToken should use TestContext.Current.CancellationToken [{project}]";
+            string warning = $"{file}(1,25): warning xUnit1051: Calls to methods which accept CancellationToken should use TestContext.Current.CancellationToken [{project}]";
 
             Queue<SdkResult> results = new(
             [
@@ -271,7 +272,7 @@ public class DiagnosticOperationTests
                                                 resultFile = new
                                                 {
                                                     uri = new Uri(file).AbsoluteUri,
-                                                    region = new { startLine = 1, startColumn = 7, endLine = 1, endColumn = 22 }
+                                                    region = new { startLine = 1, startColumn = 25, endLine = 1, endColumn = 69 }
                                                 }
                                             }
                                         }
@@ -301,7 +302,8 @@ public class DiagnosticOperationTests
                     DiagnosticStage.Build, DiagnosticStage.ApplySdkFixes, DiagnosticStage.Verify,
                     DiagnosticStage.LocateXunit1051, DiagnosticStage.VerifyNativeFixes
                 });
-            (await File.ReadAllTextAsync(file)).Should().Be("await LoadAsync(path, Xunit.TestContext.Current.CancellationToken);\n");
+            (await File.ReadAllTextAsync(file)).Should().Be(
+                "            Assert.True(completed.Task.Wait(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken));\r\n");
             // build, format, build, SARIF build (of the affected project), rebuild.
             calls.Select(args => args[0]).Should().Equal(new[] { "build", "format", "build", "build", "build" });
             calls[3].Should().Contain(project);
