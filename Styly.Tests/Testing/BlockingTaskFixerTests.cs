@@ -78,7 +78,7 @@ public class BlockingTaskFixerTests
             updated.Should().Contain("await received.Task.WaitAsync(TimeSpan.FromSeconds(5));");
             updated.Should().Contain("Assert.Equal(\"a\", (await received.Task));");
             updated.Should().Contain("Assert.Equal(\"b\", (await received.Task));");
-            updated.Replace("\r\n", "", StringComparison.Ordinal).Should().NotContain('\n');
+            updated.Replace("\r\n", "", StringComparison.Ordinal).Should().NotContain("\n");
             File.ReadAllBytes(file).Take(3).Should().Equal(new byte[] { 0xEF, 0xBB, 0xBF });
         }
         finally

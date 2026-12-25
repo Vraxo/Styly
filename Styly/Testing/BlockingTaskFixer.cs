@@ -181,7 +181,7 @@ public static class BlockingTaskFixer
         if (args.Count is not (1 or 2)
             || !IsTimeSpanFactory(args[0].Expression)
             || !TryGetAssertTrueStatement(invocation, out ExpressionStatementSyntax? statement)
-            || HasComment(statement))
+            || statement is null || HasComment(statement))
             return false;
 
         edit = new(statement.SpanStart, statement.Span.Length,
