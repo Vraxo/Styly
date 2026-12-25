@@ -31,6 +31,29 @@ internal sealed class DiagnosticCommandOutput(TextWriter writer)
         _ => "Working"
     };
 
+    internal static string CompletedStageLabel(DiagnosticProgress update)
+    {
+        string label = update.Stage switch
+        {
+            DiagnosticStage.Build => "Build",
+            DiagnosticStage.ApplySdkFixes => $"SDK fixes ({update.Detail})",
+            DiagnosticStage.Verify => "Verification",
+            DiagnosticStage.LocateXunit1051 => $"xUnit1051 scan ({update.Detail})",
+            DiagnosticStage.LocateXunit1031 => $"xUnit1031 scan ({update.Detail})",
+            DiagnosticStage.InspectTargetFramework => "Target framework check",
+            DiagnosticStage.ApplyNativeXunit1031 => "xUnit1031 fixes",
+            DiagnosticStage.VerifyNativeFixes => "Native fix verification",
+            _ => "Work"
+        };
+        string elapsed = update.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture);
+        return update.ExitCode switch
+        {
+            0 => $"{label} ({elapsed}s)",
+            -1 or null => $"{label}: stopped ({elapsed}s)",
+            _ => $"{label}: exit {update.ExitCode} ({elapsed}s)"
+        };
+    }
+
     // Used only when stdout/stderr is redirected: no cursor movement or ANSI
     // animation should leak into a log file. Interactive runs use a spinner.
     public void Progress(DiagnosticProgress update)

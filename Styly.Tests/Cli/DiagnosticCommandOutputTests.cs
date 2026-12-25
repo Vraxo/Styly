@@ -31,33 +31,95 @@ public class DiagnosticCommandOutputTests
     }
 
     [Fact]
-    public async Task Spinner_ChangesStagesWhileSdkIsSilentAndEscapesProjectName()
+    public async Task Spinner_LeavesOneCompletedRowPerStageAndEscapesProjectName()
     {
         using StringWriter writer = new();
         IAnsiConsole console = AnsiConsole.Create(new AnsiConsoleSettings
         {
             Out = new AnsiConsoleOutput(writer),
             Ansi = AnsiSupport.Yes,
-            Interactive = InteractionSupport.Yes
+            Interactive = InteractionSupport.Yes,
+            // CI enrichers deliberately disable interactivity; exercise the real terminal renderer.
+            Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false }
         });
+        console.Profile.Capabilities.Interactive.Should().BeTrue();
+        console.Profile.Capabilities.Ansi.Should().BeTrue();
 
         DiagnosticRunResult result = await DiagnosticCommandRunner.RunWithSpinnerAsync(console, async progress =>
         {
             progress(new(DiagnosticStage.Build, DiagnosticProgressState.Started, TimeSpan.Zero));
-            await Task.Delay(200);
+            await Task.Delay(200); // The Dots spinner must remain live while the SDK is silent.
+            progress(new(DiagnosticStage.Build, DiagnosticProgressState.Finished, TimeSpan.FromSeconds(6), 0));
             progress(new(DiagnosticStage.ApplySdkFixes, DiagnosticProgressState.Started, TimeSpan.Zero, Detail: "xUnit1051"));
             await Task.Delay(200);
+            progress(new(DiagnosticStage.ApplySdkFixes, DiagnosticProgressState.Finished, TimeSpan.FromSeconds(2), 0, "xUnit1051"));
             progress(new(DiagnosticStage.LocateXunit1051, DiagnosticProgressState.Started, TimeSpan.Zero, Detail: "Tests[1].csproj"));
+            progress(new(DiagnosticStage.LocateXunit1051, DiagnosticProgressState.Finished, TimeSpan.FromSeconds(1), 0, "Tests[1].csproj"));
             return new DiagnosticRunResult(0, "", []);
         });
 
         result.ExitCode.Should().Be(0);
         string text = writer.ToString();
         text.Should().Contain("Building...");
-        text.Should().Contain("Applying SDK fixes (xUnit1051)...");
-        text.Should().Contain("Locating xUnit1051 sites (Tests[1].csproj)...");
-        // StringWriter is not a TTY: Spectre falls back to text in tests.
-        // On a real terminal the same status uses the smaller Dots spinner.
+        text.Should().Contain("Build (6.0s)");
+        text.Should().Contain("SDK fixes (xUnit1051) (2.0s)");
+        text.Should().Contain("xUnit1051 scan (Tests[1].csproj) (1.0s)");
+        text.LastIndexOf("Build (6.0s)", StringComparison.Ordinal).Should()
+            .BeLessThan(text.LastIndexOf("SDK fixes (xUnit1051) (2.0s)", StringComparison.Ordinal));
+        text.LastIndexOf("SDK fixes (xUnit1051) (2.0s)", StringComparison.Ordinal).Should()
+            .BeLessThan(text.LastIndexOf("xUnit1051 scan (Tests[1].csproj) (1.0s)", StringComparison.Ordinal));
+        text.Should().NotContain("Building: done");
+        text.Should().NotContain("interrupted");
+    }
+
+    [Fact]
+    public async Task Spinner_RecordsFailureWithoutMarkingPriorStepsAsFailed()
+    {
+        using StringWriter writer = new();
+        IAnsiConsole console = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Out = new AnsiConsoleOutput(writer),
+            Ansi = AnsiSupport.Yes,
+            Interactive = InteractionSupport.Yes,
+            // CI enrichers deliberately disable interactivity; exercise the real terminal renderer.
+            Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false }
+        });
+        DiagnosticRunResult result = await DiagnosticCommandRunner.RunWithSpinnerAsync(console, progress =>
+        {
+            progress(new(DiagnosticStage.Build, DiagnosticProgressState.Started, TimeSpan.Zero));
+            progress(new(DiagnosticStage.Build, DiagnosticProgressState.Finished, TimeSpan.FromSeconds(1), 0));
+            progress(new(DiagnosticStage.Verify, DiagnosticProgressState.Started, TimeSpan.Zero));
+            progress(new(DiagnosticStage.Verify, DiagnosticProgressState.Finished, TimeSpan.FromSeconds(2), 1));
+            return Task.FromResult(new DiagnosticRunResult(2, "", []));
+        });
+
+        result.ExitCode.Should().Be(2);
+        string text = writer.ToString();
+        text.Should().Contain("Build (1.0s)");
+        text.Should().Contain("Verification: exit 1 (2.0s)");
+        text.LastIndexOf("Build (1.0s)", StringComparison.Ordinal).Should()
+            .BeLessThan(text.LastIndexOf("Verification: exit 1 (2.0s)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Spinner_OnUnexpectedException_StopsTheActiveRow()
+    {
+        using StringWriter writer = new();
+        IAnsiConsole console = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Out = new AnsiConsoleOutput(writer),
+            Ansi = AnsiSupport.Yes,
+            Interactive = InteractionSupport.Yes,
+            // CI enrichers deliberately disable interactivity; exercise the real terminal renderer.
+            Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false }
+        });
+
+        await ((Func<Task>)(() => DiagnosticCommandRunner.RunWithSpinnerAsync(console, progress =>
+        {
+            progress(new(DiagnosticStage.Build, DiagnosticProgressState.Started, TimeSpan.Zero));
+            return Task.FromException<DiagnosticRunResult>(new InvalidOperationException("SDK stopped"));
+        }))).Should().ThrowExactlyAsync<InvalidOperationException>();
+        writer.ToString().Should().Contain("Building: interrupted");
     }
 
     [Fact]
