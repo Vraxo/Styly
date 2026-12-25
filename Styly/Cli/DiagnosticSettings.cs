@@ -22,6 +22,10 @@ public sealed class DiagnosticSettings : CommandSettings
     [Description("Only apply fixes to this file or folder, relative to the project/solution (repeatable or comma-separated; globs allowed; 'fix' only). Passed to 'dotnet format analyzers --include'.")]
     public string[] Include { get; set; } = [];
 
+    [CommandOption("--verbose")]
+    [Description("Print the full SDK log in addition to live progress and findings.")]
+    public bool Verbose { get; set; }
+
     public override ValidationResult Validate()
     {
         if (Log is not null)

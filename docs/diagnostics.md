@@ -6,6 +6,7 @@ These commands are separate from formatting. They work without `.styly.toml`; wh
 styly check MySolution.slnx
 styly check MyProject.csproj
 styly fix MySolution.slnx
+styly fix MySolution.slnx --verbose  # show the complete SDK output when troubleshooting
 
 # Check a saved publish log without running any build or changing source:
 dotnet publish MyProject.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true *> publish.log
@@ -123,6 +124,13 @@ Otherwise it runs `dotnet format analyzers` restricted to the configured fixable
 trialling one fix), then rebuilds and reports remaining supported
 diagnostics. It doesn't claim a fix when the installed SDK or the target
 project's analyzers have no applicable provider.
+Live commands show each stage immediately (build, SDK fixes, verification and any
+xUnit1051 fallback), with an elapsed-time update every five seconds during a
+silent stage. By default, they print only the final supported findings (at most
+20 locations), one tip per rule, and a short failure excerpt when necessary;
+repeated build warnings are not dumped. Pass `--verbose` to show the complete
+SDK output for troubleshooting. This changes presentation, not the diagnostics
+used for fixing, finding counts, or exit codes.
 It does not change compiler or analyzer settings on disk, suppress diagnostics, or
 insert null-forgiving operators.
 SDK fixes depend on the SDK version and project context; xUnit1051 and
@@ -160,5 +168,5 @@ cannot be used with `fix`.
 - **2:** live build/fix/IO failure, or unsupported `fix --log` use.
 
 CLI argument-validation failures use Spectre's nonzero error status. Unknown warnings
-are preserved in live SDK output but not counted as supported findings. Log checks only
+are available with `--verbose` but not counted as supported findings. Log checks only
 inspect supported warnings: status 0 does not mean that the logged build succeeded.

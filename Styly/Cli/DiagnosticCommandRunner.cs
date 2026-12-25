@@ -1,4 +1,3 @@
-using Spectre.Console;
 using Styly.Diagnostics;
 using Styly.Core;
 
@@ -31,7 +30,8 @@ internal static class DiagnosticCommandRunner
                     return 2;
                 }
 
-                return Report(await File.ReadAllTextAsync(settings.Log, cancellationToken), options);
+                return Report(await File.ReadAllTextAsync(settings.Log, cancellationToken), options,
+                    directory, settings.Verbose);
             }
 
             string path = Path.GetFullPath(settings.Path);
@@ -45,24 +45,14 @@ internal static class DiagnosticCommandRunner
                 includes = ResolveIncludes(includeValues, path);
             }
 
-            AnsiConsole.WriteLine("Building with SDK analyzers (restore/build may access configured package feeds)...");
+            DiagnosticCommandOutput output = new(Console.Out);
             if (fix)
-            {
-                IReadOnlyList<string> fixIds = SupportedDiagnostics.EnabledFixes(options, onlyIds);
-                AnsiConsole.WriteLine($"Applying code fixes for {string.Join(", ", fixIds)} only, each when the project's analyzers provide one. Review the resulting diff, including reflection/proxy assumptions.");
-                if (onlyIds.Count > 0)
-                    AnsiConsole.WriteLine(fixIds.Count > 0
-                        ? $"--only trial: limiting this run to {string.Join(", ", onlyIds)} using their .styly.toml preferences; fixing {string.Join(", ", fixIds)} and ignoring all other rules. The config file is not edited."
-                        : $"--only trial: limiting this run to {string.Join(", ", onlyIds)}, but none of them is set to \"fix\" in .styly.toml, so nothing will be fixed; set the rule to \"fix\" in .styly.toml to trial its code fix.");
-                if (includes.Length > 0)
-                    AnsiConsole.WriteLine($"Limiting fixes to: {string.Join(", ", includes)}");
-                AnsiConsole.WriteLine("Nullable contracts, culture choices, exception semantics, hidden members, and publish settings are not guessed.");
-            }
+                output.Scope(onlyIds, SupportedDiagnostics.EnabledFixes(options, onlyIds), includes);
 
             DiagnosticOperation operation = new(SdkDiagnostics.RunAsync);
-            DiagnosticRunResult result = await operation.RunAsync(path, fix, cancellationToken, options, onlyIds, includes);
-            AnsiConsole.WriteLine(result.Output);
-            ReportFindings(result.Findings);
+            DiagnosticRunResult result = await operation.RunAsync(path, fix, cancellationToken, options,
+                onlyIds, includes, output.Progress);
+            output.Result(result, directory, settings.Verbose, fix, onlyIds);
             return result.ExitCode;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -126,22 +116,12 @@ internal static class DiagnosticCommandRunner
         return resolved.Distinct(StringComparer.Ordinal).ToArray();
     }
 
-    private static int Report(string log, DiagnosticOptions options)
+    private static int Report(string log, DiagnosticOptions options, string directory, bool verbose)
     {
         IReadOnlyList<DiagnosticFinding> findings = SupportedDiagnostics.EnabledFindings(log, options);
-        ReportFindings(findings);
+        new DiagnosticCommandOutput(Console.Out).Result(
+            new DiagnosticRunResult(findings.Count == 0 ? 0 : 1, log, findings),
+            directory, verbose, fix: false, only: []);
         return findings.Count == 0 ? 0 : 1;
-    }
-
-    private static void ReportFindings(IReadOnlyList<DiagnosticFinding> findings)
-    {
-        foreach (DiagnosticFinding finding in findings)
-        {
-            AnsiConsole.WriteLine(finding.Message);
-            AnsiConsole.WriteLine($"  Guidance: {SupportedDiagnostics.Rules[finding.Id].Guidance}");
-        }
-
-        AnsiConsole.WriteLine($"{findings.Count} supported diagnostic finding(s). Unsupported and disabled diagnostics are not counted.");
-        AnsiConsole.WriteLine("Build checks do not run publish. Use 'styly check --log <publish.log>' to inspect NETSDK1236.");
     }
 }
