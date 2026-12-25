@@ -20,20 +20,30 @@ public class DiagnosticOperationTests
     {
         List<string[]> calls = [];
         DiagnosticOperation operation = Fake(calls, new SdkResult(1, "error CS0103: Undefined name"));
-        DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None);
+        List<DiagnosticProgress> updates = [];
+        DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None, progress: updates.Add);
         result.ExitCode.Should().Be(2);
         calls.Should().ContainSingle();
+        updates.Where(update => update.State == DiagnosticProgressState.Started)
+            .Select(update => update.Stage).Should().Equal(new[] { DiagnosticStage.Build });
+        updates.Last().ExitCode.Should().Be(1);
     }
 
     [Fact]
     public async Task DiagnosticOperation_FixRunsProviderAndRebuildsReportingOnlyRemainingFindings()
     {
         List<string[]> calls = [];
+        List<DiagnosticProgress> progress = [];
         DiagnosticOperation operation = Fake(calls,
             new SdkResult(0, "warning CA1852: Seal A"), new SdkResult(0, "Fixed"),
             new SdkResult(0, "warning CS8602: Nullable receiver"));
-        DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None);
+        DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None, progress: progress.Add);
         result.ExitCode.Should().Be(1);
+        progress.Where(update => update.State == DiagnosticProgressState.Started)
+            .Select(update => update.Stage).Should().Equal(
+                new[] { DiagnosticStage.Build, DiagnosticStage.ApplySdkFixes, DiagnosticStage.Verify });
+        progress.Where(update => update.State == DiagnosticProgressState.Finished)
+            .Select(update => update.ExitCode).Should().Equal(new int?[] { 0, 0, 0 });
         result.Findings.Should().ContainSingle().Which.Id.Should().Be("CS8602");
         calls.Select(args => args[0]).ToArray().Should().Equal(new[] { "build", "format", "build" });
         calls[1].Should().Contain("CA1852");
@@ -73,6 +83,38 @@ public class DiagnosticOperationTests
         DiagnosticRunResult result = await operation.RunAsync("App.csproj", true, CancellationToken.None);
         result.ExitCode.Should().Be(2);
         result.Output.Should().Contain("not reverted");
+    }
+
+    [Fact]
+    public async Task DiagnosticOperation_ReportsHeartbeatWhileSdkIsSilent()
+    {
+        TaskCompletionSource<SdkResult> release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<bool> heartbeat = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<DiagnosticProgress> updates = [];
+        DiagnosticOperation operation = new((_, _) => release.Task, TimeSpan.FromMilliseconds(20));
+
+        Task<DiagnosticRunResult> run = operation.RunAsync("App.csproj", false, CancellationToken.None,
+            progress: update =>
+            {
+                updates.Add(update);
+                if (update.State == DiagnosticProgressState.Heartbeat)
+                    heartbeat.TrySetResult(true);
+            });
+
+        try
+        {
+            await heartbeat.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            release.TrySetResult(new SdkResult(0, "Build succeeded"));
+        }
+
+        (await run).ExitCode.Should().Be(0);
+        updates.First().State.Should().Be(DiagnosticProgressState.Started);
+        updates.Should().Contain(update => update.State == DiagnosticProgressState.Heartbeat && update.Stage == DiagnosticStage.Build);
+        updates.Last().State.Should().Be(DiagnosticProgressState.Finished);
+        updates.Last().ExitCode.Should().Be(0);
     }
 
     [Fact]
@@ -250,12 +292,20 @@ public class DiagnosticOperationTests
                 return results.Dequeue();
             });
 
+            List<DiagnosticProgress> progress = [];
             DiagnosticRunResult result = await operation.RunAsync(project, true, CancellationToken.None,
-                onlyRuleIds: ["xUnit1051"]);
+                onlyRuleIds: ["xUnit1051"], progress: progress.Add);
 
             result.ExitCode.Should().Be(0);
             result.Findings.Should().BeEmpty();
-            result.Output.Should().Contain("native xUnit1051 fallback at 1 call site(s)");
+            result.Output.Should().Contain("Native xUnit1051 fallback: fixed 1 call site(s)");
+            result.Note.Should().Contain("Native xUnit1051 fallback: fixed 1 call site(s)");
+            progress.Where(update => update.State == DiagnosticProgressState.Started)
+                .Select(update => update.Stage).Should().Equal(new[]
+                {
+                    DiagnosticStage.Build, DiagnosticStage.ApplySdkFixes, DiagnosticStage.Verify,
+                    DiagnosticStage.LocateXunit1051, DiagnosticStage.VerifyNativeFixes
+                });
             (await File.ReadAllTextAsync(file)).Should().Be("await LoadAsync(path, Xunit.TestContext.Current.CancellationToken);\n");
             // build, format, build, SARIF build (of the affected project), rebuild.
             calls.Select(args => args[0]).Should().Equal(new[] { "build", "format", "build", "build", "build" });

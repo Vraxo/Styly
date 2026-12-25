@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Styly.Testing;
 
@@ -7,13 +8,17 @@ namespace Styly.Diagnostics;
 public sealed class DiagnosticOperation
 {
     private readonly Func<IEnumerable<string>, CancellationToken, Task<SdkResult>> _execute;
+    private readonly TimeSpan _heartbeatInterval;
 
-    public DiagnosticOperation(Func<IEnumerable<string>, CancellationToken, Task<SdkResult>> execute)
+    public DiagnosticOperation(Func<IEnumerable<string>, CancellationToken, Task<SdkResult>> execute, TimeSpan? heartbeatInterval = null)
     {
         _execute = execute;
+        _heartbeatInterval = heartbeatInterval ?? TimeSpan.FromSeconds(5);
+        if (_heartbeatInterval <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(heartbeatInterval));
     }
 
-    public async Task<DiagnosticRunResult> RunAsync(string path, bool fix, CancellationToken cancellationToken, Styly.Core.DiagnosticOptions? options = null, IEnumerable<string>? onlyRuleIds = null, IEnumerable<string>? includeFiles = null)
+    public async Task<DiagnosticRunResult> RunAsync(string path, bool fix, CancellationToken cancellationToken, Styly.Core.DiagnosticOptions? options = null, IEnumerable<string>? onlyRuleIds = null, IEnumerable<string>? includeFiles = null, Action<DiagnosticProgress>? progress = null)
     {
         options ??= new();
         SupportedDiagnostics.ValidateOptions(options);
@@ -23,26 +28,28 @@ public sealed class DiagnosticOperation
         string[] only = SupportedDiagnostics.NormalizeOnly(onlyRuleIds).ToArray();
         IReadOnlyList<string> fixIds = SupportedDiagnostics.EnabledFixes(options, only);
         string[] includes = includeFiles?.ToArray() ?? [];
-        SdkResult before = await _execute(SdkDiagnostics.BuildArguments(path), cancellationToken);
+        SdkResult before = await ExecuteStepAsync(DiagnosticStage.Build, SdkDiagnostics.BuildArguments(path), cancellationToken, progress);
         if (!fix || before.ExitCode != 0 || fixIds.Count == 0)
         {
             return Result(before, options, only);
         }
 
-        SdkResult fixedResult = await _execute(SdkDiagnostics.FixArguments(path, fixIds, includes), cancellationToken);
+        SdkResult fixedResult = await ExecuteStepAsync(DiagnosticStage.ApplySdkFixes,
+            SdkDiagnostics.FixArguments(path, fixIds, includes), cancellationToken, progress,
+            string.Join(", ", fixIds));
         string output = before.Output + Environment.NewLine + fixedResult.Output;
         if (fixedResult.ExitCode != 0)
         {
-            return new(2, output + Environment.NewLine +
-                "SDK fix failed. Some files may have changed; review your diff before continuing.",
-                SupportedDiagnostics.EnabledFindings(before.Output, options, only));
+            const string note = "SDK fix failed. Some files may have changed; review your diff before continuing.";
+            return new DiagnosticRunResult(2, output + Environment.NewLine + note,
+                SupportedDiagnostics.EnabledFindings(before.Output, options, only)) { Note = note };
         }
 
-        SdkResult after = await _execute(SdkDiagnostics.BuildArguments(path), cancellationToken);
+        SdkResult after = await ExecuteStepAsync(DiagnosticStage.Verify, SdkDiagnostics.BuildArguments(path), cancellationToken, progress);
         string? fallbackNote = null;
         if (fixIds.Any(id => string.Equals(id, "xUnit1051", StringComparison.OrdinalIgnoreCase)))
         {
-            (after, fallbackNote) = await ApplyTestCancellationTokenFallbackAsync(path, after, includes, cancellationToken);
+            (after, fallbackNote) = await ApplyTestCancellationTokenFallbackAsync(path, after, includes, cancellationToken, progress);
         }
 
         DiagnosticRunResult result = Result(after, options, only);
@@ -52,12 +59,53 @@ public sealed class DiagnosticOperation
             output += Environment.NewLine + fallbackNote;
         }
 
+        string? note = fallbackNote;
         if (after.ExitCode != 0)
         {
-            output += Environment.NewLine + "Post-fix build failed. Changes were not reverted; review your diff.";
+            const string failedBuild = "Post-fix build failed. Changes were not reverted; review your diff.";
+            output += Environment.NewLine + failedBuild;
+            note = note is null ? failedBuild : note + Environment.NewLine + failedBuild;
         }
 
-        return result with { Output = output };
+        return result with { Output = output, Note = note };
+    }
+
+    // SDK output is buffered for parsing, but a silent build/format still
+    // reports its current stage and elapsed time to the CLI. Never infer a
+    // percentage: neither MSBuild nor dotnet format exposes a reliable total.
+    private async Task<SdkResult> ExecuteStepAsync(DiagnosticStage stage, IEnumerable<string> arguments,
+        CancellationToken cancellationToken, Action<DiagnosticProgress>? progress, string? detail = null)
+    {
+        if (progress is null)
+            return await _execute(arguments, cancellationToken);
+
+        Stopwatch elapsed = Stopwatch.StartNew();
+        progress(new(stage, DiagnosticProgressState.Started, elapsed.Elapsed, Detail: detail));
+        try
+        {
+            Task<SdkResult> running = _execute(arguments, cancellationToken);
+            using (PeriodicTimer timer = new(_heartbeatInterval))
+            {
+                while (!running.IsCompleted)
+                {
+                    Task<bool> tick = timer.WaitForNextTickAsync(cancellationToken).AsTask();
+                    if (await Task.WhenAny(running, tick) == running || cancellationToken.IsCancellationRequested)
+                        break;
+
+                    if (await tick && !running.IsCompleted)
+                        progress(new(stage, DiagnosticProgressState.Heartbeat, elapsed.Elapsed, Detail: detail));
+                }
+            }
+
+            SdkResult result = await running;
+            progress(new(stage, DiagnosticProgressState.Finished, elapsed.Elapsed, result.ExitCode, detail));
+            return result;
+        }
+        catch
+        {
+            progress(new(stage, DiagnosticProgressState.Finished, elapsed.Elapsed, ExitCode: -1, Detail: detail));
+            throw;
+        }
     }
 
     // `dotnet format analyzers` batch-applies analyzer fixes through each
@@ -69,7 +117,7 @@ public sealed class DiagnosticOperation
     // apply Styly's conservative native rewrite at those spans, then rebuild
     // so reported findings/exit code reflect the final sources.
     private async Task<(SdkResult Build, string? Note)> ApplyTestCancellationTokenFallbackAsync(
-        string path, SdkResult after, string[] includes, CancellationToken cancellationToken)
+        string path, SdkResult after, string[] includes, CancellationToken cancellationToken, Action<DiagnosticProgress>? progress)
     {
         string[] locatedFiles = LocatedTestCancellationTokenFiles(after.Output)
             .Where(file => TestCancellationTokenFixer.IsIncluded(file, includes))
@@ -88,7 +136,7 @@ public sealed class DiagnosticOperation
             .ToArray())
         {
             (int projectFixed, int projectSites, int projectNamed, int projectUnmatched) =
-                await ApplyNativeTestCancellationTokenFixesAsync(projectFile, cancellationToken);
+                await ApplyNativeTestCancellationTokenFixesAsync(projectFile, cancellationToken, progress);
             fixedCount += projectFixed;
             sarifSites += projectSites;
             skippedNamedArguments += projectNamed;
@@ -98,24 +146,24 @@ public sealed class DiagnosticOperation
         if (fixedCount == 0)
         {
             string reason = sarifSites == 0
-                ? "the SARIF error-log build produced no xUnit1051 locations for the affected project(s)"
+                ? "no xUnit1051 sites in the SARIF log"
                 : skippedNamedArguments > 0
-                    ? $"{skippedNamedArguments} call site(s) use named arguments with an omitted token, and the token parameter name cannot be known syntactically"
-                    : $"{skippedUnmatched} call site(s) did not match the invocation at their reported span";
-            return (after,
-                $"xUnit1051 findings remain: 'dotnet format analyzers' did not apply them and Styly's native fallback fixed none ({reason}). Apply those in your IDE, or update the referenced xunit analyzers/SDK, then review the diff and run the tests.");
+                    ? $"{skippedNamedArguments} call site(s) use named arguments"
+                    : $"{skippedUnmatched} site(s) did not match an invocation";
+            return (after, $"xUnit1051: native fallback fixed none ({reason}). Use an IDE fix for remaining sites.");
         }
 
         string skippedNote = skippedNamedArguments > 0
-            ? $" {skippedNamedArguments} call site(s) using named arguments with an omitted token were left for per-site IDE fixes."
+            ? $" {skippedNamedArguments} named-argument call site(s) still need an IDE fix."
             : string.Empty;
-        SdkResult rebuilt = await _execute(SdkDiagnostics.BuildArguments(path), cancellationToken);
+        SdkResult rebuilt = await ExecuteStepAsync(DiagnosticStage.VerifyNativeFixes,
+            SdkDiagnostics.BuildArguments(path), cancellationToken, progress);
         return (rebuilt,
-            $"Applied Styly's native xUnit1051 fallback at {fixedCount} call site(s) that 'dotnet format analyzers' left unchanged.{skippedNote} Review the diff and run the tests.");
+            $"Native xUnit1051 fallback: fixed {fixedCount} call site(s).{skippedNote} Review the diff and run tests.");
     }
 
     private async Task<(int Fixed, int Sites, int SkippedNamedArguments, int SkippedUnmatched)> ApplyNativeTestCancellationTokenFixesAsync(
-        string projectFile, CancellationToken cancellationToken)
+        string projectFile, CancellationToken cancellationToken, Action<DiagnosticProgress>? progress)
     {
         string sarifPath = Path.Combine(Path.GetTempPath(), $"styly-xunit1051-{Guid.NewGuid():N}.sarif");
         string projectDirectory = Path.GetDirectoryName(Path.GetFullPath(projectFile)) ?? Directory.GetCurrentDirectory();
@@ -128,7 +176,9 @@ public sealed class DiagnosticOperation
             // The build may exit nonzero (e.g. warnings treated as errors);
             // the SARIF error log is what matters, and it is only produced
             // when compilation/analyzers actually ran.
-            _ = await _execute(SdkDiagnostics.SarifBuildArguments(projectFile, sarifPath), cancellationToken);
+            _ = await ExecuteStepAsync(DiagnosticStage.LocateXunit1051,
+                SdkDiagnostics.SarifBuildArguments(projectFile, sarifPath), cancellationToken, progress,
+                Path.GetFileName(projectFile));
             if (File.Exists(sarifPath))
             {
                 string sarif = await File.ReadAllTextAsync(sarifPath, cancellationToken);

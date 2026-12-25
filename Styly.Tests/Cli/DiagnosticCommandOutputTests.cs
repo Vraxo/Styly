@@ -1,0 +1,107 @@
+using Styly.Cli;
+using Styly.Diagnostics;
+
+namespace Styly.Tests.Cli;
+
+public class DiagnosticCommandOutputTests
+{
+    [Fact]
+    public void Progress_ShowsEachStageAndElapsedHeartbeats()
+    {
+        using StringWriter writer = new();
+        DiagnosticCommandOutput output = new(writer);
+        output.Scope(["xUnit1051"], ["xUnit1051"], []);
+        output.Progress(new(DiagnosticStage.Build, DiagnosticProgressState.Started, TimeSpan.Zero));
+        output.Progress(new(DiagnosticStage.Build, DiagnosticProgressState.Heartbeat, TimeSpan.FromSeconds(5)));
+        output.Progress(new(DiagnosticStage.Build, DiagnosticProgressState.Finished, TimeSpan.FromSeconds(6), 0));
+        output.Progress(new(DiagnosticStage.ApplySdkFixes, DiagnosticProgressState.Started, TimeSpan.Zero, Detail: "xUnit1051"));
+        output.Progress(new(DiagnosticStage.LocateXunit1051, DiagnosticProgressState.Started, TimeSpan.Zero, Detail: "Tests.csproj"));
+
+        string text = writer.ToString();
+        text.Should().Contain("Building...");
+        text.Should().Contain("Building... 5s elapsed");
+        text.Should().Contain("Building: done (6.0s).");
+        text.Should().Contain("Applying SDK fixes (xUnit1051)...");
+        text.Should().Contain("Locating xUnit1051 sites (Tests.csproj)...");
+        text.Should().NotContain("Nullable contracts");
+    }
+
+    [Fact]
+    public void Scope_WithNoEnabledFixesSaysSourcesWillNotChange()
+    {
+        using StringWriter writer = new();
+        new DiagnosticCommandOutput(writer).Scope(["xUnit1051"], [], []);
+        writer.ToString().Should().Contain("No fixes enabled for xUnit1051; source files will not change.");
+    }
+
+    [Fact]
+    public void Result_HidesDuplicatedSdkWarningsAndShowsOneTipPerRule()
+    {
+        using StringWriter writer = new();
+        DiagnosticCommandOutput output = new(writer);
+        string directory = Path.Combine(Path.GetTempPath(), "CherryCode");
+        string file = Path.Combine(directory, "tests", "CherryCode.Tests", "Tui", "TuiThemeTests.cs");
+        DiagnosticFinding[] findings = Enumerable.Range(1, 7)
+            .Select(line => new DiagnosticFinding("xUnit1051", $"{file}({line},25): warning xUnit1051: Use a token"))
+            .ToArray();
+        string sdkOutput = string.Join('\n', Enumerable.Repeat("unrelated.cs(1,1): warning CA1707: Ignored", 100))
+            + "\n" + string.Join('\n', findings.Select(f => f.Message));
+        output.Result(new DiagnosticRunResult(1, sdkOutput, findings), directory, verbose: false, fix: true, only: ["xUnit1051"]);
+
+        string text = writer.ToString();
+        text.Should().Contain("xUnit1051: 7 finding(s).");
+        foreach (int line in Enumerable.Range(1, 7))
+            text.Should().Contain($"TuiThemeTests.cs:{line}:25");
+        text.Should().NotContain("CA1707");
+        text.Should().NotContain("warning xUnit1051");
+        text.Split("Tip:", StringSplitOptions.None).Length.Should().Be(2);
+        text.Should().Contain("TestContext.Current.CancellationToken");
+    }
+
+    [Fact]
+    public void Result_KeepsSpecificDiagnosticMessageForOtherRules()
+    {
+        using StringWriter writer = new();
+        DiagnosticFinding finding = new("CS8604", "Thing.cs(2,3): warning CS8604: Possible null reference argument for parameter 'name'.");
+        new DiagnosticCommandOutput(writer).Findings([finding], Path.GetTempPath(), verbose: false, only: []);
+        writer.ToString().Should().Contain("Thing.cs:2:3 — Possible null reference argument for parameter 'name'.");
+    }
+
+    [Fact]
+    public void Result_LimitsFindingsByDefaultAndKeepsFullSdkLogWithVerbose()
+    {
+        string directory = Path.GetTempPath();
+        DiagnosticFinding[] findings = Enumerable.Range(1, 25)
+            .Select(line => new DiagnosticFinding("xUnit1051", $"Test.cs({line},1): warning xUnit1051: Use a token"))
+            .ToArray();
+        DiagnosticRunResult result = new(1, "unrelated.cs(1,1): warning CA1707: SDK detail", findings);
+
+        using StringWriter briefWriter = new();
+        new DiagnosticCommandOutput(briefWriter).Result(result, directory, verbose: false, fix: true, only: []);
+        briefWriter.ToString().Should().Contain("... 5 more; use --verbose");
+        briefWriter.ToString().Should().NotContain("Test.cs:25:1");
+
+        using StringWriter verboseWriter = new();
+        new DiagnosticCommandOutput(verboseWriter).Result(result, directory, verbose: true, fix: true, only: []);
+        verboseWriter.ToString().Should().Contain("warning CA1707: SDK detail");
+        verboseWriter.ToString().Should().Contain("xUnit1051: 25 finding(s).");
+        verboseWriter.ToString().Should().NotContain("Test.cs:1:1");
+    }
+
+    [Fact]
+    public void Result_FailedSdkStepShowsErrorsAndNoteWithoutHugeWarningLog()
+    {
+        using StringWriter writer = new();
+        string sdkOutput = string.Join('\n', Enumerable.Repeat("Ignored.cs(1,1): warning CA1707: Ignored", 100))
+            + "\nerror MSB1009: Project file does not exist.\nSDK fix failed. Some files may have changed; review your diff before continuing.";
+        const string note = "SDK fix failed. Some files may have changed; review your diff before continuing.";
+        DiagnosticRunResult result = new(2, sdkOutput, []) { Note = note };
+        new DiagnosticCommandOutput(writer).Result(result, Path.GetTempPath(), verbose: false, fix: true, only: []);
+
+        string text = writer.ToString();
+        text.Should().Contain("error MSB1009");
+        text.Should().NotContain("CA1707");
+        text.Split(note, StringSplitOptions.None).Length.Should().Be(2);
+        text.Should().Contain("Use --verbose for the full SDK log.");
+    }
+}

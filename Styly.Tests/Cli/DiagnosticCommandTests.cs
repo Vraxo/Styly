@@ -25,6 +25,21 @@ public class DiagnosticCommandTests
     }
 
     [Fact]
+    public async Task CheckLog_VerboseOptionIsAccepted()
+    {
+        string log = System.IO.Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(log, "warning xUnit1051: Use token");
+            (await Styly.Cli.Program.Main(["check", "--log", log, "--verbose"])).Should().Be(1);
+        }
+        finally
+        {
+            File.Delete(log);
+        }
+    }
+
+    [Fact]
     public async Task DiagnosticCommand_CheckLogLoadsNearestConfig()
     {
         string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString());
