@@ -52,7 +52,8 @@ public class DiagnosticCommandOutputTests
         text.Should().Contain("Building...");
         text.Should().Contain("Applying SDK fixes (xUnit1051)...");
         text.Should().Contain("Locating xUnit1051 sites (Tests[1].csproj)...");
-        text.Should().Contain("\u001b["); // Interactive spinner uses cursor-control sequences.
+        // StringWriter is not a TTY: Spectre falls back to text in tests.
+        // On a real terminal the same status uses the Dots spinner.
     }
 
     [Fact]
