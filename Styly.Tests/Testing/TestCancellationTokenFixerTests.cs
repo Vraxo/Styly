@@ -164,6 +164,16 @@ public class TestCancellationTokenFixerTests
         TestCancellationTokenFixer.IsIncluded("/repo/tests/FooTests.cs", ["src/**"]).Should().BeFalse();
     }
 
+    [Fact]
+    public void IsIncluded_WithWorkspace_AnchorsFilesFoldersAndGlobs()
+    {
+        TestCancellationTokenFixer.IsIncluded("/repo/tests/FooTests.cs", ["tests/FooTests.cs"], "/repo").Should().BeTrue();
+        TestCancellationTokenFixer.IsIncluded("/repo/tests/FooTests.cs", ["tests/"], "/repo").Should().BeTrue();
+        TestCancellationTokenFixer.IsIncluded("/repo/tests/FooTests.cs", ["tests/*.cs"], "/repo").Should().BeTrue();
+        TestCancellationTokenFixer.IsIncluded("/other/tests/FooTests.cs", ["tests/"], "/repo").Should().BeFalse();
+        TestCancellationTokenFixer.IsIncluded("/repo/tests/Other.cs", ["tests/FooTests.cs"], "/repo").Should().BeFalse();
+    }
+
     private static (int Start, int Length) SpanOf(string text, string fragment)
     {
         int start = text.IndexOf(fragment, StringComparison.Ordinal);

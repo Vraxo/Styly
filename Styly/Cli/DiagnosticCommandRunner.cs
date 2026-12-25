@@ -131,15 +131,15 @@ internal static class DiagnosticCommandRunner
             bool outsideWorkspace = relative == ".."
                 || relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 || relative.StartsWith($"..{Path.AltDirectorySeparatorChar}", StringComparison.Ordinal);
-            // `dotnet format --include` treats folder paths specially when they
-            // end in a directory separator; GetRelativePath strips it.
-            if (!outsideWorkspace && relative != "." && Directory.Exists(existing)
-                && (raw.EndsWith(Path.DirectorySeparatorChar) || raw.EndsWith(Path.AltDirectorySeparatorChar)))
-            {
+            // Both the SDK and native fixers need to distinguish folders from
+            // files. GetRelativePath strips the directory separator.
+            bool directory = Directory.Exists(existing);
+            if (!outsideWorkspace && relative != "." && directory)
                 relative += Path.DirectorySeparatorChar;
-            }
 
-            resolved.Add(outsideWorkspace ? existing : relative);
+            resolved.Add(outsideWorkspace && directory
+                ? existing.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar
+                : outsideWorkspace ? existing : relative);
         }
 
         return resolved.Distinct(StringComparer.Ordinal).ToArray();

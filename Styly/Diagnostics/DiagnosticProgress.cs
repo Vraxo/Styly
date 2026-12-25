@@ -7,6 +7,9 @@ public enum DiagnosticStage
     ApplySdkFixes,
     Verify,
     LocateXunit1051,
+    LocateXunit1031,
+    InspectTargetFramework,
+    ApplyNativeXunit1031,
     VerifyNativeFixes
 }
 

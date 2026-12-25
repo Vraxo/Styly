@@ -83,6 +83,7 @@ public static class ConfigurationToml
             ["specific_exceptions"] = ("api", "specific_exceptions"),
             ["hidden_base_members"] = ("api", "hidden_base_members"),
             ["single_file_publish_layout"] = ("publishing", "single_file_publish_layout"),
+            ["avoid_blocking_task_operations"] = ("testing", "avoid_blocking_task_operations"),
             ["use_test_cancellation_token"] = ("testing", "use_test_cancellation_token"),
             ["use_collection_assertions"] = ("testing", "use_collection_assertions")
         };

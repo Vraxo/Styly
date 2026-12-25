@@ -15,6 +15,7 @@ public class DiagnosticLogTests
     [InlineData("CA2201")]
     [InlineData("CA1061")]
     [InlineData("CA1852")]
+    [InlineData("xUnit1031")]
     [InlineData("xUnit1051")]
     [InlineData("xUnit2017")]
     [InlineData("NETSDK1236")]
@@ -70,6 +71,10 @@ public class DiagnosticLogTests
     public void DiagnosticLog_OnlyConservativeSdkFixesAreOffered()
     {
         SupportedDiagnostics.Rules.Values.Where(rule => rule.OfferSdkFix).Select(rule => rule.Id).OrderBy(id => id).ToArray().Should().Equal(new[] { "CA1852", "CA1859", "xUnit1051", "xUnit2017" });
+        SupportedDiagnostics.Rules["xUnit1031"].OfferNativeFix.Should().BeTrue();
+        SupportedDiagnostics.Rules["xUnit1031"].OfferSdkFix.Should().BeFalse();
+        SupportedDiagnostics.SdkFixableRuleIds.Should().NotContain("xUnit1031");
+        SupportedDiagnostics.FixableRuleIds.Should().Contain("xUnit1031");
     }
 
     [Fact]
@@ -77,6 +82,7 @@ public class DiagnosticLogTests
     {
         SupportedDiagnostics.NormalizeOnly(["xunit1051, CA1852", "xUnit1051"])
             .Should().Equal(new[] { "CA1852", "xUnit1051" });
+        SupportedDiagnostics.NormalizeOnly(["xunit1031"]).Should().Equal(new[] { "xUnit1031" });
         SupportedDiagnostics.NormalizeOnly([]).Should().BeEmpty();
         SupportedDiagnostics.NormalizeOnly(null).Should().BeEmpty();
         ((Action)(() => SupportedDiagnostics.NormalizeOnly(["CS8602"]))).Should().Throw<InvalidDataException>();
@@ -99,6 +105,10 @@ public class DiagnosticLogTests
         arguments.Should().NotContain("CA1852");
         // --include and its paths come last, as separate argv entries.
         arguments.SkipWhile(arg => arg != "--include").Should().Equal(new[] { "--include", "Tests/Foo.cs" });
+        ((Action)(() => SdkDiagnostics.FixArguments("App.csproj", ["xUnit1031"])))
+            .Should().Throw<ArgumentException>();
+        ((Action)(() => SdkDiagnostics.FixArguments("App.csproj", [])))
+            .Should().Throw<ArgumentException>();
     }
 
     [Fact]
@@ -118,6 +128,7 @@ public class DiagnosticLogTests
         SdkDiagnostics.FixArguments(path).Should().Contain(path);
         SdkDiagnostics.FixArguments(path).Should().Contain("xUnit1051");
         SdkDiagnostics.FixArguments(path).Should().Contain("xUnit2017");
+        SdkDiagnostics.FixArguments(path).Should().NotContain("xUnit1031");
         SdkDiagnostics.FixArguments(path).Should().NotContain("CS8602");
     }
 }

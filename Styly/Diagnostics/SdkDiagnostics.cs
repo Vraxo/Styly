@@ -12,13 +12,20 @@ public static class SdkDiagnostics
         "-p:EnableNETAnalyzers=true", "-p:AnalysisLevel=latest-all"
     ];
 
-    public static IReadOnlyList<string> FixArguments(string path, IEnumerable<string>? ruleIds = null, IEnumerable<string>? includeFiles = null) =>
-    [
-        "format", "analyzers", path, "--diagnostics",
-        .. (ruleIds ?? SupportedDiagnostics.FixableRuleIds),
-        "--severity", "info", "--verbosity", "minimal",
-        .. IncludeArguments(includeFiles)
-    ];
+    public static IReadOnlyList<string> FixArguments(string path, IEnumerable<string>? ruleIds = null, IEnumerable<string>? includeFiles = null)
+    {
+        string[] ids = (ruleIds ?? SupportedDiagnostics.SdkFixableRuleIds).ToArray();
+        if (ids.Length == 0 || ids.Any(id => !SupportedDiagnostics.Rules.TryGetValue(id, out var rule) || !rule.OfferSdkFix))
+            throw new ArgumentException("dotnet format requires at least one SDK-fixable rule.", nameof(ruleIds));
+
+        return
+        [
+            "format", "analyzers", path, "--diagnostics",
+            .. ids,
+            "--severity", "info", "--verbosity", "minimal",
+            .. IncludeArguments(includeFiles)
+        ];
+    }
 
     // `--include` takes a space-separated list of relative paths/globs in
     // `dotnet format`; keep it last so following options cannot be mistaken
@@ -52,6 +59,10 @@ public static class SdkDiagnostics
         "--no-dependencies",
         $"-p:ErrorLog={sarifPath}"
     ];
+
+    // Task.WaitAsync(TimeSpan, CancellationToken) exists on net6.0+ only.
+    public static IReadOnlyList<string> TargetFrameworkArguments(string projectFile) =>
+        ["msbuild", projectFile, "-nologo", "-getProperty:TargetFramework"];
 
     public static Task<SdkResult> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken) =>
         RunCoreAsync(arguments, cancellationToken, enableLatestAnalyzers: true);

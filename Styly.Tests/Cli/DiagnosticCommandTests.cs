@@ -5,6 +5,7 @@ public class DiagnosticCommandTests
     [Theory]
     [InlineData("warning NETSDK1236: Bundle excluded BuildHost runtime files", 1)]
     [InlineData("File.cs(2,3): warning CS8602: Possible null receiver", 1)]
+    [InlineData("File.cs(592,72): warning xUnit1031: Do not use blocking task operations", 1)]
     [InlineData("File.cs(1498,28): warning xUnit1051: Calls to methods which accept CancellationToken should use TestContext.Current.CancellationToken", 1)]
     [InlineData("File.cs(46,9): warning xUnit2017: Do not use Assert.True() to check if a value exists in a collection. Use Assert.Contains instead.", 1)]
     [InlineData("Build succeeded. 0 Warning(s)", 0)]
