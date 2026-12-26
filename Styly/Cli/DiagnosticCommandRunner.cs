@@ -14,7 +14,7 @@ internal static class DiagnosticCommandRunner
             string target = Path.GetFullPath(settings.Log ?? settings.Path);
             string directory = Directory.Exists(target) ? target : Path.GetDirectoryName(target)!;
             string? configPath = ProjectFormatCommand.FindConfigFile(directory);
-            DiagnosticOptions options = configPath is null ? new() : ConfigurationToml.Deserialize(File.ReadAllText(configPath)).Diagnostics;
+            DiagnosticOptions options = configPath is null ? new() : ProjectFormatCommand.LoadConfig(configPath).Diagnostics;
             SupportedDiagnostics.ValidateOptions(options);
             string[] onlyValues = SplitValues(settings.Only);
             string[] includeValues = SplitValues(settings.Include);
