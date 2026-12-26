@@ -1,5 +1,6 @@
 using Spectre.Console;
 using System.Text.RegularExpressions;
+using Styly.Cli;
 using Styly.Core;
 
 namespace Styly.Tests.Cli;
@@ -33,6 +34,13 @@ public sealed class ProjectFormatOutputTests
             string text = StripAnsi(output.ToString());
             text.Should().NotContain("Formatted: Changed.cs");
             text.Should().NotContain("Unchanged: Stable.cs");
+            text.Should().Contain("Found 3 files.");
+            text.Should().Contain("Loading semantic context...");
+            text.Should().Contain("Formatting 0/3 files");
+            text.Should().Contain("Formatting 1/3 files");
+            text.Should().Contain("Formatting 2/3 files");
+            text.Should().Contain("Formatting 3/3 files"); // Failed files count as processed.
+            text.Should().NotContain("\u001b[");
             text.Should().Contain("3 files checked, 1 changed, 1 unchanged, 1 failed");
 
             output.GetStringBuilder().Clear();
@@ -41,6 +49,7 @@ public sealed class ProjectFormatOutputTests
             text = StripAnsi(output.ToString());
             text.Should().Contain("Unchanged: Stable.cs");
             text.Should().Contain("Formatted: Changed.cs");
+            text.Should().NotContain("Formatting 0/3 files"); // File lines are progress in verbose mode.
             text.Should().Contain("3 files checked, 1 changed, 1 unchanged, 1 failed");
         }
         finally
@@ -50,6 +59,65 @@ public sealed class ProjectFormatOutputTests
             Directory.Delete(directory, recursive: true);
         }
     }
+
+    [Fact]
+    public async Task ProjectFormatOutput_InteractiveBarShowsLiveCompletedCount()
+    {
+        using StringWriter writer = new();
+        IAnsiConsole console = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Out = new AnsiConsoleOutput(writer),
+            Ansi = AnsiSupport.Yes,
+            Interactive = InteractionSupport.Yes,
+            // CI enrichment disables interactivity; test the real live renderer.
+            Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false }
+        });
+        console.Profile.Capabilities.Interactive.Should().BeTrue();
+        console.Profile.Capabilities.Ansi.Should().BeTrue();
+
+        await ProjectFormatCommand.RunWithProgressAsync(console, 3, check: false, async completed =>
+        {
+            writer.ToString().Should().Contain("Formatting 0/3 files");
+            completed(1);
+            writer.ToString().Should().Contain("Formatting 1/3 files");
+            await Task.Delay(150); // The bar remains visible while a file is being formatted.
+            completed(2);
+            completed(3);
+        });
+
+        string text = writer.ToString();
+        text.Should().Contain("Formatting 2/3 files");
+        text.Should().Contain("Formatting 3/3 files");
+        text.LastIndexOf("Formatting 1/3 files", StringComparison.Ordinal).Should()
+            .BeLessThan(text.LastIndexOf("Formatting 2/3 files", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ProjectFormatOutput_PlainProgressShowsCountsWithoutSpammingLogs()
+    {
+        using StringWriter writer = new();
+        IAnsiConsole console = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Out = new AnsiConsoleOutput(writer),
+            Ansi = AnsiSupport.No,
+            Interactive = InteractionSupport.No
+        });
+
+        await ProjectFormatCommand.RunWithPlainProgressAsync(console, 322, check: true, completed =>
+        {
+            for (int count = 1; count <= 322; count++)
+                completed(count);
+            return Task.CompletedTask;
+        });
+
+        string[] lines = writer.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        lines[0].Should().Be("Checking 0/322 files");
+        lines.Should().Contain("Checking 1/322 files");
+        lines[^1].Should().Be("Checking 322/322 files");
+        lines.Length.Should().BeLessThan(15);
+        writer.ToString().Should().NotContain("\u001b[");
+    }
+
     [Fact]
     public async Task ProjectFormatOutput_CheckDoesNotWriteAndSignalsNeededChanges()
     {

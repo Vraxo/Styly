@@ -1,13 +1,15 @@
 # Project formatting output
 
 Run `styly format` (or bare `styly`) in a directory with a `.styly.toml` file (or beneath one) to format
-matching files. In an interactive terminal, Styly shows a spinner while formatting.
-Redirected output and verbose mode use a plain status line instead. Styly prints errors and a summary of checked, changed, unchanged,
-and failed files. Use `styly format --verbose` (or `-v`) to list changed and unchanged
-files and print full exception details, including stack
-traces, for failures. Exception details can contain local paths or other sensitive
-information; review them before sharing. The single-file `styly format-file <file>` command
-continues to report whether that file was changed.
+matching files. By default, in an interactive terminal, a small spinner shows while
+loading semantic context, then a live progress bar shows files completed out of the known
+total. The bar clears when done; the final summary still reports checked, changed,
+unchanged, and failed files. Redirected output uses plain count milestones (about
+every 10%, not a line per file). `--verbose` instead prints each file's result and
+full exception details, including stack traces, for failures. Exception details
+can contain local paths or other sensitive information; review them before sharing.
+The single-file `styly format-file <file>` command continues to report whether
+that file was changed.
 
 ## Record primary-constructor parameters
 
