@@ -9,6 +9,7 @@ internal class LayoutAnnotator : CSharpSyntaxRewriter
     public const string SingleLineAnnotationKind = "Styly_SingleLine";
     public const string PreserveBlankLineAnnotationKind = "Styly_PreserveBlankLine";
     public const string MultiLineRecordParametersAnnotationKind = "Styly_MultiLineRecordParameters";
+    public const string MultiLineParameterListAnnotationKind = "Styly_MultiLineParameterList";
     public const string MultiLineCallChainAnnotationKind = "Styly_MultiLineCallChain";
     private static bool IsSingleLine(SyntaxNode node)
     {
@@ -134,6 +135,15 @@ internal class LayoutAnnotator : CSharpSyntaxRewriter
     {
         InterfaceDeclarationSyntax visited = (InterfaceDeclarationSyntax)base.VisitInterfaceDeclaration(node)!;
         return visited.WithMembers(AnnotateBlankLines(visited.Members));
+    }
+
+    public override SyntaxNode? VisitParameterList(ParameterListSyntax node)
+    {
+        ParameterListSyntax visited = (ParameterListSyntax)base.VisitParameterList(node)!;
+        bool isMethodLike = node.Parent is (BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax);
+        return isMethodLike && !IsSingleLine(node)
+            ? visited.WithAdditionalAnnotations(new SyntaxAnnotation(MultiLineParameterListAnnotationKind))
+            : visited;
     }
 
     public override SyntaxNode? VisitRecordDeclaration(RecordDeclarationSyntax node)
