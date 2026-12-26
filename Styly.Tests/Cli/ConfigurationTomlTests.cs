@@ -22,6 +22,19 @@ public class ConfigurationTomlTests
     }
 
     [Fact]
+    public void ConfigurationToml_RejectsUnknownSettingsWithSuggestion()
+    {
+        var typo = ((Action)(() => ConfigurationToml.Deserialize("[format.usings]\nsrot = 'none'")))
+            .Should().ThrowExactly<InvalidDataException>().Which;
+        typo.Message.Should().Contain("format.usings.srot");
+        typo.Message.Should().Contain("Did you mean 'sort'?");
+
+        ((Action)(() => ConfigurationToml.Deserialize("unknown_top = 1"))).Should().ThrowExactly<InvalidDataException>();
+        ((Action)(() => ConfigurationToml.Deserialize("[format.whitespace.preservation]\nnot_a_thing = true")))
+            .Should().ThrowExactly<InvalidDataException>();
+    }
+
+    [Fact]
     public void ConfigurationToml_GeneratedEnumSettingsUseReadableNamesAndRoundTrip()
     {
         string toml = ConfigurationToml.SerializeDefault();
