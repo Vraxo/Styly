@@ -35,6 +35,40 @@ public class ConfigurationTomlTests
     }
 
     [Fact]
+    public void ConfigurationJson_LoadsSameSettingsAsToml()
+    {
+        var fromJson = ConfigurationToml.DeserializeJson(
+            """{ "format": { "usings": { "sort": "none" }, "js_interop": { "guard_unguarded_calls": true } }, "include": ["**/*.cs"] }""");
+        fromJson.Format.JsInterop.GuardUnguardedCalls.Should().BeTrue();
+        fromJson.Include.Should().ContainSingle().Which.Should().Be("**/*.cs");
+
+        var fromToml = ConfigurationToml.Deserialize("include = ['**/*.cs']\n[format.js_interop]\nguard_unguarded_calls = true");
+        fromJson.Format.Usings.Sort.Should().Be(fromToml.Format.Usings.Sort);
+    }
+
+    [Fact]
+    public void ConfigurationJson_RejectsUnknownSettingsWithSuggestion()
+    {
+        var typo = ((Action)(() => ConfigurationToml.DeserializeJson("""{ "format": { "usings": { "srot": "none" } } }""")))
+            .Should().ThrowExactly<InvalidDataException>().Which;
+        typo.Message.Should().Contain("format.usings.srot");
+        typo.Message.Should().Contain("Did you mean 'sort'?");
+    }
+
+    [Fact]
+    public void ConfigurationJson_SchemaCarriesDefaultsAndEnumValues()
+    {
+        var schema = Styly.Cli.ConfigurationJsonSchema.Create();
+        var guard = schema["properties"]!["format"]!["properties"]!["js_interop"]!["properties"]!["guard_unguarded_calls"]!;
+        guard["type"]!.GetValue<string>().Should().Be("boolean");
+        guard["default"]!.GetValue<bool>().Should().BeFalse();
+
+        var sort = schema["properties"]!["format"]!["properties"]!["usings"]!["properties"]!["sort"]!;
+        sort["default"]!.GetValue<string>().Should().Be("none");
+        sort["enum"]!.AsArray().Should().Contain(node => node!.GetValue<string>() == "none");
+    }
+
+    [Fact]
     public void ConfigurationToml_GeneratedEnumSettingsUseReadableNamesAndRoundTrip()
     {
         string toml = ConfigurationToml.SerializeDefault();

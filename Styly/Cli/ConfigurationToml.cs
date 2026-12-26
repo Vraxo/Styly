@@ -34,11 +34,64 @@ public static class ConfigurationToml
         return string.Join(Environment.NewLine, lines).TrimEnd() + Environment.NewLine;
     }
 
-    public static StylyConfig Deserialize(string toml)
+    public static StylyConfig Deserialize(string toml) =>
+        FromTable(TomlSerializer.Deserialize<TomlTable>(toml) ?? new());
+
+    /// <summary>Loads a .styly.json file. JSON is converted to the same table the TOML loader uses, so both formats share every rule.</summary>
+    public static StylyConfig DeserializeJson(string json) => FromTable(JsonToTomlTable(json));
+
+    /// <summary>Loads a configuration file, choosing the parser from its extension.</summary>
+    public static StylyConfig LoadFile(string path) =>
+        path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+            ? DeserializeJson(File.ReadAllText(path))
+            : Deserialize(File.ReadAllText(path));
+
+    private static TomlTable JsonToTomlTable(string json)
+    {
+        using JsonDocument document = JsonDocument.Parse(json, new JsonDocumentOptions
+        {
+            AllowTrailingCommas = true,
+            CommentHandling = JsonCommentHandling.Skip
+        });
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("A JSON configuration must be an object at the top level.");
+        return (TomlTable)ToTomlValue(document.RootElement);
+    }
+
+    private static object ToTomlValue(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            TomlTable table = new();
+            foreach (JsonProperty property in element.EnumerateObject())
+                table.Add(property.Name, ToTomlValue(property.Value));
+            return table;
+        }
+
+        if (element.ValueKind == JsonValueKind.Array)
+        {
+            TomlArray array = new();
+            foreach (JsonElement item in element.EnumerateArray())
+                array.Add(ToTomlValue(item));
+            return array;
+        }
+
+        if (element.ValueKind == JsonValueKind.String)
+            return element.GetString()!;
+        if (element.ValueKind == JsonValueKind.True)
+            return true;
+        if (element.ValueKind == JsonValueKind.False)
+            return false;
+        if (element.ValueKind == JsonValueKind.Number)
+            return element.TryGetInt64(out long integer) ? integer : element.GetDouble();
+
+        throw new InvalidDataException("JSON null is not supported; omit the setting to use its default.");
+    }
+
+    private static StylyConfig FromTable(TomlTable table)
     {
         // Normalize parsed keys, not raw text: values and quoted strings stay intact.
         // This accepts both earlier camelCase configs and new snake_case configs.
-        TomlTable table = TomlSerializer.Deserialize<TomlTable>(toml) ?? new();
         TomlTable normalized = NormalizeKeys(table);
         if (normalized.TryGetValue("diagnostics", out object? diagnostics))
         {

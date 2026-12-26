@@ -42,6 +42,8 @@ public static class Program
                 .WithDescription("Check or apply SDK-supported EditorConfig formatting and analyzer fixes.");
             config.AddCommand<InitCommand>("init")
                 .WithDescription("Initializes a default .styly.toml configuration file.");
+            config.AddCommand<SchemaCommand>("schema")
+                .WithDescription("Prints the JSON Schema for .styly.json (defaults are included as 'default').");
             config.AddCommand<FormatCommand>("format-file")
                 .WithDescription("Formats a single file without project context.");
         });

@@ -312,24 +312,28 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         }
     }
 
-    private static StylyConfig LoadConfig(string path)
-    {
-        string toml = File.ReadAllText(path);
-        return ConfigurationToml.Deserialize(toml);
-    }
+    internal static StylyConfig LoadConfig(string path) => ConfigurationToml.LoadFile(path);
 
+    /// <summary>Finds the nearest .styly.toml or .styly.json. Both in one folder is an error, because the choice would be ambiguous.</summary>
     internal static string? FindConfigFile(string dir)
     {
         DirectoryInfo? current = new(dir);
 
         while (current is not null)
         {
-            string path = Path.Combine(current.FullName, ".styly.toml");
+            string toml = Path.Combine(current.FullName, ".styly.toml");
+            string json = Path.Combine(current.FullName, ".styly.json");
+            bool hasToml = File.Exists(toml);
+            bool hasJson = File.Exists(json);
 
-            if (File.Exists(path))
+            if (hasToml && hasJson)
             {
-                return path;
+                throw new InvalidDataException(
+                    $"Both .styly.toml and .styly.json exist in '{current.FullName}'. Keep only one.");
             }
+
+            if (hasToml) return toml;
+            if (hasJson) return json;
 
             current = current.Parent;
         }
