@@ -46,9 +46,72 @@ public static class ConfigurationToml
                 throw new InvalidDataException("'diagnostics' must be a table.");
             NormalizeDiagnosticSettings(diagnosticTable);
         }
+        ValidateKnownKeys(normalized, typeof(StylyConfig));
         ApplyNamingRuleDefaults(normalized);
         ConvertEnumValues(normalized, typeof(StylyConfig), toNames: false);
         return TomlSerializer.Deserialize<StylyConfig>(TomlSerializer.Serialize(normalized), Options) ?? new();
+    }
+
+    // Rejects keys that do not match a property of the option class, so typos fail
+    // loudly instead of being silently ignored. Only nested option objects are
+    // descended into; collections and scalar values are checked by the deserializer.
+    private static void ValidateKnownKeys(TomlTable table, Type type, string path = "")
+    {
+        Dictionary<string, PropertyInfo> properties = type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .ToDictionary(p => JsonNamingPolicy.SnakeCaseLower.ConvertName(p.Name), p => p, StringComparer.Ordinal);
+        foreach (var entry in table)
+        {
+            string keyPath = path.Length == 0 ? entry.Key : $"{path}.{entry.Key}";
+            if (!properties.TryGetValue(entry.Key, out PropertyInfo? property))
+            {
+                throw new InvalidDataException(
+                    $"Unknown setting '{keyPath}'.{SuggestionFor(entry.Key, properties.Keys)}");
+            }
+
+            if (entry.Value is TomlTable child)
+            {
+                Type childType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+                if (IsOptionsType(childType))
+                    ValidateKnownKeys(child, childType, keyPath);
+            }
+        }
+    }
+
+    private static bool IsOptionsType(Type type) =>
+        type.IsClass && type != typeof(string) && !typeof(System.Collections.IEnumerable).IsAssignableFrom(type);
+
+    private static string SuggestionFor(string key, IEnumerable<string> candidates)
+    {
+        string? best = null;
+        int bestDistance = int.MaxValue;
+        foreach (string candidate in candidates)
+        {
+            int distance = EditDistance(key, candidate);
+            if (distance < bestDistance)
+            {
+                best = candidate;
+                bestDistance = distance;
+            }
+        }
+
+        int limit = Math.Max(1, key.Length / 3);
+        return best is not null && bestDistance <= limit ? $" Did you mean '{best}'?" : "";
+    }
+
+    private static int EditDistance(string a, string b)
+    {
+        int[,] d = new int[a.Length + 1, b.Length + 1];
+        for (int i = 0; i <= a.Length; i++) d[i, 0] = i;
+        for (int j = 0; j <= b.Length; j++) d[0, j] = j;
+        for (int i = 1; i <= a.Length; i++)
+        {
+            for (int j = 1; j <= b.Length; j++)
+            {
+                int cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + cost);
+            }
+        }
+        return d[a.Length, b.Length];
     }
 
     // Nested TOML tables are materialized as new objects by Tomlyn, which would
