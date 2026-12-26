@@ -1,5 +1,6 @@
 using Spectre.Console;
 using System.Text.RegularExpressions;
+using Styly.Cli;
 using Styly.Core;
 
 namespace Styly.Tests.Cli;
