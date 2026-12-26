@@ -302,6 +302,7 @@ public static class CodeFormatter
     {
         root = new NamespaceRewriter(options.Namespace).Visit(root);
         root = new RecordParameterRewriter(options.RecordParameters).Visit(root);
+        root = new MethodParameterRewriter().Visit(root);
         root = new InitializerRewriter(options.Initializers).Visit(root);
         root = new TernaryRewriter(options.Ternary).Visit(root);
         root = new RawStringRewriter(options.RawStrings).Visit(root);
