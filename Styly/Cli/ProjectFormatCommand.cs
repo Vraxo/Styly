@@ -24,14 +24,21 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         StylyConfig config = configPath is null ? new StylyConfig() : LoadConfig(configPath);
         string baseDir = configPath is null ? currentDir : Path.GetDirectoryName(configPath)!;
 
-        if (!FindAllMatchingFiles(config, baseDir, out List<string> filePaths))
+        bool interactive = !settings.Verbose && !Console.IsOutputRedirected && !Console.IsErrorRedirected
+            && AnsiConsole.Console.Profile.Capabilities.Interactive && AnsiConsole.Console.Profile.Capabilities.Ansi;
+
+        List<string> filePaths = [];
+        // Globbing a large tree can take a while; show the same spinner as the loading step.
+        bool foundFiles = interactive
+            ? AnsiConsole.Status().Spinner(Spinner.Known.Dots).Start("Finding files...",
+                _ => FindAllMatchingFiles(config, baseDir, out filePaths))
+            : FindAllMatchingFiles(config, baseDir, out filePaths);
+        if (!foundFiles)
         {
             return 0;
         }
 
         AnsiConsole.MarkupLine($"Found [bold]{filePaths.Count}[/] files.");
-        bool interactive = !settings.Verbose && !Console.IsOutputRedirected && !Console.IsErrorRedirected
-            && AnsiConsole.Console.Profile.Capabilities.Interactive && AnsiConsole.Console.Profile.Capabilities.Ansi;
 
         var loaded = interactive
             ? await AnsiConsole.Status().Spinner(Spinner.Known.Dots).StartAsync("Loading semantic context...",
