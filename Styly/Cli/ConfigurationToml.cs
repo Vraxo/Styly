@@ -94,7 +94,7 @@ public static class ConfigurationToml
             }
         }
 
-        int limit = Math.Max(1, key.Length / 3);
+        int limit = Math.Max(2, key.Length / 3);
         return best is not null && bestDistance <= limit ? $" Did you mean '{best}'?" : "";
     }
 
