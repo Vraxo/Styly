@@ -18,16 +18,11 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
     public override async Task<int> ExecuteAsync(CommandContext context, ProjectFormatSettings settings, CancellationToken cancellationToken)
     {
         string currentDir = Directory.GetCurrentDirectory();
+        // A configuration file is optional: every setting has a built-in default.
+        // Without one, the current folder is the base and the defaults apply.
         string? configPath = FindConfigFile(currentDir);
-
-        if (configPath is null)
-        {
-            CliOutput.Error("Error: Configuration file '.styly.toml' not found.");
-            return 1;
-        }
-
-        StylyConfig config = LoadConfig(configPath);
-        string baseDir = Path.GetDirectoryName(configPath)!;
+        StylyConfig config = configPath is null ? new StylyConfig() : LoadConfig(configPath);
+        string baseDir = configPath is null ? currentDir : Path.GetDirectoryName(configPath)!;
 
         if (!FindAllMatchingFiles(config, baseDir, out List<string> filePaths))
         {
@@ -62,6 +57,9 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
             config.Include.ForEach(p => matcher.AddInclude(p));
         }
 
+        // Build output holds generated sources; never format it, whether or not a config excludes it.
+        _ = matcher.AddExclude("**/bin/**");
+        _ = matcher.AddExclude("**/obj/**");
         config.Exclude.ForEach(p => matcher.AddExclude(p));
 
         filePaths = [.. matcher.GetResultsInFullPath(baseDir)];
