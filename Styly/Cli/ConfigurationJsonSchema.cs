@@ -22,7 +22,7 @@ public static class ConfigurationJsonSchema
 
     private static JsonObject ObjectSchema(Type type, object? instance)
     {
-        JsonObject properties = new();
+        JsonObject properties = [];
         foreach (PropertyInfo property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
             object? value = instance is null ? null : property.GetValue(instance);
@@ -40,7 +40,7 @@ public static class ConfigurationJsonSchema
     private static JsonObject PropertySchema(Type declaredType, object? value)
     {
         Type type = Nullable.GetUnderlyingType(declaredType) ?? declaredType;
-        JsonObject schema = new();
+        JsonObject schema = [];
 
         if (type == typeof(string))
         {
@@ -57,9 +57,12 @@ public static class ConfigurationJsonSchema
         else if (type.IsEnum)
         {
             schema["type"] = "string";
-            JsonArray names = new();
+            JsonArray names = [];
             foreach (string name in Enum.GetNames(type))
+            {
                 names.Add(JsonNamingPolicy.SnakeCaseLower.ConvertName(name));
+            }
+
             schema["enum"] = names;
         }
         else if (typeof(IEnumerable).IsAssignableFrom(type) && type != typeof(string))
@@ -79,27 +82,44 @@ public static class ConfigurationJsonSchema
 
         JsonNode? defaultValue = DefaultNode(value);
         if (defaultValue is not null)
+        {
             schema["default"] = defaultValue;
+        }
+
         return schema;
     }
 
     private static JsonNode? DefaultNode(object? value)
     {
         if (value is null)
+        {
             return null;
+        }
+
         if (value is string text)
+        {
             return JsonValue.Create(text);
+        }
+
         if (value is bool flag)
+        {
             return JsonValue.Create(flag);
+        }
+
         if (value is int or long)
+        {
             return JsonValue.Create(Convert.ToInt64(value));
+        }
+
         if (value is Enum enumValue)
+        {
             return JsonValue.Create(JsonNamingPolicy.SnakeCaseLower.ConvertName(enumValue.ToString()));
+        }
+
         if (value is IEnumerable<string> items)
         {
-            JsonArray array = new();
-            foreach (string item in items)
-                array.Add(item);
+            JsonArray array = [.. items];
+
             return array;
         }
         return null;

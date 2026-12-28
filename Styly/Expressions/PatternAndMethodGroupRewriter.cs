@@ -16,7 +16,10 @@ internal sealed class PatternAndMethodGroupRewriter(SemanticModel model, Express
             model.GetConstantValue(a) is not { HasValue: true, Value: int } || model.GetConstantValue(b) is not { HasValue: true, Value: int } ||
             model.GetSymbolInfo(first).Symbol is not IParameterSymbol { RefKind: RefKind.None, Type.SpecialType: SpecialType.System_Int32 } parameter ||
             !SymbolEqualityComparer.Default.Equals(parameter, model.GetSymbolInfo(second).Symbol))
+        {
             return base.VisitBinaryExpression(node);
+        }
+
         return SyntaxFactory.ParseExpression($"{first.WithoutTrivia()} is {a.WithoutTrivia()} or {b.WithoutTrivia()}").WithTriviaFrom(node);
     }
 
@@ -35,11 +38,21 @@ internal sealed class PatternAndMethodGroupRewriter(SemanticModel model, Express
             model.GetTypeInfo(node).ConvertedType is not INamedTypeSymbol { TypeKind: TypeKind.Delegate, DelegateInvokeMethod: { Parameters.Length: 1 } invoke } ||
             invoke.Parameters[0].RefKind != RefKind.None || !SymbolEqualityComparer.IncludeNullability.Equals(invoke.Parameters[0].Type, method.Parameters[0].Type) ||
             !SymbolEqualityComparer.IncludeNullability.Equals(invoke.ReturnType, method.ReturnType))
+        {
             return base.VisitSimpleLambdaExpression(node);
+        }
+
         return member.WithTriviaFrom(node);
     }
 
-    private static bool UncapturedMethod(SyntaxNode node) => node.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { Body: { } body } &&
+    private static bool UncapturedMethod(SyntaxNode node)
+    {
+        return node.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { Body: { } body } &&
         !body.DescendantNodes().Any(n => n is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax);
-    private static bool Safe(SyntaxNode n) => !n.ContainsDirectives && !n.DescendantTrivia().Any(t => !t.IsKind(SyntaxKind.WhitespaceTrivia) && !t.IsKind(SyntaxKind.EndOfLineTrivia));
+    }
+
+    private static bool Safe(SyntaxNode n)
+    {
+        return !n.ContainsDirectives && !n.DescendantTrivia().Any(t => !t.IsKind(SyntaxKind.WhitespaceTrivia) && !t.IsKind(SyntaxKind.EndOfLineTrivia));
+    }
 }

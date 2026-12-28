@@ -6,17 +6,21 @@ public sealed record SdkResult(int ExitCode, string Output);
 
 public static class SdkDiagnostics
 {
-    public static IReadOnlyList<string> BuildArguments(string path) =>
-    [
+    public static IReadOnlyList<string> BuildArguments(string path)
+    {
+        return [
         "build", path, "--no-incremental", "--verbosity", "minimal",
         "-p:EnableNETAnalyzers=true", "-p:AnalysisLevel=latest-all"
     ];
+    }
 
     public static IReadOnlyList<string> FixArguments(string path, IEnumerable<string>? ruleIds = null, IEnumerable<string>? includeFiles = null)
     {
-        string[] ids = (ruleIds ?? SupportedDiagnostics.SdkFixableRuleIds).ToArray();
+        string[] ids = [.. ruleIds ?? SupportedDiagnostics.SdkFixableRuleIds];
         if (ids.Length == 0 || ids.Any(id => !SupportedDiagnostics.Rules.TryGetValue(id, out var rule) || !rule.OfferSdkFix))
+        {
             throw new ArgumentException("dotnet format requires at least one SDK-fixable rule.", nameof(ruleIds));
+        }
 
         return
         [
@@ -33,18 +37,23 @@ public static class SdkDiagnostics
     private static IEnumerable<string> IncludeArguments(IEnumerable<string>? includeFiles)
     {
         if (includeFiles is null)
+        {
             yield break;
+        }
 
-        string[] files = includeFiles
+        string[] files = [.. includeFiles
             .SelectMany(value => value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
+            .Distinct(StringComparer.Ordinal)];
         if (files.Length == 0)
+        {
             yield break;
+        }
 
         yield return "--include";
         foreach (string file in files)
+        {
             yield return file;
+        }
     }
 
     /// <summary>
@@ -53,22 +62,30 @@ public static class SdkDiagnostics
     /// built during verification; rebuilding them here would make their C#
     /// compilers overwrite the same ErrorLog file (sometimes concurrently).
     /// </summary>
-    public static IReadOnlyList<string> SarifBuildArguments(string path, string sarifPath) =>
-    [
+    public static IReadOnlyList<string> SarifBuildArguments(string path, string sarifPath)
+    {
+        return [
         .. BuildArguments(path),
         "--no-dependencies",
         $"-p:ErrorLog={sarifPath}"
     ];
+    }
 
     // Task.WaitAsync(TimeSpan, CancellationToken) exists on net6.0+ only.
-    public static IReadOnlyList<string> TargetFrameworkArguments(string projectFile) =>
-        ["msbuild", projectFile, "-nologo", "-getProperty:TargetFramework"];
+    public static IReadOnlyList<string> TargetFrameworkArguments(string projectFile)
+    {
+        return ["msbuild", projectFile, "-nologo", "-getProperty:TargetFramework"];
+    }
 
-    public static Task<SdkResult> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken) =>
-        RunCoreAsync(arguments, cancellationToken, enableLatestAnalyzers: true);
+    public static Task<SdkResult> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken)
+    {
+        return RunCoreAsync(arguments, cancellationToken, enableLatestAnalyzers: true);
+    }
 
-    public static Task<SdkResult> RunEditorConfigAsync(IEnumerable<string> arguments, CancellationToken cancellationToken) =>
-        RunCoreAsync(arguments, cancellationToken, enableLatestAnalyzers: false);
+    public static Task<SdkResult> RunEditorConfigAsync(IEnumerable<string> arguments, CancellationToken cancellationToken)
+    {
+        return RunCoreAsync(arguments, cancellationToken, enableLatestAnalyzers: false);
+    }
 
     private static async Task<SdkResult> RunCoreAsync(IEnumerable<string> arguments, CancellationToken cancellationToken, bool enableLatestAnalyzers)
     {

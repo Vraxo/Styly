@@ -14,7 +14,9 @@ internal sealed class PreferNotPatternRewriter : CSharpSyntaxRewriter
             node.ContainsDirectives || pattern.Pattern is BinaryPatternSyntax or UnaryPatternSyntax ||
             node.DescendantNodes().OfType<VariableDesignationSyntax>().Any() ||
             node.DescendantTrivia().Any(t => !t.IsKind(SyntaxKind.WhitespaceTrivia) && !t.IsKind(SyntaxKind.EndOfLineTrivia)))
+        {
             return base.VisitPrefixUnaryExpression(node);
+        }
 
         UnaryPatternSyntax notPattern = SyntaxFactory.UnaryPattern(
             SyntaxFactory.Token(SyntaxKind.NotKeyword).WithTrailingTrivia(SyntaxFactory.Space),

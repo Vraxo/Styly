@@ -11,22 +11,44 @@ internal static class ConfigurableNamingChecks
     {
         foreach (NativeNamingRule rule in new[] { options.Interfaces, options.Types, options.Members })
         {
-            if (rule.Severity == NamingSeverity.Off) continue;
+            if (rule.Severity == NamingSeverity.Off)
+            {
+                continue;
+            }
+
             if (!Enum.IsDefined(rule.Severity) || !Enum.IsDefined(rule.Capitalization) ||
                 rule.RequiredPrefix is null || rule.RequiredSuffix is null || rule.WordSeparator is null || rule.RequiredModifiers is null ||
                 rule.RequiredModifiers.Any(s => string.IsNullOrWhiteSpace(s) || SyntaxFacts.GetKeywordKind(s) == SyntaxKind.None))
+            {
                 throw new InvalidDataException("Invalid naming rule severity, style, or required modifier.");
+            }
+
             foreach (SyntaxNode node in root.DescendantNodes())
             {
                 if (ReferenceEquals(rule, options.Members) && node is MethodDeclarationSyntax method &&
                     TestMethodNamingChecks.OwnsMethod(method, options, semanticModel))
+                {
                     continue;
-                if (!TryDeclaration(node, rule, out SyntaxTokenList modifiers, out IEnumerable<SyntaxToken> names)) continue;
+                }
+
+                if (!TryDeclaration(node, rule, out SyntaxTokenList modifiers, out IEnumerable<SyntaxToken> names))
+                {
+                    continue;
+                }
+
                 if (!MatchesAccessibility(node, modifiers, rule) ||
-                    rule.RequiredModifiers.Any(m => !modifiers.Any(t => t.ValueText == m))) continue;
+                    rule.RequiredModifiers.Any(m => !modifiers.Any(t => t.ValueText == m)))
+                {
+                    continue;
+                }
+
                 foreach (SyntaxToken token in names)
                 {
-                    if (MatchesName(token.ValueText, rule)) continue;
+                    if (MatchesName(token.ValueText, rule))
+                    {
+                        continue;
+                    }
+
                     var position = token.GetLocation().GetLineSpan().StartLinePosition;
                     findings.Add(new(token.ValueText, "Name does not match the configured naming style.", position.Line + 1, position.Character + 1, rule.Severity));
                 }
@@ -64,30 +86,70 @@ internal static class ConfigurableNamingChecks
         bool priv = modifiers.Any(SyntaxKind.PrivateKeyword);
         bool prot = modifiers.Any(SyntaxKind.ProtectedKeyword);
         bool inner = modifiers.Any(SyntaxKind.InternalKeyword);
-        if (priv && prot) return rule.IncludePrivateProtected;
-        if (prot && inner) return rule.IncludeProtectedInternal;
-        if (pub) return rule.IncludePublic;
-        if (priv) return rule.IncludePrivate;
-        if (prot) return rule.IncludeProtected;
-        if (inner) return rule.IncludeInternal;
-        if (node.Parent is InterfaceDeclarationSyntax) return rule.IncludePublic;
+        if (priv && prot)
+        {
+            return rule.IncludePrivateProtected;
+        }
+
+        if (prot && inner)
+        {
+            return rule.IncludeProtectedInternal;
+        }
+
+        if (pub)
+        {
+            return rule.IncludePublic;
+        }
+
+        if (priv)
+        {
+            return rule.IncludePrivate;
+        }
+
+        if (prot)
+        {
+            return rule.IncludeProtected;
+        }
+
+        if (inner)
+        {
+            return rule.IncludeInternal;
+        }
+
+        if (node.Parent is InterfaceDeclarationSyntax)
+        {
+            return rule.IncludePublic;
+        }
+
         return node.Parent is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax ? rule.IncludeInternal : rule.IncludePrivate;
     }
 
     private static bool MatchesName(string name, NativeNamingRule r)
     {
         if (!name.StartsWith(r.RequiredPrefix, StringComparison.Ordinal) || !name.EndsWith(r.RequiredSuffix, StringComparison.Ordinal) ||
-            name.Length <= r.RequiredPrefix.Length + r.RequiredSuffix.Length) return false;
+            name.Length <= r.RequiredPrefix.Length + r.RequiredSuffix.Length)
+        {
+            return false;
+        }
+
         string body = name.Substring(r.RequiredPrefix.Length, name.Length - r.RequiredPrefix.Length - r.RequiredSuffix.Length);
-        if (r.WordSeparator.Length == 0 && body.Contains('_')) return false;
+        if (r.WordSeparator.Length == 0 && body.Contains('_'))
+        {
+            return false;
+        }
+
         string[] parts = r.WordSeparator.Length == 0 ? [body] : body.Split(r.WordSeparator, StringSplitOptions.None);
-        if (parts.Any(string.IsNullOrEmpty)) return false;
+        if (parts.Any(string.IsNullOrEmpty))
+        {
+            return false;
+        }
+
         return r.Capitalization switch
         {
             NamingCapitalization.PascalCase => parts.All(p => char.IsUpper(p[0])),
             NamingCapitalization.CamelCase => char.IsLower(parts[0][0]) && parts.Skip(1).All(p => char.IsUpper(p[0])),
-            NamingCapitalization.UpperCase => parts.All(p => p == p.ToUpperInvariant()),
-            NamingCapitalization.LowerCase => parts.All(p => p == p.ToLowerInvariant()),
+            NamingCapitalization.UpperCase => parts.All(p => p.Equals(p, StringComparison.InvariantCultureIgnoreCase)),
+            NamingCapitalization.LowerCase => parts.All(p => p.Equals(p, StringComparison.InvariantCultureIgnoreCase)),
             NamingCapitalization.Any => true,
             _ => false
         };

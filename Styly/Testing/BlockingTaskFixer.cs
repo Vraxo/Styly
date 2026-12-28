@@ -38,24 +38,30 @@ public static class BlockingTaskFixer
             if (int.TryParse(match.Groups["line"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int line)
                 && int.TryParse(match.Groups["column"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int column)
                 && line > 0 && column > 0)
+            {
                 locations.Add((match.Groups["file"].Value.Trim(), line, column));
+            }
         }
         return locations.Distinct().ToArray();
     }
 
-    public static IReadOnlyList<BlockingTaskFixSite> ParseSarif(string? sarifJson) =>
-        DiagnosticSarif.Parse(sarifJson, "xUnit1031")
+    public static IReadOnlyList<BlockingTaskFixSite> ParseSarif(string? sarifJson)
+    {
+        return DiagnosticSarif.Parse(sarifJson, "xUnit1031")
             .Select(site => new BlockingTaskFixSite(site.FilePath, site.CharOffset, site.CharLength,
                 site.StartLine, site.StartColumn, site.EndLine, site.EndColumn))
             .ToArray();
+    }
 
     /// <summary>Fix exactly the reported spans, preserving the file's BOM and encoding.</summary>
     public static BlockingTaskFixFileResult ApplyToFile(
         string filePath, IReadOnlyList<BlockingTaskFixSite> sites, bool supportsWaitAsync)
     {
-        BlockingTaskFixSite[] distinct = sites.Distinct().ToArray();
+        BlockingTaskFixSite[] distinct = [.. sites.Distinct()];
         if (distinct.Length == 0 || !DiagnosticSourceFile.TryRead(filePath, out string text, out Encoding encoding))
+        {
             return new(0, distinct.Length);
+        }
 
         SourceText source = SourceText.From(text);
         CompilationUnitSyntax root = CSharpSyntaxTree.ParseText(text).GetCompilationUnitRoot();
@@ -67,12 +73,18 @@ public static class BlockingTaskFixer
                 out MethodDeclarationSyntax? method, out TextEdit edit))
             {
                 if (method is not null)
+                {
                     blockedMethods.Add(method);
+                }
+
                 continue;
             }
 
             if (!plans.TryGetValue(method!, out List<TextEdit>? edits))
+            {
                 plans[method!] = edits = [];
+            }
+
             edits.Add(edit);
         }
 
@@ -81,11 +93,15 @@ public static class BlockingTaskFixer
         foreach ((MethodDeclarationSyntax method, List<TextEdit> edits) in plans)
         {
             if (blockedMethods.Contains(method) || !CanRewriteMethod(method))
+            {
                 continue;
+            }
 
-            TextEdit[] sorted = edits.OrderBy(edit => edit.Start).ToArray();
+            TextEdit[] sorted = [.. edits.OrderBy(edit => edit.Start)];
             if (sorted.Zip(sorted.Skip(1)).Any(pair => pair.First.End > pair.Second.Start))
+            {
                 continue;
+            }
 
             accepted.AddRange(edits);
             if (!method.Modifiers.Any(modifier => modifier.IsKind(SyntaxKind.AsyncKeyword)))
@@ -120,7 +136,9 @@ public static class BlockingTaskFixer
         DiagnosticSite region = new(site.FilePath, site.CharOffset, site.CharLength,
             site.StartLine, site.StartColumn, site.EndLine, site.EndColumn);
         if (!DiagnosticSarif.TryResolveSpan(source, region, out TextSpan span))
+        {
             return false;
+        }
 
         SyntaxToken token = root.FindToken(span.Start);
         method = token.Parent?.AncestorsAndSelf().OfType<MethodDeclarationSyntax>().FirstOrDefault();
@@ -130,12 +148,16 @@ public static class BlockingTaskFixer
             || name.Parent is not MemberAccessExpressionSyntax member
             || !ReferenceEquals(member.Name, name)
             || HasUnsafeContext(member, method))
+        {
             return false;
+        }
 
         if (name.Identifier.ValueText == "Result")
         {
             if (span != name.Span || HasComment(member) || IsWithinNameof(member))
+            {
                 return false;
+            }
 
             edit = new(member.SpanStart, member.Span.Length,
                 AwaitedValue(member, member.Expression, text));
@@ -146,13 +168,19 @@ public static class BlockingTaskFixer
             || !ReferenceEquals(invocation.Expression, member)
             || span != TextSpan.FromBounds(name.SpanStart, invocation.Span.End)
             || IsWithinNameof(invocation))
+        {
             return false;
+        }
 
         if (name.Identifier.ValueText == "GetResult")
+        {
             return TryPlanGetResult(text, invocation, member, out edit);
+        }
 
         if (name.Identifier.ValueText != "Wait")
+        {
             return false; // WaitAny/WaitAll and indirect awaiters stay reported.
+        }
 
         string taskExpression = text[member.Expression.SpanStart..member.Expression.Span.End];
         SeparatedSyntaxList<ArgumentSyntax> args = invocation.ArgumentList.Arguments;
@@ -164,7 +192,9 @@ public static class BlockingTaskFixer
         }
 
         if (!supportsWaitAsync || args.Any(arg => arg.NameColon is not null))
+        {
             return false;
+        }
 
         // After an xUnit1051 token fix, Wait(token) can be replaced only when
         // its void result is discarded. WaitAsync(token) needs net6.0+.
@@ -185,7 +215,9 @@ public static class BlockingTaskFixer
             || !IsTimeSpanFactory(args[0].Expression)
             || !TryGetAssertTrueStatement(invocation, out ExpressionStatementSyntax? statement)
             || statement is null || HasComment(statement))
+        {
             return false;
+        }
 
         edit = new(statement.SpanStart, statement.Span.Length,
             $"await {taskExpression}.WaitAsync{invocation.ArgumentList};");
@@ -202,13 +234,18 @@ public static class BlockingTaskFixer
             || getAwaiter.Name.Identifier.ValueText != "GetAwaiter"
             || getAwaiterCall.ArgumentList.Arguments.Count != 0
             || HasComment(invocation))
+        {
             return false;
+        }
 
         string task = text[getAwaiter.Expression.SpanStart..getAwaiter.Expression.Span.End];
         if (invocation.Parent is ExpressionStatementSyntax statement)
         {
             if (HasComment(statement))
+            {
                 return false;
+            }
+
             edit = new(statement.SpanStart, statement.Span.Length, $"await {task};");
         }
         else
@@ -228,8 +265,8 @@ public static class BlockingTaskFixer
         // awaited result, for example, requires it.
         bool ungrouped = original.Parent is ArgumentSyntax or ParenthesizedExpressionSyntax
             or EqualsValueClauseSyntax or IfStatementSyntax or WhileStatementSyntax
-            || original.Parent is AssignmentExpressionSyntax assignment
-                && ReferenceEquals(assignment.Right, original);
+            || (original.Parent is AssignmentExpressionSyntax assignment
+                && ReferenceEquals(assignment.Right, original));
         return ungrouped ? awaited : $"({awaited})";
     }
 
@@ -246,7 +283,9 @@ public static class BlockingTaskFixer
             || method.TypeParameterList?.Parameters.Any(parameter => parameter.Identifier.ValueText == "Task") == true
             || method.Ancestors().OfType<TypeDeclarationSyntax>().Any(type =>
                 type.TypeParameterList?.Parameters.Any(parameter => parameter.Identifier.ValueText == "Task") == true))
+        {
             return false;
+        }
 
         bool imported = root.Usings.Concat(method.Ancestors().OfType<BaseNamespaceDeclarationSyntax>()
                 .SelectMany(@namespace => @namespace.Usings))
@@ -254,7 +293,9 @@ public static class BlockingTaskFixer
                 && usingDirective.StaticKeyword.IsKind(SyntaxKind.None)
                 && (usingDirective.Name?.ToString() is "System.Threading.Tasks" or "global::System.Threading.Tasks"));
         if (imported)
+        {
             return true;
+        }
 
         TypeDeclarationSyntax? containingType = method.Ancestors().OfType<TypeDeclarationSyntax>().FirstOrDefault();
         return containingType?.DescendantNodes().OfType<MemberAccessExpressionSyntax>().Any(access =>
@@ -278,7 +319,9 @@ public static class BlockingTaskFixer
                 modifier.IsKind(SyntaxKind.RefKeyword) || modifier.IsKind(SyntaxKind.OutKeyword)
                 || modifier.IsKind(SyntaxKind.InKeyword)))
             || method.Body.DescendantNodes().OfType<LockStatementSyntax>().Any())
+        {
             return false;
+        }
 
         bool alreadyAsync = method.Modifiers.Any(modifier => modifier.IsKind(SyntaxKind.AsyncKeyword));
         if (alreadyAsync)
@@ -294,15 +337,22 @@ public static class BlockingTaskFixer
     private static bool HasUnsafeContext(SyntaxNode node, MethodDeclarationSyntax method)
     {
         for (SyntaxNode? parent = node.Parent; parent is not null && !ReferenceEquals(parent, method); parent = parent.Parent)
+        {
             if (parent is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax
                 or LockStatementSyntax or CatchFilterClauseSyntax or AttributeSyntax)
+            {
                 return true;
+            }
+        }
+
         return false;
     }
 
-    private static bool IsWithinNameof(SyntaxNode node) =>
-        node.Ancestors().OfType<InvocationExpressionSyntax>().Any(invocation =>
+    private static bool IsWithinNameof(SyntaxNode node)
+    {
+        return node.Ancestors().OfType<InvocationExpressionSyntax>().Any(invocation =>
             invocation.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" });
+    }
 
     private static bool TryGetAssertTrueStatement(InvocationExpressionSyntax invocation,
         out ExpressionStatementSyntax? statement)
@@ -315,27 +365,35 @@ public static class BlockingTaskFixer
             || assertion.ArgumentList.Arguments.Count != 1
             || assertion.Expression.ToString() is not ("Assert.True" or "Xunit.Assert.True")
             || assertion.Parent is not ExpressionStatementSyntax outerStatement)
+        {
             return false;
+        }
 
         statement = outerStatement;
         return true;
     }
 
-    private static bool IsTimeSpanFactory(ExpressionSyntax expression) =>
-        expression is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax call }
+    private static bool IsTimeSpanFactory(ExpressionSyntax expression)
+    {
+        return expression is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax call }
         && (call.Expression.ToString() is "TimeSpan" or "System.TimeSpan" or "global::System.TimeSpan")
         && (call.Name.Identifier.ValueText is "FromDays" or "FromHours" or "FromMinutes"
             or "FromSeconds" or "FromMilliseconds" or "FromMicroseconds" or "FromTicks");
+    }
 
-    private static bool IsTestCancellationToken(ExpressionSyntax expression) =>
-        expression.ToString() is "Xunit.TestContext.Current.CancellationToken"
+    private static bool IsTestCancellationToken(ExpressionSyntax expression)
+    {
+        return expression.ToString() is "Xunit.TestContext.Current.CancellationToken"
             or "TestContext.Current.CancellationToken";
+    }
 
-    private static bool HasComment(SyntaxNode node) =>
-        node.DescendantTrivia(descendIntoTrivia: true).Any(trivia =>
+    private static bool HasComment(SyntaxNode node)
+    {
+        return node.DescendantTrivia(descendIntoTrivia: true).Any(trivia =>
             trivia.SpanStart >= node.SpanStart && trivia.Span.End <= node.Span.End
             && (trivia.IsKind(SyntaxKind.SingleLineCommentTrivia)
                 || trivia.IsKind(SyntaxKind.MultiLineCommentTrivia)));
+    }
 
     private readonly record struct TextEdit(int Start, int Length, string Replacement)
     {

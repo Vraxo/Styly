@@ -38,6 +38,8 @@ public class MethodParameterTests
         CSharpSyntaxTree.ParseText(result).GetDiagnostics().Should().NotContain(d => d.Severity == DiagnosticSeverity.Error);
     }
 
-    private static string Format(string source) =>
-        CodeFormatter.Reformat(source, new FormatOptions()).Replace("\r\n", "\n", StringComparison.Ordinal);
+    private static string Format(string source)
+    {
+        return CodeFormatter.Reformat(source, new FormatOptions()).Replace("\r\n", "\n", StringComparison.Ordinal);
+    }
 }

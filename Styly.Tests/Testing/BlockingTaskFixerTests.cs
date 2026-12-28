@@ -4,7 +4,7 @@ using Styly.Testing;
 
 namespace Styly.Tests.Testing;
 
-public class BlockingTaskFixerTests
+public partial class BlockingTaskFixerTests
 {
     [Fact]
     public void ParseBuildWarnings_FindsOnlyReportedXUnit1031Sites()
@@ -15,28 +15,28 @@ public class BlockingTaskFixerTests
             /repo/Tests.cs(5,27): warning xUnit1051: Pass token
             Warning: /repo/Tests.cs(8,44): error XUNIT1031: Do not block
             """;
-        BlockingTaskFixer.ParseBuildWarnings(log).Should().Equal(new[]
-        {
+        BlockingTaskFixer.ParseBuildWarnings(log).Should().Equal(
+        [
             ("/repo/Tests.cs", 4, 23),
             ("/repo/Tests.cs", 8, 44)
-        });
+        ]);
     }
 
     [Fact]
     public void ParseSarif_OnlyReadsXUnit1031RegionsFromSarif1And2()
     {
-        const string sarif = """
+        const string sarif = /*lang=json,strict*/ """
             {"runs":[{"results":[
               {"ruleId":"xUnit1031","locations":[{"resultFile":{"uri":"file:///repo/Tests.cs","region":{"startLine":3,"startColumn":21,"endLine":3,"endColumn":48}}}]},
               {"ruleId":"xUnit1051","locations":[{"resultFile":{"uri":"file:///repo/Tests.cs","region":{"startLine":3,"startColumn":21,"endLine":3,"endColumn":48}}}]},
               {"rule":{"id":"xUnit1031"},"locations":[{"physicalLocation":{"artifactLocation":{"uri":"/repo/MoreTests.cs"},"region":{"charOffset":12,"charLength":6}}}]}
             ]}]}
             """;
-        BlockingTaskFixer.ParseSarif(sarif).Should().Equal(new[]
-        {
+        BlockingTaskFixer.ParseSarif(sarif).Should().Equal(
+        [
             new BlockingTaskFixSite(Path.GetFullPath("/repo/Tests.cs"), -1, 0, 3, 21, 3, 48),
             new BlockingTaskFixSite(Path.GetFullPath("/repo/MoreTests.cs"), 12, 6)
-        });
+        ]);
         BlockingTaskFixer.ParseSarif("not JSON").Should().BeEmpty();
         BlockingTaskFixer.ParseSarif("{}").Should().BeEmpty();
     }
@@ -79,7 +79,7 @@ public class BlockingTaskFixerTests
             updated.Should().Contain("Assert.Equal(\"a\", await received.Task);");
             updated.Should().Contain("Assert.Equal(\"b\", await received.Task);");
             updated.Replace("\r\n", "", StringComparison.Ordinal).Should().NotContain("\n");
-            File.ReadAllBytes(file).Take(3).Should().Equal(new byte[] { 0xEF, 0xBB, 0xBF });
+            File.ReadAllBytes(file).Take(3).Should().Equal([0xEF, 0xBB, 0xBF]);
         }
         finally
         {
@@ -119,16 +119,19 @@ public class BlockingTaskFixerTests
         try
         {
             File.WriteAllText(file, source);
-            BlockingTaskFixSite[] sites = Enumerable.Range(0, 7)
-                .Select(index => SiteOf(file, source, wait, index))
-                .Concat(Enumerable.Range(0, 3).Select(index => SiteOf(file, source, "Result", index)))
-                .ToArray();
+            BlockingTaskFixSite[] sites =
+            [
+                .. Enumerable.Range(0, 7)
+                                .Select(index => SiteOf(file, source, wait, index))
+,
+                .. Enumerable.Range(0, 3).Select(index => SiteOf(file, source, "Result", index)),
+            ];
 
             BlockingTaskFixFileResult result = BlockingTaskFixer.ApplyToFile(file, sites, supportsWaitAsync: true);
             result.Should().Be(new BlockingTaskFixFileResult(10, 0));
             string updated = File.ReadAllText(file);
-            System.Text.RegularExpressions.Regex.Matches(updated, "public async global::System.Threading.Tasks.Task").Count.Should().Be(3);
-            System.Text.RegularExpressions.Regex.Matches(updated, "WaitAsync\\(TimeSpan.FromSeconds\\(5\\)").Count.Should().Be(7);
+            MyRegex.Count(updated).Should().Be(3);
+            System.Text.RegularExpressions.Regex.Count(updated, "WaitAsync\\(TimeSpan.FromSeconds\\(5\\)").Should().Be(7);
             updated.Should().Contain("Assert.Equal(\"a\", await received.Task);");
             updated.Should().Contain("Assert.Equal(\"b\", await received.Task);");
             updated.Should().Contain("Assert.Equal(\"c\", await received.Task);");
@@ -154,7 +157,7 @@ public class BlockingTaskFixerTests
                 [SiteOf(file, source, "Result")], supportsWaitAsync: false);
             result.FixedCount.Should().Be(1);
             File.ReadAllText(file).Should().Be("class Tests { [Fact] public async Task Example() { Assert.Equal(3, await job); } }\n");
-            File.ReadAllBytes(file)[0].Should().NotBe((byte)0xEF);
+            File.ReadAllBytes(file)[0].Should().NotBe(0xEF);
         }
         finally
         {
@@ -525,7 +528,10 @@ public class BlockingTaskFixerTests
     {
         int start = -1;
         for (int index = 0; index <= occurrence; index++)
+        {
             start = text.IndexOf(fragment, start + 1, StringComparison.Ordinal);
+        }
+
         start.Should().BeGreaterThanOrEqualTo(0);
         SourceText source = SourceText.From(text);
         TextLine first = source.Lines.GetLineFromPosition(start);
@@ -533,4 +539,7 @@ public class BlockingTaskFixerTests
         return new(file, -1, 0, first.LineNumber + 1, start - first.Start + 1,
             last.LineNumber + 1, start + fragment.Length - last.Start + 1);
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex("public async global::System.Threading.Tasks.Task")]
+    private static partial System.Text.RegularExpressions.Regex MyRegex { get; }
 }

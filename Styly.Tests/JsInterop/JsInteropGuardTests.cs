@@ -6,10 +6,13 @@ namespace Styly.Tests.JsInterop;
 
 public class JsInteropGuardTests : FormatterTestBase
 {
-    private static FormatOptions EnabledOptions() => new()
+    private static FormatOptions EnabledOptions()
     {
-        JsInterop = new JsInteropOptions { GuardUnguardedCalls = true }
-    };
+        return new()
+        {
+            JsInterop = new JsInteropOptions { GuardUnguardedCalls = true }
+        };
+    }
 
     [Fact]
     public static void InvokeVoidAsync_Unguarded_IsWrappedInTryCatch()

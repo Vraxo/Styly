@@ -55,20 +55,22 @@ public static class TestCancellationTokenFixer
 {
     public const string TokenExpression = "Xunit.TestContext.Current.CancellationToken";
 
-    private static readonly HashSet<string> KnownTokenParameterNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "cancellationToken", "ct", "token", "cancellation"
-    };
+    private static readonly HashSet<string> KnownTokenParameterNames =
+    [
+with(StringComparer.OrdinalIgnoreCase),         "cancellationToken", "ct", "token", "cancellation"
+    ];
 
     /// <summary>
     /// Extracts xUnit1051 invocation spans from SARIF error-log JSON.
     /// Results with neither character offsets nor a start line are skipped.
     /// </summary>
-    public static IReadOnlyList<CancellationTokenFixSite> ParseSarif(string? sarifJson) =>
-        DiagnosticSarif.Parse(sarifJson, "xUnit1051")
+    public static IReadOnlyList<CancellationTokenFixSite> ParseSarif(string? sarifJson)
+    {
+        return DiagnosticSarif.Parse(sarifJson, "xUnit1051")
             .Select(site => new CancellationTokenFixSite(site.FilePath, site.CharOffset, site.CharLength,
                 site.StartLine, site.StartColumn, site.EndLine, site.EndColumn))
             .ToArray();
+    }
 
     /// <summary>
     /// Rewrites the invocations at the given spans in <paramref name="sourceText"/>.
@@ -87,12 +89,11 @@ public static class TestCancellationTokenFixer
     /// <summary>Like <see cref="Rewrite"/>, but also reports why spans were skipped.</summary>
     public static TokenRewriteResult RewriteDetailed(string sourceText, IEnumerable<(int Start, int Length)> spans)
     {
-        List<(int Start, int Length)> ordered = spans
+        List<(int Start, int Length)> ordered = [.. spans
             .Where(span => span.Start >= 0 && span.Length > 0 && span.Start + span.Length <= sourceText.Length)
             .Distinct()
             .OrderByDescending(span => span.Start)
-            .ThenBy(span => span.Length)
-            .ToList();
+            .ThenBy(span => span.Length)];
 
         List<(int Start, int Length, int Delta)> applied = [];
         string text = sourceText;
@@ -128,9 +129,13 @@ public static class TestCancellationTokenFixer
             if (rewritten is null)
             {
                 if (namedArgumentSkip)
+                {
                     skippedNamedArguments++;
+                }
                 else
+                {
                     skippedUnmatched++;
+                }
 
                 continue;
             }
@@ -155,7 +160,9 @@ public static class TestCancellationTokenFixer
     {
         TokenFixFileResult unmatched = new(0, 0, sites.Count);
         if (sites.Count == 0 || !DiagnosticSourceFile.TryRead(filePath, out string text, out Encoding encoding))
+        {
             return unmatched;
+        }
 
         SourceText sourceText = SourceText.From(text);
         List<(int Start, int Length)> spans = [];
@@ -163,14 +170,20 @@ public static class TestCancellationTokenFixer
         foreach (CancellationTokenFixSite site in sites)
         {
             if (TryResolveSpan(sourceText, site, out (int Start, int Length) span))
+            {
                 spans.Add(span);
+            }
             else
+            {
                 unresolved++;
+            }
         }
 
         TokenRewriteResult result = RewriteDetailed(text, spans);
         if (result.FixedCount > 0 && result.Text != text)
+        {
             File.WriteAllText(filePath, result.Text, encoding);
+        }
 
         return new(result.FixedCount, result.SkippedNamedArguments, result.SkippedUnmatched + unresolved);
     }
@@ -181,19 +194,25 @@ public static class TestCancellationTokenFixer
         if (site.CharOffset >= 0 && site.CharLength > 0)
         {
             if (site.CharOffset + site.CharLength > text.Length)
+            {
                 return false;
+            }
 
             span = (site.CharOffset, site.CharLength);
             return true;
         }
 
         if (site.StartLine < 1)
+        {
             return false;
+        }
 
         int startColumn = site.StartColumn > 0 ? site.StartColumn : 1;
         int endLine = site.EndLine > 0 ? site.EndLine : site.StartLine;
         if (site.StartLine > text.Lines.Count || endLine > text.Lines.Count)
+        {
             return false;
+        }
 
         int start = text.Lines[site.StartLine - 1].Start + (startColumn - 1);
         int end;
@@ -212,7 +231,9 @@ public static class TestCancellationTokenFixer
         }
 
         if (start < 0 || end <= start || end > text.Length)
+        {
             return false;
+        }
 
         span = (start, end - start);
         return true;
@@ -227,7 +248,9 @@ public static class TestCancellationTokenFixer
     public static bool IsIncluded(string filePath, IReadOnlyList<string> includes, string? workspaceDirectory = null)
     {
         if (includes.Count == 0)
+        {
             return true;
+        }
 
         string normalizedFile;
         try
@@ -242,7 +265,9 @@ public static class TestCancellationTokenFixer
         foreach (string rawInclude in includes)
         {
             if (string.IsNullOrWhiteSpace(rawInclude))
+            {
                 continue;
+            }
 
             string include = rawInclude.Trim().Replace('\\', '/');
             if (include.Contains('*') || include.Contains('?'))
@@ -253,11 +278,17 @@ public static class TestCancellationTokenFixer
                     string root = Path.GetFullPath(workspaceDirectory);
                     string relative = Path.GetRelativePath(root, normalizedFile).Replace('\\', '/');
                     if (relative == ".." || relative.StartsWith("../", StringComparison.Ordinal))
+                    {
                         continue;
+                    }
+
                     candidate = relative;
                 }
                 if (Regex.IsMatch(candidate, GlobToRegex(include), RegexOptions.IgnoreCase))
+                {
                     return true;
+                }
+
                 continue;
             }
 
@@ -266,17 +297,25 @@ public static class TestCancellationTokenFixer
                 string fullInclude = Path.GetFullPath(Path.IsPathFullyQualified(rawInclude)
                     ? rawInclude : Path.Combine(workspaceDirectory!, rawInclude)).Replace('\\', '/').TrimEnd('/');
                 if (string.Equals(normalizedFile, fullInclude, StringComparison.OrdinalIgnoreCase))
+                {
                     return true;
+                }
+
                 if ((include.EndsWith('/') || Directory.Exists(fullInclude))
                     && normalizedFile.StartsWith(fullInclude + "/", StringComparison.OrdinalIgnoreCase))
+                {
                     return true;
+                }
+
                 continue;
             }
 
             string suffix = include.TrimStart('/').TrimEnd('/');
             if (normalizedFile.EndsWith("/" + suffix, StringComparison.OrdinalIgnoreCase)
-                || include.EndsWith('/') && normalizedFile.Contains("/" + suffix + "/", StringComparison.OrdinalIgnoreCase))
+                || (include.EndsWith('/') && normalizedFile.Contains("/" + suffix + "/", StringComparison.OrdinalIgnoreCase)))
+            {
                 return true;
+            }
         }
 
         return false;
@@ -286,7 +325,9 @@ public static class TestCancellationTokenFixer
     {
         SeparatedSyntaxList<ArgumentSyntax> arguments = invocation.ArgumentList.Arguments;
         if (arguments.Any(argument => argument.Expression.ToString().Contains("TestContext.Current", StringComparison.Ordinal)))
+        {
             return (null, false);
+        }
 
         int placeholder = FindPlaceholderArgument(arguments);
         if (placeholder >= 0)
@@ -309,11 +350,15 @@ public static class TestCancellationTokenFixer
         // would make a following positional argument a compile error
         // (CS8323), and the token parameter's name is not known here.
         if (arguments.Any(argument => argument.NameColon is not null))
+        {
             return (null, true);
+        }
 
         ArgumentSyntax tokenArgument = SyntaxFactory.Argument(SyntaxFactory.ParseExpression(TokenExpression));
         if (arguments.Count > 0)
+        {
             tokenArgument = tokenArgument.WithLeadingTrivia(SyntaxFactory.Whitespace(" "));
+        }
 
         return (invocation.WithArgumentList(invocation.ArgumentList.AddArguments(tokenArgument)), false);
     }
@@ -325,7 +370,9 @@ public static class TestCancellationTokenFixer
         {
             ExpressionSyntax expression = arguments[i].Expression;
             if (expression.Kind() == SyntaxKind.DefaultExpression && IsCancellationTokenType(expression))
+            {
                 return i;
+            }
         }
 
         int bareDefaultIndex = -1;
@@ -333,13 +380,17 @@ public static class TestCancellationTokenFixer
         for (int i = 0; i < arguments.Count; i++)
         {
             if (arguments[i].Expression.Kind() != SyntaxKind.DefaultLiteralExpression)
+            {
                 continue;
+            }
 
             bareDefaultCount++;
             bareDefaultIndex = i;
             string? name = arguments[i].NameColon?.Name.Identifier.Text;
             if (name is not null && KnownTokenParameterNames.Contains(name))
+            {
                 return i;
+            }
         }
 
         // A lone trailing bare `default` is the token slot in practice; a
@@ -354,7 +405,9 @@ public static class TestCancellationTokenFixer
         int open = text.IndexOf('(');
         int close = text.LastIndexOf(')');
         if (open < 0 || close <= open)
+        {
             return false;
+        }
 
         string type = text[(open + 1)..close].Trim();
         int leafStart = type.LastIndexOf('.') + 1;

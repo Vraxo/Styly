@@ -11,7 +11,9 @@ internal sealed class ThisQualificationRewriter(SemanticModel model, Qualificati
     {
         if (node.Expression is not ThisExpressionSyntax || node.ContainsDirectives ||
             node.DescendantTrivia().Any(t => !t.IsKind(SyntaxKind.WhitespaceTrivia) && !t.IsKind(SyntaxKind.EndOfLineTrivia)))
+        {
             return base.VisitMemberAccessExpression(node);
+        }
 
         SimpleNameSyntax candidate = node.Name.WithoutTrivia();
         ISymbol? original;
@@ -30,7 +32,9 @@ internal sealed class ThisQualificationRewriter(SemanticModel model, Qualificati
         }
 
         if (original is null || replacement is null || !SymbolEqualityComparer.Default.Equals(original, replacement))
+        {
             return base.VisitMemberAccessExpression(node);
+        }
 
         bool enabled = original switch
         {

@@ -49,11 +49,15 @@ internal static class DiagnosticCommandRunner
 
             DiagnosticCommandOutput output = new(Console.Out);
             if (fix)
+            {
                 output.Scope(onlyIds, SupportedDiagnostics.EnabledFixes(options, onlyIds), includes);
+            }
 
             DiagnosticOperation operation = new(SdkDiagnostics.RunAsync);
-            Task<DiagnosticRunResult> RunOperationAsync(Action<DiagnosticProgress> progress) =>
-                operation.RunAsync(path, fix, cancellationToken, options, onlyIds, includes, progress);
+            Task<DiagnosticRunResult> RunOperationAsync(Action<DiagnosticProgress> progress)
+            {
+                return operation.RunAsync(path, fix, cancellationToken, options, onlyIds, includes, progress);
+            }
 
             DiagnosticRunResult result;
             if (Console.IsOutputRedirected || Console.IsErrorRedirected)
@@ -102,7 +106,9 @@ internal static class DiagnosticCommandRunner
             void StopUnfinished()
             {
                 if (active is not { IsFinished: false })
+                {
                     return;
+                }
 
                 active.Tag = -1;
                 active.Description = Markup.Escape($"{activeLabel}: interrupted");
@@ -148,7 +154,9 @@ internal static class DiagnosticCommandRunner
         public override IRenderable Render(RenderOptions options, ProgressTask task, TimeSpan deltaTime)
         {
             if (!task.IsFinished)
+            {
                 return _dots.Render(options, task, deltaTime);
+            }
 
             bool succeeded = task.Tag is int exitCode && exitCode == 0;
             return new Markup(succeeded
@@ -156,13 +164,18 @@ internal static class DiagnosticCommandRunner
                 : options.Unicode ? "[red]×[/]" : "[red]x[/]");
         }
 
-        public override int? GetColumnWidth(RenderOptions options) => _dots.GetColumnWidth(options);
+        public override int? GetColumnWidth(RenderOptions options)
+        {
+            return _dots.GetColumnWidth(options);
+        }
     }
 
-    private static string[] SplitValues(string[]? values) =>
-        values is null
+    private static string[] SplitValues(string[]? values)
+    {
+        return values is null
             ? []
-            : values.SelectMany(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).ToArray();
+            : [.. values.SelectMany(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))];
+    }
 
     // `dotnet format --include` wants paths relative to the workspace. Accept
     // a path relative to the current directory or to the project/solution
@@ -172,7 +185,9 @@ internal static class DiagnosticCommandRunner
     private static string[] ResolveIncludes(string[] values, string targetPath)
     {
         if (values.Length == 0)
+        {
             return [];
+        }
 
         string workspaceDir = Directory.Exists(targetPath) ? targetPath : Path.GetDirectoryName(targetPath)!;
         List<string> resolved = [];
@@ -187,10 +202,7 @@ internal static class DiagnosticCommandRunner
             string[] candidates = Path.IsPathFullyQualified(raw)
                 ? [raw]
                 : [Path.GetFullPath(raw), Path.GetFullPath(Path.Combine(workspaceDir, raw))];
-            string? existing = candidates.FirstOrDefault(c => File.Exists(c) || Directory.Exists(c));
-            if (existing is null)
-                throw new InvalidDataException($"--include path '{raw}' does not exist (relative to the current directory or the project/solution directory).");
-
+            string? existing = candidates.FirstOrDefault(c => File.Exists(c) || Directory.Exists(c)) ?? throw new InvalidDataException($"--include path '{raw}' does not exist (relative to the current directory or the project/solution directory).");
             string relative = Path.GetRelativePath(workspaceDir, existing);
             bool outsideWorkspace = relative == ".."
                 || relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
@@ -199,14 +211,16 @@ internal static class DiagnosticCommandRunner
             // files. GetRelativePath strips the directory separator.
             bool directory = Directory.Exists(existing);
             if (!outsideWorkspace && relative != "." && directory)
+            {
                 relative += Path.DirectorySeparatorChar;
+            }
 
             resolved.Add(outsideWorkspace && directory
                 ? existing.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar
                 : outsideWorkspace ? existing : relative);
         }
 
-        return resolved.Distinct(StringComparer.Ordinal).ToArray();
+        return [.. resolved.Distinct(StringComparer.Ordinal)];
     }
 
     private static int Report(string log, DiagnosticOptions options, string directory, bool verbose)
