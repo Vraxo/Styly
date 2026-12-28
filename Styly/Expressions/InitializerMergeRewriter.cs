@@ -34,7 +34,10 @@ internal sealed class InitializerMergeRewriter(SemanticModel model, ExpressionOp
             model.GetTypeInfo(creation).Type is not INamedTypeSymbol type || !SymbolEqualityComparer.IncludeNullability.Equals(local.Type, type) ||
             model.GetSymbolInfo(creation).Symbol is not IMethodSymbol { MethodKind: MethodKind.Constructor, Parameters.Length: 0 } ||
             second is not ExpressionStatementSyntax expressionStatement)
+        {
             return false;
+        }
+
         ExpressionSyntax? item = null;
         SyntaxKind kind = default;
         if (options.PreferIntegerFieldObjectInitializer &&
@@ -57,14 +60,25 @@ internal sealed class InitializerMergeRewriter(SemanticModel model, ExpressionOp
             kind = SyntaxKind.CollectionInitializerExpression;
             item = listValue.WithoutTrivia();
         }
-        if (item is null) return false;
+        if (item is null)
+        {
+            return false;
+        }
+
         var initialized = creation.WithInitializer(SyntaxFactory.InitializerExpression(kind, SyntaxFactory.SingletonSeparatedList(item)));
         replacement = declaration.ReplaceNode(creation, initialized);
         return true;
     }
 
-    private static bool UncapturedSafeMethod(SyntaxNode n) => n.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { Body: { } body } method &&
+    private static bool UncapturedSafeMethod(SyntaxNode n)
+    {
+        return n.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { Body: { } body } method &&
         !method.Modifiers.Any(SyntaxKind.UnsafeKeyword) && !body.DescendantNodes().Any(x => x is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or UnsafeStatementSyntax);
-    private static bool Safe(SyntaxNode n) => !n.ContainsDirectives && !n.DescendantTrivia().Concat(n.GetLeadingTrivia()).Concat(n.GetTrailingTrivia())
-        .Any(t => !t.IsKind(SyntaxKind.WhitespaceTrivia) && !t.IsKind(SyntaxKind.EndOfLineTrivia));
+    }
+
+    private static bool Safe(SyntaxNode n)
+    {
+        return !n.ContainsDirectives && !n.DescendantTrivia().Concat(n.GetLeadingTrivia()).Concat(n.GetTrailingTrivia())
+            .Any(t => !t.IsKind(SyntaxKind.WhitespaceTrivia) && !t.IsKind(SyntaxKind.EndOfLineTrivia));
+    }
 }

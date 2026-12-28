@@ -14,8 +14,15 @@ public class OperatorPlacementTests
         const string source = "class C { bool M(bool a, bool b, bool c) => a && b || c; }";
         FormatOptions o = new(); o.LogicalExpressions.Style = LogicalExpressionStyle.MultiLine; o.LogicalExpressions.OperatorPlacement = placement;
         string text = CodeFormatter.Reformat(source, o);
-        if (placement == OperatorPlacement.BeginningOfLine) text.Should().MatchRegex(@"\r?\n\s*&& ");
-        else text.Should().MatchRegex(@"&&\r?\n");
+        if (placement == OperatorPlacement.BeginningOfLine)
+        {
+            text.Should().MatchRegex(@"\r?\n\s*&& ");
+        }
+        else
+        {
+            text.Should().MatchRegex(@"&&\r?\n");
+        }
+
         CodeFormatter.Reformat(text, o).Should().Be(text);
     }
 

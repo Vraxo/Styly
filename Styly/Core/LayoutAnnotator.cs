@@ -25,7 +25,7 @@ internal class LayoutAnnotator : CSharpSyntaxRewriter
             return items;
         }
 
-        List<T> newItems = new(items.Count) { items[0] };
+        List<T> newItems = [with(items.Count), items[0]];
 
         for (int i = 1; i < items.Count; i++)
         {
@@ -140,7 +140,7 @@ internal class LayoutAnnotator : CSharpSyntaxRewriter
     public override SyntaxNode? VisitParameterList(ParameterListSyntax node)
     {
         ParameterListSyntax visited = (ParameterListSyntax)base.VisitParameterList(node)!;
-        bool isMethodLike = node.Parent is (BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax);
+        bool isMethodLike = node.Parent is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax;
         return isMethodLike && !IsSingleLine(node)
             ? visited.WithAdditionalAnnotations(new SyntaxAnnotation(MultiLineParameterListAnnotationKind))
             : visited;

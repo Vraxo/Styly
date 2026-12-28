@@ -27,7 +27,7 @@ internal class CallChainRewriter : CSharpSyntaxRewriter
                 ? FormatMultiLine(node)
                 : node;
 
-            return (SyntaxNode? )syntaxNode;
+            return (SyntaxNode?)syntaxNode;
         }
 
         if (!IsChained(node))
@@ -35,7 +35,7 @@ internal class CallChainRewriter : CSharpSyntaxRewriter
             return base.VisitMemberAccessExpression(node);
         }
 
-        return (SyntaxNode? )GetExpressionSyntax(node);
+        return (SyntaxNode?)GetExpressionSyntax(node);
     }
 
     private ExpressionSyntax GetExpressionSyntax(MemberAccessExpressionSyntax node)
@@ -81,7 +81,7 @@ internal class CallChainRewriter : CSharpSyntaxRewriter
     private static ExpressionSyntax FormatMultiLine(MemberAccessExpressionSyntax node)
     {
         SyntaxTriviaList parentIndent = GetParentIndentation(node);
-        SyntaxTriviaList itemIndent = parentIndent.Add(SyntaxFactory.Whitespace(new string (' ', IndentSize)));
+        SyntaxTriviaList itemIndent = parentIndent.Add(SyntaxFactory.Whitespace(new string(' ', IndentSize)));
         SyntaxTrivia newline = SyntaxFactory.CarriageReturnLineFeed;
 
         ExpressionSyntax wrapped = WrapChainRecursive(node, itemIndent, newline);

@@ -142,6 +142,8 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
                     case FormatResult.Changed: changedCount++; break;
                     case FormatResult.Unchanged: unchangedCount++; break;
                     case FormatResult.Failed: failedCount++; break;
+                    default:
+                        break;
                 }
 
                 project = doc.Project.Solution.GetProject(project.Id)!;
@@ -166,21 +168,32 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         }
 
         foreach (string error in pendingErrors)
+        {
             CliOutput.Error(error);
+        }
 
         string changedLabel = check ? formattingSeverity == CheckSeverity.Off ? "formatting changes ignored" : "would change" : "changed";
         AnsiConsole.WriteLine($"Done. {totalFiles} files checked, {changedCount} {changedLabel}, {unchangedCount} unchanged, {failedCount} failed.");
         if (check && changedCount > 0 && formattingSeverity != CheckSeverity.Off)
+        {
             AnsiConsole.WriteLine($"Formatting severity: {formattingSeverity.ToString().ToLowerInvariant()}.");
+        }
+
         if (check && config.Naming.HasEnabledRules())
+        {
             AnsiConsole.WriteLine($"{namingCount} naming finding(s). Naming checks do not rename symbols.");
+        }
+
         if (check && config.Checks.HasNativeChecks())
+        {
             AnsiConsole.WriteLine($"{nativeCount} native check finding(s). These checks do not modify source.");
+        }
+
         if (failedCount > 0 && !verbose)
         {
             CliOutput.Error("Run styly format --verbose for exception details.");
         }
-        return failedCount > 0 || (check && (changedCount > 0 && formattingSeverity != CheckSeverity.Off || namingCount > 0 || nativeCount > 0)) ? 1 : 0;
+        return failedCount > 0 || (check && ((changedCount > 0 && formattingSeverity != CheckSeverity.Off) || namingCount > 0 || nativeCount > 0)) ? 1 : 0;
     }
 
     internal static Task RunWithProgressAsync(IAnsiConsole console, int totalFiles, bool check,
@@ -219,14 +232,19 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         {
             int tenth = (int)((long)completed * 10 / totalFiles);
             if (completed != 1 && completed != totalFiles && tenth <= lastTenth)
+            {
                 return;
+            }
+
             lastTenth = tenth;
             Line(completed);
         });
     }
 
-    private static string FileProgressLabel(int completed, int total, bool check) =>
-        $"{(check ? "Checking" : "Formatting")} {completed}/{total} {(total == 1 ? "file" : "files")}";
+    private static string FileProgressLabel(int completed, int total, bool check)
+    {
+        return $"{(check ? "Checking" : "Formatting")} {completed}/{total} {(total == 1 ? "file" : "files")}";
+    }
 
     private static AdhocWorkspace CreateSemanticWorkspace()
     {
@@ -238,7 +256,9 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
 
         Project project = workspace.AddProject("StylyContext", LanguageNames.CSharp).WithMetadataReferences(references);
         if (!workspace.TryApplyChanges(project.Solution))
+        {
             throw new InvalidOperationException("Could not configure semantic workspace references.");
+        }
 
         return workspace;
     }
@@ -269,7 +289,11 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
                 foreach (NamingFinding finding in findings)
                 {
                     CheckSeverity severity = checks.Categories.Apply((CheckSeverity)finding.Severity, CheckCategory.Naming);
-                    if (severity == CheckSeverity.Off) continue;
+                    if (severity == CheckSeverity.Off)
+                    {
+                        continue;
+                    }
+
                     namingCount++;
                     reportError($"{filePath}({finding.Line},{finding.Column}): {severity.ToString().ToLowerInvariant()}: {finding.Message} ({finding.Name})");
                 }
@@ -281,7 +305,9 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
                 IReadOnlyList<NativeFinding> findings = NativeChecks.Analyze(root, model, checks, filePath, configDirectory);
                 nativeCount = findings.Count;
                 foreach (NativeFinding finding in findings)
+                {
                     reportError($"{filePath}({finding.Line},{finding.Column}): {finding.Severity.ToString().ToLowerInvariant()}: {finding.Message}");
+                }
             }
             Document formattedDoc = await CodeFormatter.ReformatAsync(document, options);
             string newText = (await formattedDoc.GetTextAsync()).ToString();
@@ -317,7 +343,10 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
         }
     }
 
-    internal static StylyConfig LoadConfig(string path) => ConfigurationToml.LoadFile(path);
+    internal static StylyConfig LoadConfig(string path)
+    {
+        return ConfigurationToml.LoadFile(path);
+    }
 
     /// <summary>Finds the nearest .styly.toml or .styly.json. Both in one folder is an error, because the choice would be ambiguous.</summary>
     internal static string? FindConfigFile(string dir)
@@ -337,8 +366,15 @@ public sealed class ProjectFormatCommand : AsyncCommand<ProjectFormatSettings>
                     $"Both .styly.toml and .styly.json exist in '{current.FullName}'. Keep only one.");
             }
 
-            if (hasToml) return toml;
-            if (hasJson) return json;
+            if (hasToml)
+            {
+                return toml;
+            }
+
+            if (hasJson)
+            {
+                return json;
+            }
 
             current = current.Parent;
         }

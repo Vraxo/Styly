@@ -70,7 +70,7 @@ public class DiagnosticLogTests
     [Fact]
     public void DiagnosticLog_OnlyConservativeSdkFixesAreOffered()
     {
-        SupportedDiagnostics.Rules.Values.Where(rule => rule.OfferSdkFix).Select(rule => rule.Id).OrderBy(id => id).ToArray().Should().Equal(new[] { "CA1852", "CA1859", "xUnit1051", "xUnit2017" });
+        SupportedDiagnostics.Rules.Values.Where(rule => rule.OfferSdkFix).Select(rule => rule.Id).OrderBy(id => id).ToArray().Should().Equal(["CA1852", "CA1859", "xUnit1051", "xUnit2017"]);
         SupportedDiagnostics.Rules["xUnit1031"].OfferNativeFix.Should().BeTrue();
         SupportedDiagnostics.Rules["xUnit1031"].OfferSdkFix.Should().BeFalse();
         SupportedDiagnostics.SdkFixableRuleIds.Should().NotContain("xUnit1031");
@@ -81,8 +81,8 @@ public class DiagnosticLogTests
     public void DiagnosticLog_OnlySelectionIsCanonicalizedAndValidated()
     {
         SupportedDiagnostics.NormalizeOnly(["xunit1051, CA1852", "xUnit1051"])
-            .Should().Equal(new[] { "CA1852", "xUnit1051" });
-        SupportedDiagnostics.NormalizeOnly(["xunit1031"]).Should().Equal(new[] { "xUnit1031" });
+            .Should().Equal(["CA1852", "xUnit1051"]);
+        SupportedDiagnostics.NormalizeOnly(["xunit1031"]).Should().Equal(["xUnit1031"]);
         SupportedDiagnostics.NormalizeOnly([]).Should().BeEmpty();
         SupportedDiagnostics.NormalizeOnly(null).Should().BeEmpty();
         ((Action)(() => SupportedDiagnostics.NormalizeOnly(["CS8602"]))).Should().Throw<InvalidDataException>();
@@ -92,7 +92,7 @@ public class DiagnosticLogTests
         SupportedDiagnostics.EnabledFixes(options, ["xUnit1051"]).Should().BeEmpty();
         SupportedDiagnostics.EnabledFixes(options).Should().NotContain("xUnit1051");
         options.Testing.UseTestCancellationToken = "fix";
-        SupportedDiagnostics.EnabledFixes(options, ["xUnit1051"]).Should().Equal(new[] { "xUnit1051" });
+        SupportedDiagnostics.EnabledFixes(options, ["xUnit1051"]).Should().Equal(["xUnit1051"]);
         SupportedDiagnostics.EnabledFindings("warning xUnit1051: Use token\nwarning CA1852: Seal A", options, ["xUnit1051"])
             .Should().ContainSingle().Which.Id.Should().Be("xUnit1051");
     }
@@ -100,24 +100,26 @@ public class DiagnosticLogTests
     [Fact]
     public void DiagnosticLog_FixArgumentsCanRestrictToOneRuleAndOneFile()
     {
-        string[] arguments = SdkDiagnostics.FixArguments("App.csproj", ["xUnit1051"], ["Tests/Foo.cs"]).ToArray();
+        string[] arguments = [.. SdkDiagnostics.FixArguments("App.csproj", ["xUnit1051"], ["Tests/Foo.cs"])];
         arguments.Should().Contain("xUnit1051");
         arguments.Should().NotContain("CA1852");
         // --include and its paths come last, as separate argv entries.
-        arguments.SkipWhile(arg => arg != "--include").Should().Equal(new[] { "--include", "Tests/Foo.cs" });
+        arguments.SkipWhile(arg => arg != "--include").Should().Equal(["--include", "Tests/Foo.cs"]);
         ((Action)(() => SdkDiagnostics.FixArguments("App.csproj", ["xUnit1031"])))
             .Should().Throw<ArgumentException>();
         ((Action)(() => SdkDiagnostics.FixArguments("App.csproj", [])))
             .Should().Throw<ArgumentException>();
     }
 
+    private static readonly string[] expectation = new[] { "-p:ErrorLog=out.sarif" };
+
     [Fact]
     public void SarifBuildArguments_AddsErrorLogToBuildArguments()
     {
-        string[] arguments = SdkDiagnostics.SarifBuildArguments("App.csproj", "out.sarif").ToArray();
+        string[] arguments = [.. SdkDiagnostics.SarifBuildArguments("App.csproj", "out.sarif")];
         arguments.Should().StartWith(SdkDiagnostics.BuildArguments("App.csproj"));
         arguments.Should().Contain("--no-dependencies");
-        arguments.Should().EndWith(new[] { "-p:ErrorLog=out.sarif" });
+        arguments.Should().EndWith(expectation);
     }
 
     [Fact]

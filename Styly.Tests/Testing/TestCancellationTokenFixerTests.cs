@@ -99,7 +99,7 @@ public class TestCancellationTokenFixerTests
     [Fact]
     public void ParseSarif_ExtractsOnlyXUnit1051SitesWithExactSpans()
     {
-        const string sarif = """{"runs":[{"results":[{"ruleId":"xUnit1051","locations":[{"physicalLocation":{"artifactLocation":{"uri":"/repo/ThemeTests.cs"},"region":{"charOffset":6,"charLength":15}}}]},{"ruleId":"CA1852","locations":[{"physicalLocation":{"artifactLocation":{"uri":"/repo/Other.cs"},"region":{"charOffset":0,"charLength":3}}}]}]}]}""";
+        const string sarif = /*lang=json,strict*/ """{"runs":[{"results":[{"ruleId":"xUnit1051","locations":[{"physicalLocation":{"artifactLocation":{"uri":"/repo/ThemeTests.cs"},"region":{"charOffset":6,"charLength":15}}}]},{"ruleId":"CA1852","locations":[{"physicalLocation":{"artifactLocation":{"uri":"/repo/Other.cs"},"region":{"charOffset":0,"charLength":3}}}]}]}]}""";
         IReadOnlyList<CancellationTokenFixSite> sites = TestCancellationTokenFixer.ParseSarif(sarif);
         sites.Should().ContainSingle().Which.Should().Be(new CancellationTokenFixSite(Path.GetFullPath("/repo/ThemeTests.cs"), 6, 15));
     }
@@ -109,7 +109,7 @@ public class TestCancellationTokenFixerTests
     {
         // Some SARIF writers omit charOffset/charLength and only carry
         // line/column fields (with SARIF defaults for the rest).
-        const string sarif = """{"runs":[{"results":[{"ruleId":"xUnit1051","locations":[{"physicalLocation":{"artifactLocation":{"uri":"/repo/ThemeTests.cs"},"region":{"startLine":3,"startColumn":7,"endLine":3,"endColumn":22}}}]}]}]}""";
+        const string sarif = /*lang=json,strict*/ """{"runs":[{"results":[{"ruleId":"xUnit1051","locations":[{"physicalLocation":{"artifactLocation":{"uri":"/repo/ThemeTests.cs"},"region":{"startLine":3,"startColumn":7,"endLine":3,"endColumn":22}}}]}]}]}""";
         IReadOnlyList<CancellationTokenFixSite> sites = TestCancellationTokenFixer.ParseSarif(sarif);
         sites.Should().ContainSingle().Which.Should().Be(
             new CancellationTokenFixSite(Path.GetFullPath("/repo/ThemeTests.cs"), -1, 0, 3, 7, 3, 22));
@@ -139,7 +139,7 @@ public class TestCancellationTokenFixerTests
     {
         // Roslyn's default error log is SARIF 1.0: uri and region are
         // both inside resultFile, with line/column fields only.
-        const string sarif = """{"version":"1.0.0","runs":[{"results":[{"ruleId":"xUnit1051","locations":[{"resultFile":{"uri":"/repo/ThemeTests.cs","region":{"startLine":228,"startColumn":25,"endLine":228,"endColumn":40}}}]}]}]}""";
+        const string sarif = /*lang=json,strict*/ """{"version":"1.0.0","runs":[{"results":[{"ruleId":"xUnit1051","locations":[{"resultFile":{"uri":"/repo/ThemeTests.cs","region":{"startLine":228,"startColumn":25,"endLine":228,"endColumn":40}}}]}]}]}""";
         IReadOnlyList<CancellationTokenFixSite> sites = TestCancellationTokenFixer.ParseSarif(sarif);
         sites.Should().ContainSingle().Which.Should().Be(
             new CancellationTokenFixSite(Path.GetFullPath("/repo/ThemeTests.cs"), -1, 0, 228, 25, 228, 40));

@@ -14,14 +14,14 @@ public sealed class DiagnosticOperation
         _execute = execute;
     }
 
-    public async Task<DiagnosticRunResult> RunAsync(string path, bool fix, CancellationToken cancellationToken, Styly.Core.DiagnosticOptions? options = null, IEnumerable<string>? onlyRuleIds = null, IEnumerable<string>? includeFiles = null, Action<DiagnosticProgress>? progress = null)
+    public async Task<DiagnosticRunResult> RunAsync(string path, bool fix, CancellationToken cancellationToken, Core.DiagnosticOptions? options = null, IEnumerable<string>? onlyRuleIds = null, IEnumerable<string>? includeFiles = null, Action<DiagnosticProgress>? progress = null)
     {
         options ??= new();
         SupportedDiagnostics.ValidateOptions(options);
         // Validates `--only` before any build/fix runs, so an unknown or
         // non-fixable rule can never modify sources. Materialize it once:
         // callers may pass a lazy sequence.
-        string[] only = SupportedDiagnostics.NormalizeOnly(onlyRuleIds).ToArray();
+        string[] only = [.. SupportedDiagnostics.NormalizeOnly(onlyRuleIds)];
         IReadOnlyList<string> fixIds = SupportedDiagnostics.EnabledFixes(options, only);
         string[] includes = includeFiles?.ToArray() ?? [];
         SdkResult before = await ExecuteStepAsync(DiagnosticStage.Build, SdkDiagnostics.BuildArguments(path), cancellationToken, progress);
@@ -33,7 +33,7 @@ public sealed class DiagnosticOperation
         // xUnit1031 has no upstream code-fix provider. Never pass it (or an
         // empty --diagnostics list) to dotnet format: either could apply
         // unrelated fixes rather than the requested native rule.
-        string[] sdkFixIds = fixIds.Where(id => SupportedDiagnostics.Rules[id].OfferSdkFix).ToArray();
+        string[] sdkFixIds = [.. fixIds.Where(id => SupportedDiagnostics.Rules[id].OfferSdkFix)];
         string output = before.Output;
         SdkResult after = before;
         if (sdkFixIds.Length > 0)
@@ -46,7 +46,8 @@ public sealed class DiagnosticOperation
             {
                 const string fixFailedNote = "SDK fix failed. Some files may have changed; review your diff before continuing.";
                 return new DiagnosticRunResult(2, output + Environment.NewLine + fixFailedNote,
-                    SupportedDiagnostics.EnabledFindings(before.Output, options, only)) { Note = fixFailedNote };
+                    SupportedDiagnostics.EnabledFindings(before.Output, options, only))
+                { Note = fixFailedNote };
             }
             after = await ExecuteStepAsync(DiagnosticStage.Verify,
                 SdkDiagnostics.BuildArguments(path), cancellationToken, progress);
@@ -60,35 +61,44 @@ public sealed class DiagnosticOperation
         // token to Wait(timeout), which the xUnit1031 rewrite then preserves.
         if (fixIds.Contains("xUnit1051", StringComparer.OrdinalIgnoreCase))
         {
-            var fallback = await ApplyTestCancellationTokenFallbackAsync(
+            var (Build, Note, FixedCount) = await ApplyTestCancellationTokenFallbackAsync(
                 path, after, includes, cancellationToken, progress);
-            after = fallback.Build;
-            native1051 = fallback.FixedCount;
-            if (fallback.Note is not null)
-                notes.Add(fallback.Note);
+            after = Build;
+            native1051 = FixedCount;
+            if (Note is not null)
+            {
+                notes.Add(Note);
+            }
         }
 
         if (after.ExitCode == 0 && fixIds.Contains("xUnit1031", StringComparer.OrdinalIgnoreCase))
         {
-            var blocking = await ApplyBlockingTaskFixesAsync(
+            var (Build, Note, FixedCount, SkippedCount) = await ApplyBlockingTaskFixesAsync(
                 path, after, includes, cancellationToken, progress);
-            after = blocking.Build;
-            native1031 = blocking.FixedCount;
-            skipped1031 = blocking.SkippedCount;
-            if (blocking.Note is not null)
-                notes.Add(blocking.Note);
+            after = Build;
+            native1031 = FixedCount;
+            skipped1031 = SkippedCount;
+            if (Note is not null)
+            {
+                notes.Add(Note);
+            }
         }
 
         DiagnosticRunResult result = Result(after, options, only);
         if (sdkFixIds.Length > 0 || native1051 > 0 || native1031 > 0)
+        {
             output += Environment.NewLine + after.Output;
+        }
+
         if (after.ExitCode != 0)
         {
             const string failedBuild = "Post-fix build failed. Changes were not reverted; review your diff.";
             notes.Add(failedBuild);
         }
         if (notes.Count > 0)
+        {
             output += Environment.NewLine + string.Join(Environment.NewLine, notes);
+        }
 
         return result with
         {
@@ -107,7 +117,9 @@ public sealed class DiagnosticOperation
         CancellationToken cancellationToken, Action<DiagnosticProgress>? progress, string? detail = null)
     {
         if (progress is null)
+        {
             return await _execute(arguments, cancellationToken);
+        }
 
         Stopwatch elapsed = Stopwatch.StartNew();
         progress(new(stage, DiagnosticProgressState.Started, elapsed.Elapsed, Detail: detail));
@@ -139,7 +151,9 @@ public sealed class DiagnosticOperation
             .Distinct()
             .ToArray();
         if (warnings.Length == 0)
+        {
             return (build, null, 0, 0);
+        }
 
         // The ordinary build identifies files/projects; only locations from
         // the affected project's fresh SARIF log may authorize an edit.
@@ -160,7 +174,9 @@ public sealed class DiagnosticOperation
                     SdkDiagnostics.SarifBuildArguments(projectFile, sarifPath), cancellationToken,
                     progress, Path.GetFileName(projectFile));
                 if (!File.Exists(sarifPath))
+                {
                     continue;
+                }
 
                 IReadOnlyList<BlockingTaskFixSite> sites = BlockingTaskFixer.ParseSarif(
                     await File.ReadAllTextAsync(sarifPath, cancellationToken));
@@ -170,14 +186,18 @@ public sealed class DiagnosticOperation
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     if (group.Key is null || !warningPositions.TryGetValue(group.Key, out var positions))
+                    {
                         continue;
+                    }
 
                     // Do not convert part of a test if the SARIF build omitted
                     // one of its warnings or the file changed between builds.
-                    BlockingTaskFixSite[] fileSites = group.Where(site =>
-                        positions.Contains((site.StartLine, site.StartColumn))).Distinct().ToArray();
+                    BlockingTaskFixSite[] fileSites = [.. group.Where(site =>
+                        positions.Contains((site.StartLine, site.StartColumn))).Distinct()];
                     if (fileSites.Length != positions.Count)
+                    {
                         continue;
+                    }
 
                     if (supportsWaitAsync is null)
                     {
@@ -210,7 +230,9 @@ public sealed class DiagnosticOperation
                 try
                 {
                     if (File.Exists(sarifPath))
+                    {
                         File.Delete(sarifPath);
+                    }
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -221,7 +243,9 @@ public sealed class DiagnosticOperation
 
         int skipped = warnings.Length - fixedCount;
         if (fixedCount == 0)
+        {
             return (build, $"xUnit1031: 0 fixed, {skipped} left unchanged (unsupported or no exact location).", 0, skipped);
+        }
 
         SdkResult rebuilt = await ExecuteStepAsync(DiagnosticStage.VerifyNativeFixes,
             SdkDiagnostics.BuildArguments(path), cancellationToken, progress);
@@ -232,10 +256,16 @@ public sealed class DiagnosticOperation
     private static bool SupportsWaitAsync(SdkResult result)
     {
         if (result.ExitCode != 0)
+        {
             return false;
+        }
+
         string[] lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (lines.Length != 1)
+        {
             return false;
+        }
+
         Match match = NetWaitAsyncFramework.Match(lines[0]);
         return match.Success && int.TryParse(match.Groups["major"].Value, out int major) && major >= 6;
     }
@@ -266,13 +296,14 @@ public sealed class DiagnosticOperation
     {
         string workspace = Directory.Exists(path) ? Path.GetFullPath(path)
             : Path.GetDirectoryName(Path.GetFullPath(path)) ?? Directory.GetCurrentDirectory();
-        string[] locatedFiles = LocatedTestCancellationTokenFiles(after.Output)
+        string[] locatedFiles = [.. LocatedTestCancellationTokenFiles(after.Output)
             .Select(file => ResolveSourcePath(file, workspace))
             .OfType<string>()
-            .Where(file => TestCancellationTokenFixer.IsIncluded(file, includes, workspace))
-            .ToArray();
+            .Where(file => TestCancellationTokenFixer.IsIncluded(file, includes, workspace))];
         if (locatedFiles.Length == 0)
+        {
             return (after, null, 0);
+        }
 
         int fixedCount = 0;
         int sarifSites = 0;
@@ -339,7 +370,10 @@ public sealed class DiagnosticOperation
                     StringComparer.OrdinalIgnoreCase))
                 {
                     if (sitesForFile.Key is null || !TestCancellationTokenFixer.IsIncluded(sitesForFile.Key, includes, workspace))
+                    {
                         continue;
+                    }
+
                     TokenFixFileResult result = TestCancellationTokenFixer.ApplyToFile(sitesForFile.Key, sitesForFile.ToArray());
                     fixedCount += result.FixedCount;
                     skippedNamedArguments += result.SkippedNamedArguments;
@@ -357,7 +391,9 @@ public sealed class DiagnosticOperation
             try
             {
                 if (File.Exists(sarifPath))
+                {
                     File.Delete(sarifPath);
+                }
             }
             catch (IOException)
             {
@@ -379,10 +415,12 @@ public sealed class DiagnosticOperation
         {
             string file = match.Groups["file"].Value.Trim();
             if (file.Length > 0)
+            {
                 files.Add(file);
+            }
         }
 
-        return files.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return [.. files.Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
     private static string? FindProjectFile(string sourceFile)
@@ -410,7 +448,9 @@ public sealed class DiagnosticOperation
             }
 
             if (projects.Length > 0)
+            {
                 return projects.OrderBy(project => project, StringComparer.Ordinal).First();
+            }
 
             directory = Path.GetDirectoryName(directory);
         }
@@ -418,7 +458,7 @@ public sealed class DiagnosticOperation
         return null;
     }
 
-    private static DiagnosticRunResult Result(SdkResult build, Styly.Core.DiagnosticOptions options, IEnumerable<string>? onlyRuleIds = null)
+    private static DiagnosticRunResult Result(SdkResult build, Core.DiagnosticOptions options, IEnumerable<string>? onlyRuleIds = null)
     {
         IReadOnlyList<DiagnosticFinding> findings = SupportedDiagnostics.EnabledFindings(build.Output, options, onlyRuleIds);
         int exitCode = build.ExitCode != 0 ? 2 : findings.Count == 0 ? 0 : 1;

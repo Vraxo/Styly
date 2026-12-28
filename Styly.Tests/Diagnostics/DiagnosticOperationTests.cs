@@ -25,7 +25,7 @@ public class DiagnosticOperationTests
         result.ExitCode.Should().Be(2);
         calls.Should().ContainSingle();
         updates.Where(update => update.State == DiagnosticProgressState.Started)
-            .Select(update => update.Stage).Should().Equal(new[] { DiagnosticStage.Build });
+            .Select(update => update.Stage).Should().Equal([DiagnosticStage.Build]);
         updates.Last().ExitCode.Should().Be(1);
     }
 
@@ -41,11 +41,11 @@ public class DiagnosticOperationTests
         result.ExitCode.Should().Be(1);
         progress.Where(update => update.State == DiagnosticProgressState.Started)
             .Select(update => update.Stage).Should().Equal(
-                new[] { DiagnosticStage.Build, DiagnosticStage.ApplySdkFixes, DiagnosticStage.Verify });
+                [DiagnosticStage.Build, DiagnosticStage.ApplySdkFixes, DiagnosticStage.Verify]);
         progress.Where(update => update.State == DiagnosticProgressState.Finished)
-            .Select(update => update.ExitCode).Should().Equal(new int?[] { 0, 0, 0 });
+            .Select(update => update.ExitCode).Should().Equal([0, 0, 0]);
         result.Findings.Should().ContainSingle().Which.Id.Should().Be("CS8602");
-        calls.Select(args => args[0]).ToArray().Should().Equal(new[] { "build", "format", "build" });
+        calls.Select(args => args[0]).ToArray().Should().Equal(["build", "format", "build"]);
         calls[1].Should().Contain("CA1852");
         calls[1].Should().Contain("xUnit1051");
         calls[1].Should().Contain("xUnit2017");
@@ -109,7 +109,7 @@ public class DiagnosticOperationTests
 
         (await run).ExitCode.Should().Be(0);
         updates.Select(update => update.State).Should().Equal(
-            new[] { DiagnosticProgressState.Started, DiagnosticProgressState.Finished });
+            [DiagnosticProgressState.Started, DiagnosticProgressState.Finished]);
         updates.Last().ExitCode.Should().Be(0);
     }
 
@@ -182,7 +182,7 @@ public class DiagnosticOperationTests
             onlyRuleIds: ["xunit1051"], includeFiles: ["Tests/Foo.cs"]);
         result.ExitCode.Should().Be(1);
         result.Findings.Should().ContainSingle().Which.Id.Should().Be("xUnit1051");
-        calls.Select(args => args[0]).ToArray().Should().Equal(new[] { "build", "format", "build" });
+        calls.Select(args => args[0]).ToArray().Should().Equal(["build", "format", "build"]);
         calls[1].Should().Contain("xUnit1051");
         calls[1].Should().NotContain("CA1852");
         calls[1].Should().NotContain("CA1859");
@@ -246,7 +246,7 @@ public class DiagnosticOperationTests
             List<string[]> calls = [];
             DiagnosticOperation operation = new(async (arguments, _) =>
             {
-                string[] args = arguments.ToArray();
+                string[] args = [.. arguments];
                 calls.Add(args);
                 string? sarifArgument = args.FirstOrDefault(arg => arg.StartsWith("-p:ErrorLog=", StringComparison.Ordinal));
                 if (sarifArgument is not null)
@@ -282,7 +282,7 @@ public class DiagnosticOperationTests
                             }
                         }
                     });
-                    await File.WriteAllTextAsync(sarifPath, sarif);
+                    await File.WriteAllTextAsync(sarifPath, sarif, _);
                     return new SdkResult(0, "");
                 }
 
@@ -299,15 +299,15 @@ public class DiagnosticOperationTests
             result.Output.Should().Contain("Native xUnit1051 fallback: fixed 1 call site(s)");
             result.Note.Should().Contain("Native xUnit1051 fallback: fixed 1 call site(s)");
             progress.Where(update => update.State == DiagnosticProgressState.Started)
-                .Select(update => update.Stage).Should().Equal(new[]
-                {
+                .Select(update => update.Stage).Should().Equal(
+                [
                     DiagnosticStage.Build, DiagnosticStage.ApplySdkFixes, DiagnosticStage.Verify,
                     DiagnosticStage.LocateXunit1051, DiagnosticStage.VerifyNativeFixes
-                });
+                ]);
             (await File.ReadAllTextAsync(file)).Should().Be(
                 "            Assert.True(completed.Task.Wait(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken));\r\n");
             // build, format, build, SARIF build (of the affected project), rebuild.
-            calls.Select(args => args[0]).Should().Equal(new[] { "build", "format", "build", "build", "build" });
+            calls.Select(args => args[0]).Should().Equal(["build", "format", "build", "build", "build"]);
             calls[3].Should().Contain(project);
             calls[3].Should().Contain("--no-dependencies");
             calls[3].Any(arg => arg.StartsWith("-p:ErrorLog=", StringComparison.Ordinal)).Should().BeTrue();
@@ -323,7 +323,7 @@ public class DiagnosticOperationTests
         Queue<SdkResult> remaining = new(results);
         return new((arguments, _) =>
         {
-            calls.Add(arguments.ToArray());
+            calls.Add([.. arguments]);
             return Task.FromResult(remaining.Dequeue());
         });
     }

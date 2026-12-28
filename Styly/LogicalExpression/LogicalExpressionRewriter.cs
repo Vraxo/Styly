@@ -44,9 +44,12 @@ internal class LogicalExpressionRewriter : CSharpSyntaxRewriter
         // Do not move or discard comments/directives while wrapping operators.
         if (root.ContainsDirectives || root.DescendantTrivia().Any(t =>
             !t.IsKind(SyntaxKind.WhitespaceTrivia) && !t.IsKind(SyntaxKind.EndOfLineTrivia)))
+        {
             return root;
+        }
+
         SyntaxTriviaList parentIndent = GetParentIndentation(root);
-        SyntaxTriviaList itemIndent = parentIndent.Add(SyntaxFactory.Whitespace(new string (' ', IndentSize)));
+        SyntaxTriviaList itemIndent = parentIndent.Add(SyntaxFactory.Whitespace(new string(' ', IndentSize)));
         // Delegate the actual token wrapping to the specialized visitor
         return new LogicalTriviaApplier(itemIndent, _options.OperatorPlacement).Visit(root);
     }

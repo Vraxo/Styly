@@ -11,7 +11,7 @@ public class DiagnosticCommandTests
     [InlineData("Build succeeded. 0 Warning(s)", 0)]
     public async Task CheckLog_ReturnsSupportedDiagnosticStatus(string text, int expected)
     {
-        string log = System.IO.Path.GetTempFileName();
+        string log = Path.GetTempFileName();
         try
         {
             await File.WriteAllTextAsync(log, text);
@@ -28,7 +28,7 @@ public class DiagnosticCommandTests
     [Fact]
     public async Task CheckLog_VerboseOptionIsAccepted()
     {
-        string log = System.IO.Path.GetTempFileName();
+        string log = Path.GetTempFileName();
         try
         {
             await File.WriteAllTextAsync(log, "warning xUnit1051: Use token");
@@ -43,14 +43,14 @@ public class DiagnosticCommandTests
     [Fact]
     public async Task DiagnosticCommand_CheckLogLoadsNearestConfig()
     {
-        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString());
-        string nested = System.IO.Path.Combine(directory, "nested");
+        string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        string nested = Path.Combine(directory, "nested");
         Directory.CreateDirectory(nested);
         try
         {
-            await File.WriteAllTextAsync(System.IO.Path.Combine(directory, ".styly.toml"),
+            await File.WriteAllTextAsync(Path.Combine(directory, ".styly.toml"),
                 "[diagnostics.testing]\nuse_test_cancellation_token = 'off'");
-            string log = System.IO.Path.Combine(nested, "build.log");
+            string log = Path.Combine(nested, "build.log");
             await File.WriteAllTextAsync(log, "warning xUnit1051: Use token");
             (await Styly.Cli.Program.Main(["check", "--log", log])).Should().Be(0);
         }
@@ -65,7 +65,7 @@ public class DiagnosticCommandTests
     [InlineData("NOPE9999")]
     public async Task FixOnly_UnknownOrNonFixableRuleIsRejectedBeforeAnyBuild(string ruleId)
     {
-        string project = System.IO.Path.GetTempFileName();
+        string project = Path.GetTempFileName();
         try
         {
             (await Styly.Cli.Program.Main(["fix", project, "--only", ruleId])).Should().Be(2);
@@ -79,7 +79,7 @@ public class DiagnosticCommandTests
     [Fact]
     public async Task FixOnly_IsRejectedForCheckWithoutModifyingTheLog()
     {
-        string log = System.IO.Path.GetTempFileName();
+        string log = Path.GetTempFileName();
         const string original = "warning xUnit1051: Use token";
         try
         {
@@ -96,10 +96,10 @@ public class DiagnosticCommandTests
     [Fact]
     public async Task FixInclude_MissingFileIsRejectedBeforeAnyBuild()
     {
-        string project = System.IO.Path.GetTempFileName();
+        string project = Path.GetTempFileName();
         try
         {
-            string missing = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString(), "Missing.cs");
+            string missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "Missing.cs");
             (await Styly.Cli.Program.Main(["fix", project, "--only", "xUnit1051", "--include", missing])).Should().Be(2);
         }
         finally
@@ -133,7 +133,7 @@ public class DiagnosticCommandTests
     [Fact]
     public async Task FixLog_IsRejectedWithoutModifyingTheLog()
     {
-        string log = System.IO.Path.GetTempFileName();
+        string log = Path.GetTempFileName();
         const string original = "warning CA1852: Seal A";
         try
         {

@@ -20,11 +20,14 @@ public sealed class CheckOptions
     public string NamespaceFolderRoot { get; set; } = "";
     public CheckSeverity UnusedPrivateStaticParameter { get; set; }
 
-    public bool HasNativeChecks() => PreferDeconstructedTuple != CheckSeverity.Off || PreferLocalFunction != CheckSeverity.Off ||
+    public bool HasNativeChecks()
+    {
+        return PreferDeconstructedTuple != CheckSeverity.Off || PreferLocalFunction != CheckSeverity.Off ||
         PreferUtf8StringLiteral != CheckSeverity.Off || PreferCollectionCountOverAny != CheckSeverity.Off || AvoidPrimaryConstructors != CheckSeverity.Off || PreferTopLevelEntryPoint != CheckSeverity.Off ||
         PreferDedicatedLock != CheckSeverity.Off || IgnoredInvocationResult != CheckSeverity.Off || PreferCollectionExpression != CheckSeverity.Off ||
         PreferAutoProperty != CheckSeverity.Off || PreferConditionalDelegateInvocation != CheckSeverity.Off || NamespaceMatchesFolder != CheckSeverity.Off ||
         UnusedPrivateStaticParameter != CheckSeverity.Off;
+    }
 }
 
 public enum CheckSeverity { Off, Suggestion, Warning, Error }
@@ -41,15 +44,24 @@ public sealed class CheckCategoryOptions
 
     public CheckSeverity Apply(CheckSeverity individual, CheckCategory category)
     {
-        if (individual == CheckSeverity.Off) return CheckSeverity.Off;
+        if (individual == CheckSeverity.Off)
+        {
+            return CheckSeverity.Off;
+        }
+
         CategorySeverity selected = category switch { CheckCategory.Style => Style, CheckCategory.Performance => Performance, CheckCategory.Naming => Naming, _ => CategorySeverity.Inherit };
-        if (selected == CategorySeverity.Inherit) selected = Default;
+        if (selected == CategorySeverity.Inherit)
+        {
+            selected = Default;
+        }
+
         return selected switch
         {
             CategorySeverity.Off => CheckSeverity.Off,
             CategorySeverity.Suggestion => CheckSeverity.Suggestion,
             CategorySeverity.Warning => CheckSeverity.Warning,
             CategorySeverity.Error => CheckSeverity.Error,
+            CategorySeverity.Inherit => throw new NotImplementedException(),
             _ => individual
         };
     }

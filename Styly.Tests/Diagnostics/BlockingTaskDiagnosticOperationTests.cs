@@ -24,17 +24,19 @@ public class BlockingTaskDiagnosticOperationTests
             List<DiagnosticProgress> progress = [];
             DiagnosticOperation operation = new(async (arguments, _) =>
             {
-                string[] args = arguments.ToArray();
+                string[] args = [.. arguments];
                 calls.Add(args);
                 string? sarif = args.FirstOrDefault(arg => arg.StartsWith("-p:ErrorLog=", StringComparison.Ordinal));
                 if (sarif is not null)
                 {
-                    await File.WriteAllTextAsync(sarif["-p:ErrorLog=".Length..],
-                        Sarif(file, source, "xUnit1031", "Wait(TimeSpan.FromSeconds(5))", "Result"));
+                    await File.WriteAllTextAsync(sarif["-p:ErrorLog=".Length..], Sarif(file, source, "xUnit1031", "Wait(TimeSpan.FromSeconds(5))", "Result"), _);
                     return new SdkResult(0, "");
                 }
                 if (args[0] == "msbuild")
+                {
                     return new SdkResult(0, "net8.0");
+                }
+
                 return new SdkResult(0, calls.Count == 1 ? warnings : "Build succeeded");
             });
 
@@ -45,17 +47,17 @@ public class BlockingTaskDiagnosticOperationTests
             result.Findings.Should().BeEmpty();
             result.NativeXunit1031FixedCount.Should().Be(2);
             result.NativeXunit1031SkippedCount.Should().Be(0);
-            calls.Select(args => args[0]).Should().Equal(new[] { "build", "build", "msbuild", "build" });
+            calls.Select(args => args[0]).Should().Equal(["build", "build", "msbuild", "build"]);
             calls[1].Should().Contain("--no-dependencies");
             calls[1].Should().Contain(project);
             calls[2].Should().Contain("-getProperty:TargetFramework");
             progress.Where(update => update.State == DiagnosticProgressState.Started)
-                .Select(update => update.Stage).Should().Equal(new[]
-                {
+                .Select(update => update.Stage).Should().Equal(
+                [
                     DiagnosticStage.Build, DiagnosticStage.LocateXunit1031,
                     DiagnosticStage.InspectTargetFramework, DiagnosticStage.ApplyNativeXunit1031,
                     DiagnosticStage.VerifyNativeFixes
-                });
+                ]);
             string updated = await File.ReadAllTextAsync(file);
             updated.Should().Contain("public async global::System.Threading.Tasks.Task Theme()");
             updated.Should().Contain("await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));");
@@ -80,14 +82,19 @@ public class BlockingTaskDiagnosticOperationTests
             List<string[]> calls = [];
             DiagnosticOperation operation = new(async (arguments, _) =>
             {
-                string[] args = arguments.ToArray();
+                string[] args = [.. arguments];
                 calls.Add(args);
                 if (args[0] == "format")
+                {
                     return new SdkResult(0, ""); // xunit's FixAll can leave xUnit1051 unchanged.
-                if (args[0] == "msbuild")
-                    return new SdkResult(0, "net8.0");
+                }
 
-                string text = await File.ReadAllTextAsync(file);
+                if (args[0] == "msbuild")
+                {
+                    return new SdkResult(0, "net8.0");
+                }
+
+                string text = await File.ReadAllTextAsync(file, _);
                 string? sarifArg = args.FirstOrDefault(arg => arg.StartsWith("-p:ErrorLog=", StringComparison.Ordinal));
                 if (sarifArg is not null)
                 {
@@ -95,19 +102,24 @@ public class BlockingTaskDiagnosticOperationTests
                     await File.WriteAllTextAsync(sarifPath, sarifPath.Contains("xunit1051", StringComparison.OrdinalIgnoreCase)
                         ? Sarif(file, text, "xUnit1051", "completed.Task.Wait(TimeSpan.FromSeconds(5))")
                         : Sarif(file, text, "xUnit1031",
-                            "Wait(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken)", "Result"));
+                            "Wait(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken)", "Result"), _);
                     return new SdkResult(0, "");
                 }
 
                 if (!text.Contains("Wait(", StringComparison.Ordinal))
+                {
                     return new SdkResult(0, "Build succeeded");
+                }
 
                 string wait = text.Contains("Xunit.TestContext.Current.CancellationToken", StringComparison.Ordinal)
                     ? "Wait(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken)"
                     : "Wait(TimeSpan.FromSeconds(5))";
                 string warnings = Warning(file, text, wait) + "\n" + Warning(file, text, "Result");
                 if (!text.Contains("Xunit.TestContext.Current.CancellationToken", StringComparison.Ordinal))
+                {
                     warnings += "\n" + Warning(file, text, "completed.Task.Wait(TimeSpan.FromSeconds(5))", "xUnit1051");
+                }
+
                 return new SdkResult(0, warnings);
             });
 
@@ -117,10 +129,10 @@ public class BlockingTaskDiagnosticOperationTests
             result.NativeXunit1051FixedCount.Should().Be(1);
             result.NativeXunit1031FixedCount.Should().Be(2);
             result.Findings.Should().BeEmpty();
-            calls.Select(args => args[0]).Should().Equal(new[]
-            {
+            calls.Select(args => args[0]).Should().Equal(
+            [
                 "build", "format", "build", "build", "build", "build", "msbuild", "build"
-            });
+            ]);
             calls[1].Should().Contain("xUnit1051");
             calls[1].Should().NotContain("xUnit1031");
             string updated = await File.ReadAllTextAsync(file);
@@ -140,7 +152,7 @@ public class BlockingTaskDiagnosticOperationTests
         const string warning = "Tests.cs(1,20): warning xUnit1031: Blocking operation";
         DiagnosticOperation operation = new((arguments, _) =>
         {
-            calls.Add(arguments.ToArray());
+            calls.Add([.. arguments]);
             return Task.FromResult(new SdkResult(0, warning));
         });
         DiagnosticOptions options = new() { Testing = new() { AvoidBlockingTaskOperations = "check" } };
@@ -153,7 +165,7 @@ public class BlockingTaskDiagnosticOperationTests
             options, onlyRuleIds: ["xUnit1031"]);
         off.ExitCode.Should().Be(0);
         off.Findings.Should().BeEmpty();
-        calls.Select(args => args[0]).Should().Equal(new[] { "build", "build" });
+        calls.Select(args => args[0]).Should().Equal(["build", "build"]);
     }
 
     [Fact]
@@ -173,7 +185,7 @@ public class BlockingTaskDiagnosticOperationTests
             int builds = 0;
             DiagnosticOperation operation = new(async (arguments, _) =>
             {
-                string[] args = arguments.ToArray();
+                string[] args = [.. arguments];
                 string? sarif = args.FirstOrDefault(arg => arg.StartsWith("-p:ErrorLog=", StringComparison.Ordinal));
                 if (sarif is not null)
                 {
@@ -185,11 +197,14 @@ public class BlockingTaskDiagnosticOperationTests
                             ResultFor(other, source, "xUnit1031", "Result")
                         } } }
                     });
-                    await File.WriteAllTextAsync(sarif["-p:ErrorLog=".Length..], mixedSarif);
+                    await File.WriteAllTextAsync(sarif["-p:ErrorLog=".Length..], mixedSarif, _);
                     return new SdkResult(0, "");
                 }
                 if (args[0] == "msbuild")
+                {
                     return new SdkResult(0, "net8.0");
+                }
+
                 return new SdkResult(0, builds++ == 0 ? firstWarning + "\n" + otherWarning : otherWarning);
             });
 
@@ -224,13 +239,12 @@ public class BlockingTaskDiagnosticOperationTests
             List<string[]> calls = [];
             DiagnosticOperation operation = new(async (arguments, _) =>
             {
-                string[] args = arguments.ToArray();
+                string[] args = [.. arguments];
                 calls.Add(args);
                 string? sarif = args.FirstOrDefault(arg => arg.StartsWith("-p:ErrorLog=", StringComparison.Ordinal));
                 if (sarif is not null)
                 {
-                    await File.WriteAllTextAsync(sarif["-p:ErrorLog=".Length..],
-                        Sarif(file, source, sarifRule, "Wait(TimeSpan.FromSeconds(5))"));
+                    await File.WriteAllTextAsync(sarif["-p:ErrorLog=".Length..], Sarif(file, source, sarifRule, "Wait(TimeSpan.FromSeconds(5))"), _);
                     return new SdkResult(0, "");
                 }
                 return args[0] == "msbuild"
@@ -274,12 +288,14 @@ public class BlockingTaskDiagnosticOperationTests
         return $"{file}({line},{column}): warning {id}: Blocking operation";
     }
 
-    private static string Sarif(string file, string source, string rule, params string[] fragments) =>
-        JsonSerializer.Serialize(new
+    private static string Sarif(string file, string source, string rule, params string[] fragments)
+    {
+        return JsonSerializer.Serialize(new
         {
             version = "1.0.0",
             runs = new[] { new { results = fragments.Select(fragment => ResultFor(file, source, rule, fragment)).ToArray() } }
         });
+    }
 
     private static object ResultFor(string file, string source, string rule, string fragment)
     {

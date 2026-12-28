@@ -12,22 +12,30 @@ internal static class TestMethodNamingChecks
     {
         TestMethodNamingOptions rule = options.TestMethods;
         if (rule.Severity == NamingSeverity.Off)
+        {
             return;
+        }
 
         if (!Enum.IsDefined(rule.Severity) || !Enum.IsDefined(rule.Style))
+        {
             throw new InvalidDataException("Invalid test method naming rule severity or style.");
+        }
     }
 
     public static void Analyze(SyntaxNode root, NamingOptions options, List<NamingFinding> findings, SemanticModel? semanticModel)
     {
         TestMethodNamingOptions rule = options.TestMethods;
         if (rule.Severity == NamingSeverity.Off)
+        {
             return;
+        }
 
         foreach (MethodDeclarationSyntax method in root.DescendantNodes().OfType<MethodDeclarationSyntax>())
         {
             if (!IsTestMethod(method, semanticModel) || MatchesStyle(method.Identifier.ValueText, rule.Style))
+            {
                 continue;
+            }
 
             var position = method.Identifier.GetLocation().GetLineSpan().StartLinePosition;
             findings.Add(new(
@@ -44,13 +52,17 @@ internal static class TestMethodNamingChecks
     /// rules yield to it so a valid underscore-separated test name is not rejected
     /// by a generic PascalCase rule at the same time.
     /// </summary>
-    public static bool OwnsMethod(MethodDeclarationSyntax method, NamingOptions options, SemanticModel? semanticModel) =>
-        options.TestMethods.Severity != NamingSeverity.Off && IsTestMethod(method, semanticModel);
+    public static bool OwnsMethod(MethodDeclarationSyntax method, NamingOptions options, SemanticModel? semanticModel)
+    {
+        return options.TestMethods.Severity != NamingSeverity.Off && IsTestMethod(method, semanticModel);
+    }
 
     private static bool MatchesStyle(string name, TestMethodNamingStyle style)
     {
         if (style != TestMethodNamingStyle.UnitOfWorkScenarioExpectedResult)
+        {
             return false;
+        }
 
         string[] segments = name.Split('_');
         return (segments.Length == 2 || segments.Length == 3) && segments.All(NamingChecks.IsPascalCase);
@@ -75,9 +87,14 @@ internal static class TestMethodNamingChecks
                     if (attributeType is not null)
                     {
                         if (IsXunitTestAttribute(attributeType))
+                        {
                             return true;
+                        }
+
                         if (attributeType.TypeKind != TypeKind.Error)
+                        {
                             continue;
+                        }
                     }
                 }
             }
@@ -86,7 +103,9 @@ internal static class TestMethodNamingChecks
             // references. This fallback keeps the common [Fact], [Theory], and
             // qualified forms useful in that syntax-only context.
             if (HasTestAttributeName(attribute.Name))
+            {
                 return true;
+            }
         }
 
         return false;
@@ -98,7 +117,9 @@ internal static class TestMethodNamingChecks
         {
             if (current.Name is "FactAttribute" or "TheoryAttribute" &&
                 current.ContainingNamespace?.ToDisplayString() == "Xunit")
+            {
                 return true;
+            }
         }
 
         return false;

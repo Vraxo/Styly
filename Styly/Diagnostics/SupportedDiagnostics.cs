@@ -28,8 +28,9 @@ public static class SupportedDiagnostics
     /// <summary>Only rules with an SDK code-fix provider go to dotnet format.</summary>
     public static IReadOnlyList<string> SdkFixableRuleIds { get; } =
         FixableRuleIds.Where(id => Rules[id].OfferSdkFix).ToArray();
-    private static IReadOnlyDictionary<string, string> Actions(Styly.Core.DiagnosticOptions options) =>
-        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    private static IReadOnlyDictionary<string, string> Actions(Core.DiagnosticOptions options)
+    {
+        return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["CS8600"] = options.Nullability.Assignment,
             ["CS8602"] = options.Nullability.Dereference,
@@ -46,15 +47,21 @@ public static class SupportedDiagnostics
             ["xUnit1051"] = options.Testing.UseTestCancellationToken,
             ["xUnit2017"] = options.Testing.UseCollectionAssertions,
         };
+    }
 
-    public static void ValidateOptions(Styly.Core.DiagnosticOptions options)
+    public static void ValidateOptions(Core.DiagnosticOptions options)
     {
         foreach (var (id, action) in Actions(options))
         {
             if (action is not ("off" or "check" or "fix"))
+            {
                 throw new InvalidDataException($"Invalid action '{action}' for {id}; use off, check, or fix.");
+            }
+
             if (action == "fix" && !Rules[id].OfferAutomaticFix)
+            {
                 throw new InvalidDataException($"{id} has no automatic fix; use off or check.");
+            }
         }
     }
 
@@ -65,19 +72,27 @@ public static class SupportedDiagnostics
     public static IReadOnlyList<string> NormalizeOnly(IEnumerable<string>? onlyRuleIds)
     {
         if (onlyRuleIds is null)
+        {
             return [];
+        }
 
-        HashSet<string> selected = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> selected = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (string value in onlyRuleIds)
         {
             foreach (string part in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 if (!Rules.TryGetValue(part, out var rule))
+                {
                     throw new InvalidDataException(
                         $"Unknown diagnostic rule '{part}' for --only. Fixable rules are: {string.Join(", ", FixableRuleIds)}.");
+                }
+
                 if (!rule.OfferAutomaticFix)
+                {
                     throw new InvalidDataException(
                         $"{rule.Id} has no automatic fix; --only accepts only: {string.Join(", ", FixableRuleIds)}.");
+                }
+
                 selected.Add(rule.Id);
             }
         }
@@ -85,7 +100,7 @@ public static class SupportedDiagnostics
         return FixableRuleIds.Where(selected.Contains).ToArray();
     }
 
-    public static IReadOnlyList<string> EnabledFixes(Styly.Core.DiagnosticOptions options, IEnumerable<string>? onlyRuleIds = null)
+    public static IReadOnlyList<string> EnabledFixes(Core.DiagnosticOptions options, IEnumerable<string>? onlyRuleIds = null)
     {
         var actions = Actions(options);
         IReadOnlyList<string> only = NormalizeOnly(onlyRuleIds);
@@ -101,7 +116,7 @@ public static class SupportedDiagnostics
         return FixableRuleIds.Where(id => actions[id] == "fix").ToArray();
     }
 
-    public static IReadOnlyList<DiagnosticFinding> EnabledFindings(string log, Styly.Core.DiagnosticOptions options, IEnumerable<string>? onlyRuleIds = null)
+    public static IReadOnlyList<DiagnosticFinding> EnabledFindings(string log, Core.DiagnosticOptions options, IEnumerable<string>? onlyRuleIds = null)
     {
         var actions = Actions(options);
         IReadOnlyList<string> only = NormalizeOnly(onlyRuleIds);

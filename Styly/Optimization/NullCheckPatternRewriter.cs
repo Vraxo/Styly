@@ -60,7 +60,7 @@ internal class NullCheckPatternRewriter(SemanticModel? model = null) : CSharpSyn
     {
         foreach (AnonymousFunctionExpressionSyntax function in node.Ancestors().OfType<AnonymousFunctionExpressionSyntax>())
         {
-            ITypeSymbol? converted = model!.GetTypeInfo(function).ConvertedType;
+            ITypeSymbol? converted = model.GetTypeInfo(function).ConvertedType;
             if (converted is INamedTypeSymbol named
                 && named.IsGenericType
                 && named.TypeArguments.Length == 1

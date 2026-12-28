@@ -1,4 +1,3 @@
-using Styly.Core;
 using Styly.Cli;
 
 namespace Styly.Tests.Cli;

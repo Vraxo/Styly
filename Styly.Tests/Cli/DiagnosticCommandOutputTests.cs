@@ -137,9 +137,7 @@ public class DiagnosticCommandOutputTests
         DiagnosticCommandOutput output = new(writer);
         string directory = Path.Combine(Path.GetTempPath(), "CherryCode");
         string file = Path.Combine(directory, "tests", "CherryCode.Tests", "Tui", "TuiThemeTests.cs");
-        DiagnosticFinding[] findings = Enumerable.Range(1, 7)
-            .Select(line => new DiagnosticFinding("xUnit1051", $"{file}({line},25): warning xUnit1051: Use a token"))
-            .ToArray();
+        DiagnosticFinding[] findings = [.. Enumerable.Range(1, 7).Select(line => new DiagnosticFinding("xUnit1051", $"{file}({line},25): warning xUnit1051: Use a token"))];
         string sdkOutput = string.Join('\n', Enumerable.Repeat("unrelated.cs(1,1): warning CA1707: Ignored", 100))
             + "\n" + string.Join('\n', findings.Select(f => f.Message));
         output.Result(new DiagnosticRunResult(1, sdkOutput, findings), directory, verbose: false, fix: true, only: ["xUnit1051"]);
@@ -147,7 +145,10 @@ public class DiagnosticCommandOutputTests
         string text = writer.ToString();
         text.Should().Contain("xUnit1051: 7 finding(s).");
         foreach (int line in Enumerable.Range(1, 7))
+        {
             text.Should().Contain($"TuiThemeTests.cs:{line}:25");
+        }
+
         text.Should().NotContain("CA1707");
         text.Should().NotContain("warning xUnit1051");
         text.Split("Tip:", StringSplitOptions.None).Length.Should().Be(2);
@@ -219,7 +220,8 @@ public class DiagnosticCommandOutputTests
         const string note = "Native xUnit1051 fallback: fixed 1 call site(s). Review the diff and run tests.";
         DiagnosticRunResult result = new(0, $"Build output{Environment.NewLine}{note}", [])
         {
-            Note = note, NativeXunit1051FixedCount = 1
+            Note = note,
+            NativeXunit1051FixedCount = 1
         };
         new DiagnosticCommandOutput(writer).Result(result, Path.GetTempPath(), verbose: true,
             fix: true, only: ["xUnit1051"]);
@@ -254,9 +256,7 @@ public class DiagnosticCommandOutputTests
     public void Result_LimitsFindingsByDefaultAndKeepsFullSdkLogWithVerbose()
     {
         string directory = Path.GetTempPath();
-        DiagnosticFinding[] findings = Enumerable.Range(1, 25)
-            .Select(line => new DiagnosticFinding("xUnit1051", $"Test.cs({line},1): warning xUnit1051: Use a token"))
-            .ToArray();
+        DiagnosticFinding[] findings = [.. Enumerable.Range(1, 25).Select(line => new DiagnosticFinding("xUnit1051", $"Test.cs({line},1): warning xUnit1051: Use a token"))];
         DiagnosticRunResult result = new(1, "unrelated.cs(1,1): warning CA1707: SDK detail", findings);
 
         using StringWriter briefWriter = new();

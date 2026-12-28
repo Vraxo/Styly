@@ -11,7 +11,10 @@ public sealed class WhitespacePreservationOptions
     public bool MultipleBlankLines { get; set; }
     public bool InlineIfInvocation { get; set; }
 
-    public bool HasAny() => AfterConditionalTokens || AfterArrow || AfterConstructorColon ||
+    public bool HasAny()
+    {
+        return AfterConditionalTokens || AfterArrow || AfterConstructorColon ||
         BetweenClosingBraces || AfterBlockStatements || AdjacentStatementAfterBlock ||
         MultipleBlankLines || InlineIfInvocation;
+    }
 }
